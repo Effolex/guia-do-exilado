@@ -2719,4 +2719,10 @@ export const PT_BR: Record<string, string> = {
   'market.searchedAt': 'buscado {ago}',
   'market.flag': 'tem',
   'market.flag.d': 'Atributo sem número: não tem peso, o anúncio só precisa ter (filtro E).',
+  'market.required.toggle': 'Clique para marcar ou desmarcar como obrigatório.',
+  'market.replace.d': 'Clique para trocar este atributo por outro.',
+  'market.remove': 'Tirar da prioridade',
+  'market.add.ph': 'Adicionar atributo: digite parte do texto (ex.: vida, fire res, crit)…',
+  'market.replace.ph': 'Trocar por: digite parte do texto…',
+  'market.add.cancel': 'Cancelar',
 };

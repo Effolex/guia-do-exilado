@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, hasEleRes, statPriority } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority } from './market-query';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
 // One trade category per option (Shields, Tower Shields... are the same category).
@@ -47,6 +47,19 @@ export class MarketComponent implements OnInit {
   protected readonly spent = signal<Set<string>>(new Set());
   protected readonly charLink = signal('');
   protected readonly showItems = signal<'build' | 'mine' | ''>('');
+  // Adding to (or changing a stat of) the priority list: the typed text and, when changing, the stat being changed.
+  protected readonly query = signal('');
+  protected readonly replacing = signal('');
+  protected readonly suggestions = computed(() => {
+    const r = this.row();
+    const q = this.query().trim();
+    if (!r || q.length < 2) return [];
+    const rangeOf = this.store.rangeOf(r);
+    return this.priceData.searchStats(q, 12).map((e) => {
+      const rg = rangeOf(customStat(e, r.key));
+      return { ...e, range: rg ? `${this.num(rg.min)}–${this.num(rg.max)}` : '' };
+    });
+  });
   // The item box next to the name under the mouse, like the gear grid.
   protected readonly hover = signal<{ tip: TipItem; left: number; top: number } | null>(null);
 
@@ -157,6 +170,7 @@ export class MarketComponent implements OnInit {
 
   protected pickSlot(slot: string): void {
     this.store.selected.set(slot);
+    this.cancelAdd();
     this.showItems.set('');
   }
 
@@ -231,6 +245,28 @@ export class MarketComponent implements OnInit {
 
   protected hideTip(): void {
     this.hover.set(null);
+  }
+
+  protected startReplace(id: string): void {
+    this.replacing.update((x) => (x === id ? '' : id));
+    this.query.set('');
+  }
+
+  protected cancelAdd(): void {
+    this.replacing.set('');
+    this.query.set('');
+  }
+
+  protected pickStat(r: MarketRow, o: { id: string; text: string; local?: string }): void {
+    const old = this.replacing();
+    if (old) this.store.replaceStat(r.key, old, o);
+    else this.store.addStat(r.key, o);
+    this.cancelAdd();
+  }
+
+  protected pickFirst(r: MarketRow): void {
+    const o = this.suggestions()[0];
+    if (o) this.pickStat(r, o);
   }
 
   protected toggleOpen(id: string): void {

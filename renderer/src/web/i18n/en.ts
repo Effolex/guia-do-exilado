@@ -2720,4 +2720,10 @@ export const EN: Record<string, string> = {
   'market.searchedAt': 'searched {ago}',
   'market.flag': 'has',
   'market.flag.d': 'Stat with no number: no weight, the listing just needs it (AND filter).',
+  'market.required.toggle': 'Click to mark or unmark as required.',
+  'market.replace.d': 'Click to change this stat for another one.',
+  'market.remove': 'Remove from priority',
+  'market.add.ph': 'Add a stat: type part of its text (e.g. life, fire res, crit)…',
+  'market.replace.ph': 'Change to: type part of the text…',
+  'market.add.cancel': 'Cancel',
 };

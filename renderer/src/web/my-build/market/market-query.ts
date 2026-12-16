@@ -62,6 +62,30 @@ export interface MarketStat {
   absent?: boolean;
   // No number ("Grants Onslaught during effect"): never weighted, an AND "has it" filter.
   flag?: boolean;
+  // Added by the player in the Market.
+  custom?: boolean;
+}
+
+// A trade stat the player adds to a slot's priority: valued 0 on the build item, weighted by the game range.
+export function customStat(entry: { id: string; text: string; local?: string }, slot: string): MarketStat {
+  const kind = PSEUDO_BY_ID[entry.id] ?? null;
+  const flag = !entry.text.includes('#');
+  const useLocal = !!entry.local && (slot === 'weapon' || (LOCAL_SLOTS.has(slot) && LOCAL_DEFENCE.test(entry.text)));
+  return {
+    id: kind ? entry.id : useLocal ? entry.local! : entry.id,
+    label: entry.text,
+    lines: kind ? [] : [entry.text],
+    hashes: kind ? [] : [...new Set([hashOf(entry.id), ...(entry.local ? [hashOf(entry.local)] : [])])],
+    pseudo: kind,
+    target: 0,
+    enabled: true,
+    floor: true,
+    required: false,
+    min: null,
+    absent: !flag,
+    flag: flag || undefined,
+    custom: true,
+  };
 }
 
 // A line of the build item as the price data reads it.

@@ -146,6 +146,20 @@ export class PriceDataService {
     return matchLine(this.statByKey, this.siteText, text, types, ctx);
   }
 
+  // Minha build › Mercado: explicit and pseudo stats whose text has every typed word (shortest first).
+  searchStats(query: string, limit = 12): { id: string; text: string; local?: string }[] {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const out: { id: string; text: string; local?: string }[] = [];
+    const locals = new Set(this.localById.values());
+    for (const [id, text] of this.textById) {
+      if (!/^(explicit|pseudo)\./.test(id) || locals.has(id) || / \(local\)$/i.test(text) || /^Allocates /.test(text)) continue;
+      const t = text.toLowerCase();
+      if (words.every((w) => t.includes(w))) out.push({ id, text, local: this.localById.get(id) });
+    }
+    return out.sort((a, b) => a.text.length - b.text.length).slice(0, limit);
+  }
+
   // The item text never says "Local".
   localOf(id: string): string | undefined {
     return this.localById.get(id);

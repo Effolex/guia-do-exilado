@@ -192,10 +192,8 @@
                       }
                     </td>
                     <td class="txt" [title]="s.id">
-                      @if (s.required) {
-                        <span class="req" [title]="'market.required.d' | t">{{ 'market.required' | t }}</span>
-                      }
-                      {{ statText(s) }}
+                      <button type="button" class="req" [class.off]="!s.required" [title]="'market.required.toggle' | t" (click)="store.toggleRequired(r.key, s.id)">{{ 'market.required' | t }}</button>
+                      <button type="button" class="st" [class.picking]="replacing() === s.id" [title]="'market.replace.d' | t" (click)="startReplace(s.id)">{{ statText(s) }}</button>
                       @if (s.pseudo) {
                         <span class="tag" [title]="'market.pseudo.d' | t">{{ 'market.pseudo' | t }}</span>
                       }
@@ -221,6 +219,7 @@
                     <td class="mv">
                       <button type="button" class="icon-btn" [disabled]="first" (click)="store.moveStat(r.key, s.id, -1)" [attr.aria-label]="'market.up' | t"><app-icon name="chevronUp" [size]="14" /></button>
                       <button type="button" class="icon-btn" [disabled]="last" (click)="store.moveStat(r.key, s.id, 1)" [attr.aria-label]="'market.down' | t"><app-icon name="chevronDown" [size]="14" /></button>
+                      <button type="button" class="icon-btn" (click)="store.removeStat(r.key, s.id)" [title]="'market.remove' | t" [attr.aria-label]="'market.remove' | t"><app-icon name="trash" [size]="14" /></button>
                     </td>
                   </tr>
                 }
@@ -229,6 +228,31 @@
           } @else {
             <p class="muted small">{{ 'market.noStats' | t }}</p>
           }
+          <div class="add">
+            <input
+              #addBox
+              type="text"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+              (keydown.escape)="cancelAdd()"
+              (keydown.enter)="pickFirst(r)"
+              [placeholder]="(replacing() ? 'market.replace.ph' : 'market.add.ph') | t"
+              [attr.aria-label]="'market.add.ph' | t"
+            />
+            @if (replacing()) {
+              <button type="button" class="btn small ghost" (click)="cancelAdd()">{{ 'market.add.cancel' | t }}</button>
+            }
+            @if (suggestions().length) {
+              <ul class="sug" role="listbox">
+                @for (o of suggestions(); track o.id) {
+                  <li role="option" (mousedown)="$event.preventDefault()" (click)="pickStat(r, o)">
+                    <span>{{ o.text }}</span>
+                    <small class="muted">{{ o.range }}</small>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
           @if (r.unmatched.length) {
             <p class="muted small unmatched" [title]="r.unmatched.join('\n')">{{ 'market.unmatched' | t: { n: r.unmatched.length } }}: {{ r.unmatched.join(' · ') }}</p>
           }

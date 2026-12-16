@@ -26,6 +26,7 @@ import {
   statRange,
   buildScore,
   canExact,
+  customStat,
   itemStats,
   itemValues,
   marketBodies,
@@ -76,6 +77,20 @@ interface SavedSearch {
   searchedAt: number;
 }
 const LAST_KEY = 'gde.market.last.v1';
+// The player's own priority list of a slot (added, removed, moved, ticked), per build, variant and slot.
+const PLAN_KEY = 'gde.market.plan.v1';
+interface SavedPlan {
+  stats: MarketStat[];
+  resMode: ResMode;
+}
+function loadPlans(): Record<string, SavedPlan> {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null') as Record<string, SavedPlan> | null;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
 const LAST_MAX = 40;
 
 function loadLast(): Record<string, SavedSearch> {
@@ -344,8 +359,11 @@ export class MarketStore {
       .filter((it) => it.mods.length || it.base)
       .map((item) => {
         // With the source's priority the build already says "total Resistance"; otherwise one stat per element.
-        const resMode: ResMode = item.priority ? 'total' : 'each';
-        const { stats, unmatched } = itemStats(item, this.matchLine, resMode);
+        const own = loadPlans()[`${this.planKey()}|${item.slot}`];
+        const resMode: ResMode = own?.resMode ?? (item.priority ? 'total' : 'each');
+        const built = itemStats(item, this.matchLine, resMode);
+        const stats = own && Array.isArray(own.stats) ? own.stats : built.stats;
+        const unmatched = built.unmatched;
         return {
           key: item.slot,
           item,
@@ -391,6 +409,44 @@ export class MarketStore {
   }
 
   // `pk` keeps a search that ends after the player switched variant on its own variant.
+  // Same as update(), and the slot's priority list is kept for the next time.
+  private edit(key: string, fn: (r: MarketRow) => MarketRow): void {
+    this.update(key, fn);
+    const row = this.rows().find((x) => x.key === key);
+    if (!row) return;
+    try {
+      const all = loadPlans();
+      all[`${this.planKey()}|${key}`] = { stats: row.stats, resMode: row.resMode };
+      localStorage.setItem(PLAN_KEY, JSON.stringify(all));
+    } catch {
+      /* kept for this session only */
+    }
+  }
+
+  addStat(key: string, entry: { id: string; text: string; local?: string }): void {
+    this.edit(key, (r) => {
+      const st = customStat(entry, r.key);
+      return r.stats.some((x) => x.id === st.id) ? r : { ...r, stats: [...r.stats, st] };
+    });
+  }
+
+  removeStat(key: string, id: string): void {
+    this.edit(key, (r) => ({ ...r, stats: r.stats.filter((s) => s.id !== id) }));
+  }
+
+  // Changes a stat for another one in the same place of the order.
+  replaceStat(key: string, id: string, entry: { id: string; text: string; local?: string }): void {
+    this.edit(key, (r) => {
+      const st = customStat(entry, r.key);
+      if (r.stats.some((x) => x.id === st.id && x.id !== id)) return r;
+      return { ...r, stats: r.stats.map((s) => (s.id === id ? { ...st, required: s.required } : s)) };
+    });
+  }
+
+  toggleRequired(key: string, id: string): void {
+    this.edit(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, required: !s.required } : s)) }));
+  }
+
   update(key: string, fn: (r: MarketRow) => MarketRow, pk = this.planKey()): void {
     const base = this.plans().get(pk) ?? (pk === this.planKey() ? this.rows() : null);
     if (!base) return;
@@ -407,7 +463,7 @@ export class MarketStore {
   }
 
   setResMode(key: string, resMode: ResMode): void {
-    this.update(key, (r) => {
+    this.edit(key, (r) => {
       const { stats, unmatched } = itemStats(r.item, this.matchLine, resMode);
       return { ...r, resMode, stats, unmatched };
     });
@@ -418,15 +474,15 @@ export class MarketStore {
   }
 
   toggleStat(key: string, id: string): void {
-    this.update(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)) }));
+    this.edit(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)) }));
   }
 
   toggleFloor(key: string, id: string): void {
-    this.update(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, floor: !s.floor } : s)) }));
+    this.edit(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, floor: !s.floor } : s)) }));
   }
 
   moveStat(key: string, id: string, dir: -1 | 1): void {
-    this.update(key, (r) => {
+    this.edit(key, (r) => {
       const stats = [...r.stats];
       const i = stats.findIndex((s) => s.id === id);
       const j = i + dir;
@@ -437,6 +493,13 @@ export class MarketStore {
   }
 
   resetRow(key: string): void {
+    try {
+      const all = loadPlans();
+      delete all[`${this.planKey()}|${key}`];
+      localStorage.setItem(PLAN_KEY, JSON.stringify(all));
+    } catch {
+      /* nothing saved */
+    }
     const fresh = this.newPlan(this.stage()).find((r) => r.key === key);
     if (fresh) this.update(key, () => fresh);
   }
