@@ -263,6 +263,9 @@ export class MarketStore {
         return;
       }
       this.equipped.set(r.data);
+      // The log also shows party members leveling: the player's own character, read here, becomes the followed one
+      // (only when none is set in Settings › Game).
+      if (r.data.name && !this.cfg.config().log.character?.trim()) this.cfg.patch('log', { character: r.data.name });
       try {
         localStorage.setItem(EQUIPPED_KEY, JSON.stringify(r.data));
       } catch {
