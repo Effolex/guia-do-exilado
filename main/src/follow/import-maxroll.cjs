@@ -132,13 +132,40 @@ function statLine(it, statId) {
   return '';
 }
 
+// Planner stats seen as priority with no item rolling them anywhere: the game line with a stand-in number.
+const KNOWN_LINES = {
+  'non_skill_base_all_damage_%_to_gain_as_physical': 'Gain 1% of Damage as Extra Physical Damage',
+  'armour_break_physical_damage_%_dealt_as_armour_break': 'Break Armour equal to 1% of Physical Damage dealt',
+  'damage_+%_while_in_presence_of_companion': '1% increased Damage while your Companion is in your Presence',
+  'companion_damage_+%': 'Companions deal 1% increased Damage',
+  'critical_strike_chance_+%': '1% increased Critical Hit Chance',
+  'base_maximum_life': '+1 to maximum Life',
+  'base_item_found_rarity_+%': '1% increased Rarity of Items found',
+};
+
+// The line of a stat on any item of the planner, for a priority the slot's own item does not roll (absent).
+function lineElsewhere(items, statId) {
+  for (const other of Object.values(items || {})) {
+    const line = statLine(other, statId);
+    if (line) return line;
+  }
+  return KNOWN_LINES[statId] || '';
+}
+
 // The planner's stat priority of the slot ("Required" then "Optional"): trade pseudo ids as they are, game stats as the item line.
-function priorityOf(prio, it) {
+function priorityOf(prio, it, items) {
   if (!prio || typeof prio !== 'object') return undefined;
+  const entry = (e) => {
+    if (e.id.startsWith('pseudo.')) return { id: e.id, text: '' };
+    const own = statLine(it, e.id);
+    if (own) return { id: e.id, text: own };
+    const other = lineElsewhere(items, e.id);
+    return other ? { id: e.id, text: other, absent: true } : { id: e.id, text: '' };
+  };
   const entries = (list) =>
     arr(list)
       .filter((e) => e && typeof e.id === 'string' && e.id)
-      .map((e) => ({ id: e.id, text: e.id.startsWith('pseudo.') ? '' : statLine(it, e.id), ...(typeof e.value === 'number' ? { value: e.value } : {}) }));
+      .map((e) => ({ ...entry(e), ...(typeof e.value === 'number' ? { value: e.value } : {}) }));
   const out = { required: entries(prio.required), optional: entries(prio.optional) };
   return out.required.length || out.optional.length ? out : undefined;
 }
@@ -151,7 +178,7 @@ function itemsOf(variant, items) {
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
     const item = itemOf(it);
-    const priority = priorityOf(variant?.priority?.[rawSlot], it);
+    const priority = priorityOf(variant?.priority?.[rawSlot], it, items);
     if (item.name || item.mods.length) out.push({ slot, ...item, ...(priority ? { priority } : {}) });
   }
   return out;

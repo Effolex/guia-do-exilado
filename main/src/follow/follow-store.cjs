@@ -83,7 +83,7 @@ function cleanPriority(p) {
   const entries = (l) =>
     list(l, 12)
       .filter((e) => isObj(e) && typeof e.id === 'string' && e.id && e.id.length <= 120)
-      .map((e) => ({ id: str(e.id), text: str(e.text), ...(typeof e.value === 'number' && Number.isFinite(e.value) ? { value: e.value } : {}) }));
+      .map((e) => ({ id: str(e.id), text: str(e.text), ...(e.absent === true ? { absent: true } : {}), ...(typeof e.value === 'number' && Number.isFinite(e.value) ? { value: e.value } : {}) }));
   const out = { required: entries(p.required), optional: entries(p.optional) };
   return out.required.length || out.optional.length ? out : null;
 }

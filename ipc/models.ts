@@ -110,6 +110,8 @@ export interface FollowPriorityStat {
   text: string;
   // Minimum the source asks for.
   value?: number;
+  // The slot's item does not roll it: `text` comes from another item of the build (its numbers are not this item's).
+  absent?: boolean;
 }
 
 export interface FollowTree {

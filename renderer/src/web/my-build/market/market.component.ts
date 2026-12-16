@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, hasEleRes } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, hasEleRes, statPriority } from './market-query';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
 // One trade category per option (Shields, Tower Shields... are the same category).
@@ -196,11 +196,13 @@ export class MarketComponent implements OnInit {
   }
 
   protected priority(r: MarketRow, id: string): number {
-    return [...this.store.weights(r).keys()].indexOf(id) + 1;
+    return [...statPriority(r.stats).keys()].indexOf(id) + 1;
   }
 
   protected statText(s: MarketRow['stats'][number]): string {
-    return s.pseudo && !s.lines.length ? this.i18n.t('market.pseudo.' + s.pseudo) : s.lines.join(' + ');
+    if (s.pseudo && !s.lines.length) return this.i18n.t('market.pseudo.' + s.pseudo);
+    // Not on the build item: the line came from another item, its number means nothing here.
+    return s.absent ? s.lines.map((l) => l.replace(/[+-]?\d+(?:\.\d+)?/g, '#')).join(' + ') : s.lines.join(' + ');
   }
 
   protected num(n: number | null | undefined): string {

@@ -221,5 +221,18 @@ test('obrigatório vale o dobro e linha com faixa "(30-34)" é lida pelo meio', 
   assert.equal(pr.get('pseudo.pseudo_total_life'), 1);
 });
 
+test('prioridade sem número vira "tem"; atributo que o item da build não tem entra com valor 0', () => {
+  const site = (line) => (line === 'Strikes deal Splash Damage' ? { id: 'explicit.stat_splash', text: line, values: [] } : match(line));
+  const weapon = {
+    slot: 'weapon', name: '', base: '', rarity: 'rare', implicitCount: 0, mods: ['Strikes deal Splash Damage'],
+    priority: { required: [{ id: 'splash', text: 'Strikes deal Splash Damage' }], optional: [{ id: 'base_maximum_life', text: '+1 to maximum Life', absent: true }] },
+  };
+  const { stats, unmatched } = q.itemStats(weapon, site, 'total');
+  assert.deepEqual(unmatched, []);
+  assert.deepEqual(stats.map((s) => [s.id, s.target, !!s.required, !!s.absent]), [['explicit.stat_splash', 0, true, false], ['pseudo.pseudo_total_life', 0, false, true]]);
+  assert.deepEqual([...q.statPriority(stats).values()], [4, 1]);
+  assert.equal(q.statWeights(stats).size, 0);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

@@ -58,6 +58,8 @@ export interface MarketStat {
   // The source marks it as required: the listing must have it (at least `min` when given).
   required: boolean;
   min: number | null;
+  // In the build's priority but not on the build item (weighted by the game range only).
+  absent?: boolean;
 }
 
 // A line of the build item as the price data reads it.
@@ -116,14 +118,18 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
   const fromLine = (raw: string, implicit: boolean): MarketStat | null => {
     // A line the source left as a range ("(30-34)% increased ...") is read at its middle.
     const line = raw.replace(/\((-?\d+(?:\.\d+)?)\s*[-—–]\s*(-?\d+(?:\.\d+)?)\)/g, (_m, a: string, b: string) => String((parseFloat(a) + parseFloat(b)) / 2));
-    const m = match(line, implicit);
+    // Charms and flasks: the site writes their own stats with "(Charm)" / "(Flask)".
+    const kind = /^charm/.test(item.slot) ? ' (Charm)' : /^flask/.test(item.slot) ? ' (Flask)' : '';
+    const m = match(line, implicit) ?? (kind ? match(line + kind, implicit) : null);
     const pseudo = m ? PSEUDO_BY_KEY[tradeKeyOf(m.text)] : undefined;
     // An implicit only counts through a pseudo total (the base brings the rest).
     if (implicit && !pseudo) return null;
-    if (!m || !m.values.length) {
+    if (!m) {
       unmatched.push(line);
       return null;
     }
+    // A stat with no number ("Strikes deal Splash Damage"): only "has it" (kept when the build requires it).
+    if (!m.values.length) return newStat(m.id, line, m, null, 0);
     // A pseudo total reads the whole build item, so a stat given twice is not counted twice.
     if (pseudo) return newStat(pseudo.id, line, m, pseudo.kind, pseudoValue(pseudo.kind, item.mods));
     // Local version: any stat on a weapon; on armour only its defences (crit or attack speed there are global).
@@ -146,6 +152,11 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
         } else if (kind) made = [pseudoStat(kind, item, '')];
         else if (e.text) {
           const st = fromLine(e.text, false);
+          // The build item does not roll it (line from another item): its value here is 0.
+          if (st && e.absent) {
+            st.target = 0;
+            st.absent = true;
+          }
           if (st) made = [st];
         } else unmatched.push(e.id);
         for (const st of made) {
@@ -157,12 +168,14 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
         }
       }
     }
-    return { stats: stats.filter((s) => s.target !== 0 || s.required), unmatched };
+    for (const s of stats) if (s.target === 0 && !s.required && !s.absent) unmatched.push(...s.lines);
+    return { stats: stats.filter((s) => s.target !== 0 || s.required || s.absent), unmatched };
   }
 
   item.mods.forEach((line, i) => {
     const st = fromLine(line, i < item.implicitCount);
     if (!st) return;
+    if (st.target === 0) return void unmatched.push(line);
     // Elemental lines become one total in "total" mode, where the first of them was.
     if (resMode === 'total' && st.pseudo && ELE_KINDS.has(st.pseudo)) add(pseudoStat('eleRes', item, line));
     else add(st);
@@ -184,7 +197,7 @@ export interface StatRange {
 }
 export type RangeOf = (s: MarketStat) => StatRange | null;
 
-const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && (s.target !== 0 || s.required));
+const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && (s.target !== 0 || s.required || s.absent));
 
 // Priority points by order: the first of n enabled stats is worth n, the last 1;
 // a stat the build marks as required counts double, so it always outweighs the optional ones.
