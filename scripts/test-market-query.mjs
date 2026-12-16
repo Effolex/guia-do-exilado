@@ -207,5 +207,19 @@ test('faixa do jogo: ranges do poe2db, peso pela faixa e curva perto do máximo'
   assert.equal(half, 200 * 0.375);
 });
 
+test('obrigatório vale o dobro e linha com faixa "(30-34)" é lida pelo meio', () => {
+  const gloves = {
+    slot: 'gloves', name: '', base: '', rarity: 'rare', implicitCount: 0,
+    mods: ['+149 to maximum Life', '(30-34)% increased Armour'],
+    priority: { required: [{ id: 'x', text: '(30-34)% increased Armour' }], optional: [{ id: 'base_maximum_life', text: '+149 to maximum Life' }] },
+  };
+  const { stats, unmatched } = q.itemStats(gloves, match, 'total');
+  assert.deepEqual(unmatched, []);
+  assert.equal(stats[0].target, 32);
+  const pr = q.statPriority(stats);
+  assert.equal(pr.get(stats[0].id), 4);
+  assert.equal(pr.get('pseudo.pseudo_total_life'), 1);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

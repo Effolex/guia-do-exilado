@@ -71,6 +71,7 @@ export interface LineMatch {
 export type LineMatcher = (text: string, implicit: boolean) => LineMatch | null;
 
 const LOCAL_SLOTS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots']);
+const LOCAL_DEFENCE = /armour|evasion|energy shield|block|ward/i;
 
 export const tradeKeyOf = (t: string): string => t.replace(/\+#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
 const hashOf = (id: string): string => id.slice(id.indexOf('.') + 1);
@@ -112,7 +113,9 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
     prev.required ||= s.required;
     return prev;
   };
-  const fromLine = (line: string, implicit: boolean): MarketStat | null => {
+  const fromLine = (raw: string, implicit: boolean): MarketStat | null => {
+    // A line the source left as a range ("(30-34)% increased ...") is read at its middle.
+    const line = raw.replace(/\((-?\d+(?:\.\d+)?)\s*[-—–]\s*(-?\d+(?:\.\d+)?)\)/g, (_m, a: string, b: string) => String((parseFloat(a) + parseFloat(b)) / 2));
     const m = match(line, implicit);
     const pseudo = m ? PSEUDO_BY_KEY[tradeKeyOf(m.text)] : undefined;
     // An implicit only counts through a pseudo total (the base brings the rest).
@@ -123,7 +126,9 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
     }
     // A pseudo total reads the whole build item, so a stat given twice is not counted twice.
     if (pseudo) return newStat(pseudo.id, line, m, pseudo.kind, pseudoValue(pseudo.kind, item.mods));
-    return newStat(local && m.local ? m.local : m.id, line, m, null, mean(m.values));
+    // Local version: any stat on a weapon; on armour only its defences (crit or attack speed there are global).
+    const useLocal = !!m.local && (item.slot === 'weapon' || (local && LOCAL_DEFENCE.test(m.text)));
+    return newStat(useLocal ? m.local! : m.id, line, m, null, mean(m.values));
   };
 
   const prio = item.priority;
@@ -181,10 +186,11 @@ export type RangeOf = (s: MarketStat) => StatRange | null;
 
 const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && (s.target !== 0 || s.required));
 
-// Priority points by order: the first of n enabled stats is worth n, the last 1.
+// Priority points by order: the first of n enabled stats is worth n, the last 1;
+// a stat the build marks as required counts double, so it always outweighs the optional ones.
 export function statPriority(stats: MarketStat[]): Map<string, number> {
   const on = enabledStats(stats);
-  return new Map(on.map((s, i) => [s.id, on.length - i]));
+  return new Map(on.map((s, i) => [s.id, (on.length - i) * (s.required ? 2 : 1)]));
 }
 
 // The span a stat is measured on: min..max roll of the game, or 0..build value.

@@ -82,7 +82,12 @@ function fillRanges(lines, rolled) {
       // "reduced" stats are stored negative against a positive range; a range that allows negatives keeps the sign.
       return String(a < 0 ? v : Math.abs(v));
     }).replace(/\+-(?=\d)/g, '-'),
-  );
+  ).map((line, _i, all) => {
+    // Rolls past the listed ranges (a newer tier than the mod list): one leftover value per leftover range, in order.
+    const open = all.reduce((n, l) => n + (l.match(RE_RANGE)?.length ?? 0), 0);
+    if (!open || open !== left.length) return line;
+    return line.replace(RE_RANGE, (whole, lo) => (left.length ? String(Number(lo) < 0 ? left.shift() : Math.abs(left.shift())) : whole));
+  });
 }
 
 function modTexts(group) {
@@ -118,7 +123,10 @@ function statLine(it, statId) {
       if (!lines.length) return '';
       // A hybrid mod: one line per stat, in the same order.
       const keys = Object.keys(rolled);
-      return lines.length === keys.length ? lines[keys.indexOf(statId)] : lines[0];
+      const line = lines.length === keys.length ? lines[keys.indexOf(statId)] : lines[0];
+      // The planner can roll past the mod list's range (a newer tier): the rolled value still fills it.
+      const v = rolled[statId];
+      return typeof v === 'number' ? line.replace(RE_RANGE, () => String(Math.abs(v))).replace(/\+-(?=\d)/g, '-') : line;
     }
   }
   return '';
