@@ -109,6 +109,32 @@ function itemOf(it) {
   };
 }
 
+// The item line of one stat: the mod that rolls it, filled with its values ("151 to 220 Physical Thorns damage").
+function statLine(it, statId) {
+  for (const g of ['explicit', 'fractured', 'crafted', 'implicit', 'enchant']) {
+    for (const [modId, rolled] of Object.entries(it?.mods?.[g] || {})) {
+      if (!rolled || typeof rolled !== 'object' || !Object.hasOwn(rolled, statId)) continue;
+      const lines = fillRanges(common.modLinesById(modId) || [], rolled);
+      if (!lines.length) return '';
+      // A hybrid mod: one line per stat, in the same order.
+      const keys = Object.keys(rolled);
+      return lines.length === keys.length ? lines[keys.indexOf(statId)] : lines[0];
+    }
+  }
+  return '';
+}
+
+// The planner's stat priority of the slot ("Required" then "Optional"): trade pseudo ids as they are, game stats as the item line.
+function priorityOf(prio, it) {
+  if (!prio || typeof prio !== 'object') return undefined;
+  const entries = (list) =>
+    arr(list)
+      .filter((e) => e && typeof e.id === 'string' && e.id)
+      .map((e) => ({ id: e.id, text: e.id.startsWith('pseudo.') ? '' : statLine(it, e.id), ...(typeof e.value === 'number' ? { value: e.value } : {}) }));
+  const out = { required: entries(prio.required), optional: entries(prio.optional) };
+  return out.required.length || out.optional.length ? out : undefined;
+}
+
 function itemsOf(variant, items) {
   const out = [];
   for (const [rawSlot, itemId] of Object.entries(variant?.items || {})) {
@@ -117,7 +143,8 @@ function itemsOf(variant, items) {
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
     const item = itemOf(it);
-    if (item.name || item.mods.length) out.push({ slot, ...item });
+    const priority = priorityOf(variant?.priority?.[rawSlot], it);
+    if (item.name || item.mods.length) out.push({ slot, ...item, ...(priority ? { priority } : {}) });
   }
   return out;
 }

@@ -99,6 +99,17 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Stat priority the source gives (Maxroll "Required" / "Optional"), in order.
+  priority?: { required: FollowPriorityStat[]; optional: FollowPriorityStat[] };
+}
+
+export interface FollowPriorityStat {
+  // Game stat id ("base_maximum_life") or a trade pseudo id ("pseudo.pseudo_total_resistance").
+  id: string;
+  // The item line of that stat ('' for pseudo ids or a stat the item does not have).
+  text: string;
+  // Minimum the source asks for.
+  value?: number;
 }
 
 export interface FollowTree {

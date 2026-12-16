@@ -34,6 +34,9 @@ const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'Lin
 
 const { tr } = require('../app/lang.cjs');
 
+const MARKET_MAX_PAGES = 5;
+const isWeightType = (t) => t === 'weight' || t === 'weight2';
+
 class TradeError extends Error {
   constructor(message, extra = {}) {
     super(message);
@@ -528,12 +531,12 @@ class TradeClient {
     const next = structuredClone(body);
     const stats = next?.query?.stats;
     const g0 = Array.isArray(stats) ? stats[0] : null;
-    if (!g0 || (g0.type !== 'weight' && g0.type !== 'count') || !Array.isArray(g0.filters)) return null;
+    if (!g0 || (!isWeightType(g0.type) && g0.type !== 'count') || !Array.isArray(g0.filters)) return null;
     const prevCount = g0.filters.length;
     if (prevCount <= minFilters) return null;
     const nextCount = Math.max(minFilters, Math.floor(prevCount / 2));
     g0.filters = g0.filters.slice(0, nextCount);
-    if (g0.type === 'weight' && Number(g0.value?.min) > 0) g0.value = { ...g0.value, min: Number(g0.value.min) * (nextCount / prevCount) };
+    if (isWeightType(g0.type) && Number(g0.value?.min) > 0) g0.value = { ...g0.value, min: Number(g0.value.min) * (nextCount / prevCount) };
     else if (g0.type === 'count' && Number(g0.value?.min) > nextCount) g0.value = { ...g0.value, min: nextCount };
     next.query.stats = [g0, ...stats.slice(1).filter((grp) => grp && Array.isArray(grp.filters) && grp.filters.length > 0)];
     if (next.sort && typeof next.sort === 'object') {
@@ -547,7 +550,7 @@ class TradeClient {
   _weightToCount(body, maxFilters = 12) {
     const next = structuredClone(body);
     const stats = next?.query?.stats;
-    if (!Array.isArray(stats) || stats[0]?.type !== 'weight' || !Array.isArray(stats[0].filters)) return null;
+    if (!Array.isArray(stats) || !isWeightType(stats[0]?.type) || !Array.isArray(stats[0].filters)) return null;
     const ranked = stats[0].filters
       .filter((f) => f?.id && Math.abs(Number(f?.value?.weight) || 0) > 1e-4)
       .sort((a, b) => Math.abs(Number(b?.value?.weight) || 0) - Math.abs(Number(a?.value?.weight) || 0));
@@ -597,8 +600,15 @@ class TradeClient {
           cur = { ...structuredClone(cur), sort: { price: 'asc' } };
           continue;
         }
+        // Weighted Sum v2 refused (not a size problem): the older Weighted Sum ranks the same way.
+        if (cur?.query?.stats?.[0]?.type === 'weight2' && !this._isComplexityError(err)) {
+          cur = structuredClone(cur);
+          cur.query.stats[0].type = 'weight';
+          this.log('mercado: weight2 recusado, usando weight', { msg: String(err.message || '').slice(0, 80) });
+          continue;
+        }
         if (this._isComplexityError(err)) {
-          if (anon && !converted && cur?.query?.stats?.[0]?.type === 'weight') {
+          if (anon && !converted && isWeightType(cur?.query?.stats?.[0]?.type)) {
             const next = this._weightToCount(cur, 12);
             if (next) {
               converted = true;
@@ -692,6 +702,27 @@ class TradeClient {
     const rest = need > 0 ? broad.ids.filter((id) => !seen.has(id)).slice(0, need) : [];
     if (rest.length) out.push(...(await this._fetchBatches(rest, broad.id, need, anon, onProgress)));
     return out;
+  }
+
+  // Minha build › Mercado: one search ranked by the site's weighted sum (signed in) or a count of the top mods (signed out),
+  // then up to `pages` listing pages. Same rate gates and long wait as the Upgrader; a 400 is adjusted like there.
+  async searchMarket({ league, postBody, anonymousPostBody, pages = 2, onProgress } = {}) {
+    if (!postBody && !anonymousPostBody) throw new TradeError(tr('A busca veio vazia.', 'The search came out empty.'), { status: 400 });
+    const maxFetch = Math.max(1, Math.min(MARKET_MAX_PAGES, Number(pages) || 2)) * 10;
+    const first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, false);
+    const anon = !first.useAuth;
+    const ids = Array.isArray(first.res.result) ? first.res.result : [];
+    const items = ids.length ? await this._fetchBatches(ids, first.res.id, maxFetch, anon, onProgress) : [];
+    return {
+      queryId: first.res.id,
+      total: Number(first.res.total) || items.length,
+      items,
+      finalQuery: first.body,
+      authenticated: first.useAuth,
+      usedAnonymousFallback: first.usedAnonymousFallback,
+      sessionExpired: first.sessionExpired,
+      league,
+    };
   }
 
   async searchUpgradesPaginated({ league, postBody, anonymousPostBody, isWeapon = false, fetchPages = UPGRADE_MAX_PAGES, adjustWeight = true, onProgress } = {}) {

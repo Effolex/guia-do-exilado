@@ -1,0 +1,337 @@
+@if (loading()) {
+  <p class="muted">{{ 'market.loading' | t }}</p>
+} @else {
+  <section class="card bar">
+    <div class="fld wide">
+      <span class="lb">{{ 'market.variant' | t }}</span>
+      <app-select [options]="stageOptions()" [value]="stageValue()" [sort]="false" (valueChange)="pickStage($event)" />
+    </div>
+    <div class="fld">
+      <span class="lb">{{ 'market.league' | t }}</span>
+      <app-select [options]="leagueOptions()" [value]="store.league()" [sort]="false" (valueChange)="store.setLeague($any($event))" />
+    </div>
+    <div class="fld">
+      <span class="lb">{{ 'market.price.max' | t }}</span>
+      <div class="price">
+        <input type="number" min="0.01" step="0.5" [value]="prefs().maxPrice" (change)="setMax($any($event.target).value)" [attr.aria-label]="'market.price.max' | t" />
+        <div class="seg" role="radiogroup" [attr.aria-label]="'market.price.currency' | t">
+          @for (c of currencies; track c) {
+            <button type="button" role="radio" [attr.aria-checked]="prefs().currency === c" [class.on]="prefs().currency === c" [title]="currencyName(c)" (click)="store.setPrefs({ currency: c })">
+              @if (icon(c)) {
+                <img [src]="icon(c)" alt="" />
+              }
+              {{ currencyName(c) }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="fld">
+      <span class="lb">{{ 'market.listing' | t }}</span>
+      <div class="seg" role="radiogroup" [attr.aria-label]="'market.listing' | t">
+        @for (l of listings; track l) {
+          <button type="button" role="radio" [attr.aria-checked]="prefs().listing === l" [class.on]="prefs().listing === l" [title]="'market.sale.' + l + '.d' | t" (click)="setListing(l)">{{ 'market.sale.' + l | t }}</button>
+        }
+      </div>
+    </div>
+    <div class="fld">
+      <span class="lb">{{ 'market.base' | t }}</span>
+      <div class="seg" role="radiogroup" [attr.aria-label]="'market.base' | t">
+        <button type="button" role="radio" [attr.aria-checked]="prefs().weightMode === 'range'" [class.on]="prefs().weightMode === 'range'" [title]="'market.base.range.d' | t" (click)="store.setPrefs({ weightMode: 'range' })">{{ 'market.base.range' | t }}</button>
+        <button type="button" role="radio" [attr.aria-checked]="prefs().weightMode === 'build'" [class.on]="prefs().weightMode === 'build'" [title]="'market.base.build.d' | t" (click)="store.setPrefs({ weightMode: 'build' })">{{ 'market.base.build' | t }}</button>
+      </div>
+    </div>
+    <div class="fld narrow">
+      <span class="lb">{{ 'market.pages' | t }}</span>
+      <app-select [options]="pageOptions" [value]="prefs().pages" [sort]="false" (valueChange)="store.setPrefs({ pages: +$event })" />
+    </div>
+    <p class="note">
+      <app-icon name="info" [size]="14" />
+      <span>{{ 'market.howWeights' | t }} {{ rateNote() }}</span>
+    </p>
+    @if (!store.auth().loggedIn) {
+      <p class="note warn">
+        <app-icon name="info" [size]="14" />
+        <span>{{ 'market.noLogin' | t }}</span>
+        <button type="button" class="btn small" [disabled]="authBusy()" (click)="login()">{{ 'market.login' | t }}</button>
+      </p>
+    }
+    @if (store.dataError(); as err) {
+      <p class="note err"><app-icon name="info" [size]="14" /> {{ err }}</p>
+    }
+  </section>
+
+  <div class="layout">
+    <aside class="left">
+      @if (stage(); as s) {
+        @if (s.items.length) {
+          <app-follow-doll [stage]="s" [title]="stageTitle()" [selectable]="true" [selected]="row()?.key ?? ''" [marked]="marked()" (pick)="pickSlot($event)" />
+        } @else {
+          <p class="muted empty">{{ 'market.empty' | t }}</p>
+        }
+      }
+
+      <section class="card char">
+        <h3>{{ 'market.char.title' | t }}</h3>
+        @if (store.equipped(); as c) {
+          <p class="who">
+            <b>{{ c.name }}</b>
+            <span class="muted">{{ c.ascendancy || c.className }} · {{ 'market.char.read' | t: { date: charDate(c.at) } }}</span>
+          </p>
+        } @else {
+          <p class="muted small">{{ 'market.char.none' | t }}</p>
+        }
+        <div class="link">
+          <input type="text" [value]="charLink()" (input)="charLink.set($any($event.target).value)" (keydown.enter)="importChar()" [placeholder]="'market.char.ph' | t" [attr.aria-label]="'market.char.ph' | t" />
+          <button type="button" class="btn small" [disabled]="store.equippedBusy() || !charLink().trim()" (click)="importChar()">
+            <app-icon [name]="store.equippedBusy() ? 'hourglass' : store.equipped() ? 'reset' : 'download'" [size]="14" />
+            {{ (store.equipped() ? 'market.char.update' : 'market.char.import') | t }}
+          </button>
+        </div>
+        @if (store.equippedError(); as e) {
+          <p class="note err">{{ e }}</p>
+        }
+      </section>
+    </aside>
+
+    <section class="right">
+      @if (row(); as r) {
+        <article class="card panel">
+          <header class="rh">
+            <span class="slot">{{ slotName(r.key) }}</span>
+            <span class="sp"></span>
+            <div class="seg small" role="radiogroup" [attr.aria-label]="'market.mode' | t">
+              <button type="button" role="radio" [attr.aria-checked]="r.mode === 'exact'" [class.on]="r.mode === 'exact'" [disabled]="!exactOk(r)" [title]="(exactOk(r) ? 'market.mode.exact.d' : 'market.mode.exact.no') | t" (click)="store.setMode(r.key, 'exact')">
+                {{ 'market.mode.exact' | t }}
+              </button>
+              <button type="button" role="radio" [attr.aria-checked]="r.mode === 'attrs'" [class.on]="r.mode === 'attrs'" [title]="'market.mode.attrs.d' | t" (click)="store.setMode(r.key, 'attrs')">
+                {{ 'market.mode.attrs' | t }}
+              </button>
+            </div>
+          </header>
+
+          <div class="vs">
+            <button type="button" class="it" [class.open]="showItems() === 'build'" (click)="toggleItems('build')" (mouseenter)="hoverTip(itemTip(r.item), $event)" (mouseleave)="hideTip()">
+              <span class="lb">{{ 'market.vs.build' | t }}</span>
+              <b [class]="'r-' + r.item.rarity">{{ itemName(r.item) }}</b>
+              <span class="pct" [class.low]="buildPct() < 100">{{ buildPct() }}%</span>
+            </button>
+            @if (mine(); as m) {
+              <button type="button" class="it" [class.open]="showItems() === 'mine'" (click)="toggleItems('mine')" (mouseenter)="hoverTip(itemTip(m), $event)" (mouseleave)="hideTip()">
+                <span class="lb">{{ 'market.vs.mine' | t }}</span>
+                <b [class]="'r-' + m.rarity">{{ itemName(m) }}</b>
+                <span class="pct" [class.low]="(minePct() ?? 0) < 100">{{ minePct() ?? '—' }}%</span>
+              </button>
+            } @else {
+              <div class="it none">
+                <span class="lb">{{ 'market.vs.mine' | t }}</span>
+                <span class="muted small">{{ (store.equipped() ? 'market.vs.emptySlot' : 'market.vs.noChar') | t }}</span>
+              </div>
+            }
+          </div>
+          @if (showItems() === 'build') {
+            <app-item-box class="peek" [tip]="itemTip(r.item)" />
+          } @else if (showItems() === 'mine' && mine()) {
+            <app-item-box class="peek" [tip]="itemTip(mine()!)" />
+          }
+
+          @if (r.mode === 'attrs' || !exactOk(r)) {
+            <div class="cat">
+              <span class="lb">{{ 'market.cat' | t }}</span>
+              <app-select [options]="categoryOptions()" [value]="r.category" [compact]="true" (valueChange)="store.setCategory(r.key, $any($event))" />
+            </div>
+          }
+
+          @if (eleRes()) {
+            <div class="cat">
+              <span class="lb">{{ 'market.res' | t }}</span>
+              <div class="seg small" role="radiogroup" [attr.aria-label]="'market.res' | t">
+                <button type="button" role="radio" [attr.aria-checked]="r.resMode === 'total'" [class.on]="r.resMode === 'total'" [title]="'market.res.total.d' | t" (click)="store.setResMode(r.key, 'total')">{{ 'market.res.total' | t }}</button>
+                <button type="button" role="radio" [attr.aria-checked]="r.resMode === 'each'" [class.on]="r.resMode === 'each'" [title]="'market.res.each.d' | t" (click)="store.setResMode(r.key, 'each')">{{ 'market.res.each' | t }}</button>
+              </div>
+            </div>
+          }
+
+          @if (mine()) {
+            <label class="switch cmp">
+              <input type="checkbox" [checked]="r.compare" (change)="store.setCompare(r.key, $any($event.target).checked)" />
+              <span>{{ 'market.compare' | t }}</span>
+            </label>
+          }
+
+          @if (r.stats.length) {
+            <table class="stats">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>{{ 'market.col.prio' | t }}</th>
+                  <th>{{ 'market.col.stat' | t }}</th>
+                  @if (prefs().weightMode === 'range') {
+                    <th class="num" [title]="'market.col.range.d' | t">{{ 'market.col.range' | t }}</th>
+                  }
+                  <th class="num">{{ 'market.col.build' | t }}</th>
+                  @if (mine()) {
+                    <th class="num">{{ 'market.col.mine' | t }}</th>
+                  }
+                  @if (showMins()) {
+                    <th class="num" [title]="'market.floor.d' | t">{{ 'market.col.floor' | t }}</th>
+                  }
+                  <th class="num" [title]="'market.weight.d' | t">{{ 'market.col.weight' | t }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of r.stats; track s.id; let first = $first; let last = $last) {
+                  <tr [class.off]="!s.enabled">
+                    <td><input type="checkbox" [checked]="s.enabled" (change)="store.toggleStat(r.key, s.id)" [attr.aria-label]="statText(s)" /></td>
+                    <td class="prio">{{ s.enabled ? priority(r, s.id) + 'º' : '—' }}</td>
+                    <td class="txt" [title]="s.id">
+                      @if (s.required) {
+                        <span class="req" [title]="'market.required.d' | t">{{ 'market.required' | t }}</span>
+                      }
+                      {{ statText(s) }}
+                      @if (s.pseudo) {
+                        <span class="tag" [title]="'market.pseudo.d' | t">{{ 'market.pseudo' | t }}</span>
+                      }
+                    </td>
+                    @if (prefs().weightMode === 'range') {
+                      <td class="num muted">{{ rangeText(s) }}</td>
+                    }
+                    <td class="num">{{ num(s.target) }}</td>
+                    @if (mine()) {
+                      <td class="num" [class.lvl-warn]="(mineValues()?.get(s.id) ?? 0) < s.target">{{ num(mineValues()?.get(s.id) ?? 0) }}</td>
+                    }
+                    @if (showMins()) {
+                      <td class="num">
+                        <label class="fl" [title]="'market.floor.d' | t">
+                          @if (mine() && r.compare) {
+                            <input type="checkbox" [checked]="s.floor" [disabled]="!s.enabled" (change)="store.toggleFloor(r.key, s.id)" />
+                          }
+                          {{ minText(s.id) }}
+                        </label>
+                      </td>
+                    }
+                    <td class="num w">× {{ weight(r, s.id) }}</td>
+                    <td class="mv">
+                      <button type="button" class="icon-btn" [disabled]="first" (click)="store.moveStat(r.key, s.id, -1)" [attr.aria-label]="'market.up' | t"><app-icon name="chevronUp" [size]="14" /></button>
+                      <button type="button" class="icon-btn" [disabled]="last" (click)="store.moveStat(r.key, s.id, 1)" [attr.aria-label]="'market.down' | t"><app-icon name="chevronDown" [size]="14" /></button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="muted small">{{ 'market.noStats' | t }}</p>
+          }
+          @if (r.unmatched.length) {
+            <p class="muted small unmatched" [title]="r.unmatched.join('\n')">{{ 'market.unmatched' | t: { n: r.unmatched.length } }}: {{ r.unmatched.join(' · ') }}</p>
+          }
+
+          <div class="acts">
+            <button type="button" class="btn primary" [disabled]="r.state === 'busy' || !store.canSearch(r)" (click)="store.search(r.key)">
+              <app-icon [name]="r.state === 'busy' ? 'hourglass' : 'search'" [size]="16" />
+              {{ (r.state === 'busy' ? 'market.searching' : 'market.search') | t }}
+            </button>
+            <button type="button" class="btn small ghost" (click)="store.resetRow(r.key)" [title]="'market.reset.d' | t"><app-icon name="reset" [size]="14" /> {{ 'market.reset' | t }}</button>
+            @if (r.siteUrl) {
+              <button type="button" class="btn small ghost" (click)="openSite(r)"><app-icon name="external" [size]="14" /> {{ 'market.openSite' | t }}</button>
+            }
+            @if (!store.canSearch(r) && r.mode === 'attrs' && !r.category) {
+              <span class="muted small">{{ 'market.cat.need' | t }}</span>
+            }
+            @if (r.state === 'done') {
+              <span class="muted small">
+                {{ 'market.found' | t: { n: r.results.length, total: r.total } }}
+                @if (r.searchedAt) {
+                  · {{ 'market.searchedAt' | t: { ago: searchedAgo(r.searchedAt) } }}
+                }
+                · {{ (r.authenticated ? 'market.rank.site' : 'market.rank.app') | t }}
+                @if (stale(r)) {
+                  · <span class="lvl-warn">{{ 'market.stale' | t }}</span>
+                }
+              </span>
+            }
+          </div>
+          @if (r.state === 'error') {
+            <p class="note err">{{ r.error }}</p>
+          }
+
+          @if (r.results.length) {
+            <table class="res">
+              <thead>
+                <tr>
+                  <th>{{ 'market.col.score' | t }}</th>
+                  @if (minePct() !== null) {
+                    <th>{{ 'market.col.delta' | t }}</th>
+                  }
+                  <th>{{ 'market.col.item' | t }}</th>
+                  <th class="num">{{ 'market.col.price' | t }}</th>
+                  <th>{{ 'market.col.seller' | t }}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (res of r.results; track res.row.id) {
+                  <tr [class.sel]="open().has(res.row.id)" (click)="toggleOpen(res.row.id)">
+                    <td><span class="pct" [class.good]="res.pct >= 100">{{ res.pct }}%</span></td>
+                    @if (minePct() !== null) {
+                      <td>
+                        @if (delta(res); as d) {
+                          <span [class.lvl-ok]="d > 0" [class.lvl-danger]="d < 0">{{ d > 0 ? '+' : '' }}{{ d }}</span>
+                        } @else {
+                          <span class="muted">0</span>
+                        }
+                      </td>
+                    }
+                    <td class="itn" (mouseenter)="hoverTip(res.row.tip, $event)" (mouseleave)="hideTip()">{{ res.row.tip?.title?.join(' — ') }}</td>
+                    <td class="num">
+                      @if (res.row.image) {
+                        <img class="cur" [src]="res.row.image" alt="" />
+                      }
+                      {{ num(res.row.amount) }} {{ res.row.currencyText }}
+                      @if (res.row.currency !== prefs().currency && store.inChosen(res.row.div) !== null) {
+                        <small class="muted">≈ {{ num(store.inChosen(res.row.div)) }} {{ currencyName(prefs().currency) }}</small>
+                      }
+                    </td>
+                    <td class="who">
+                      <span class="dot" [class]="res.row.status"></span>
+                      {{ res.row.ign || res.row.account }}
+                      <small class="muted">{{ res.row.ago }}</small>
+                    </td>
+                    <td class="ra" (click)="$event.stopPropagation()">
+                      @if (res.row.hideoutToken && !spent().has(res.row.id)) {
+                        <button type="button" class="btn small" (click)="travel(res)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="14" /></button>
+                      } @else if (res.row.whisper) {
+                        <button type="button" class="btn small" (click)="whisper(res)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="14" /></button>
+                      }
+                    </td>
+                  </tr>
+                  @if (travelMsg()?.id === res.row.id) {
+                    <tr class="msg">
+                      <td colspan="6">{{ travelMsg()!.text }}</td>
+                    </tr>
+                  }
+                  @if (open().has(res.row.id) && res.row.tip) {
+                    <tr class="tip">
+                      <td colspan="6"><app-item-box [tip]="res.row.tip" /></td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          } @else if (r.state === 'done') {
+            <p class="muted small">{{ 'market.none' | t }}</p>
+          }
+        </article>
+      } @else {
+        <p class="muted empty">{{ 'market.pick' | t }}</p>
+      }
+    </section>
+  </div>
+
+  @if (hover(); as h) {
+    <div class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
+      <app-item-box [tip]="h.tip" />
+    </div>
+  }
+}

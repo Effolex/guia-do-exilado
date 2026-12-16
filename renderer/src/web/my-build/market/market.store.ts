@@ -1,0 +1,521 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { FollowItem, FollowStage } from '../../../../../ipc/models';
+import { bridge, type FollowCharacter, type TradeAuthState } from '../../background/bridge';
+import { ConfigService } from '../../background/config.service';
+import { FollowService } from '../../builds/follow/follow.service';
+import { I18n } from '../../i18n/i18n';
+import { WaystoneTradeService } from '../../map-check/waystone-trade.service';
+import { PriceDataService } from '../../price-check/trade/price-data.service';
+import { cleanMarkup, type TradeItem } from '../../price-check/trade/price-tip';
+import type { FetchedItem, ListingRow } from '../../price-check/trade/price.models';
+import { toListingRows } from '../../price-check/trade/listing-rows';
+import { searchSiteUrl } from '../../price-check/trade/pathofexile-trade';
+import {
+  MARKET_CURRENCIES,
+  MARKET_LISTINGS,
+  type MarketCurrency,
+  type MarketListing,
+  type MarketMode,
+  type MarketStat,
+  type ResMode,
+  type StatRange,
+  type WeightMode,
+  CRAFT_PREFIX,
+  craftRanges,
+  listingValues,
+  statRange,
+  buildScore,
+  canExact,
+  itemStats,
+  itemValues,
+  marketBodies,
+  scoreValues,
+  siteSum,
+  slotCategory,
+  statWeights,
+  toExaltedMax,
+} from './market-query';
+
+export interface MarketResult {
+  row: ListingRow;
+  // Weighted sum of the listing (the site's when it sent one) and the same as % of the build item.
+  score: number;
+  pct: number;
+  fromSite: boolean;
+}
+
+export interface MarketRow {
+  key: string;
+  item: FollowItem;
+  mode: MarketMode;
+  category: string;
+  stats: MarketStat[];
+  unmatched: string[];
+  // Listings must not lose to the equipped item on the stats marked as floor.
+  compare: boolean;
+  resMode: ResMode;
+  state: 'idle' | 'busy' | 'done' | 'error';
+  error: string;
+  retry: number;
+  results: MarketResult[];
+  total: number;
+  authenticated: boolean;
+  siteUrl: string;
+  // What the results came from (to tell when they are stale).
+  searchedWith: string;
+  searchedAt: number;
+}
+
+// The last search of each slot (per build and variant), kept between openings of the app.
+interface SavedSearch {
+  results: MarketResult[];
+  total: number;
+  authenticated: boolean;
+  siteUrl: string;
+  searchedWith: string;
+  searchedAt: number;
+}
+const LAST_KEY = 'gde.market.last.v1';
+const LAST_MAX = 40;
+
+function loadLast(): Record<string, SavedSearch> {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null') as Record<string, SavedSearch> | null;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+interface MarketPrefs {
+  weightMode: WeightMode;
+  maxPrice: number;
+  currency: MarketCurrency;
+  listing: MarketListing;
+  pages: number;
+}
+
+const PREFS_KEY = 'gde.market.v1';
+const EQUIPPED_KEY = 'gde.market.equipped.v1';
+const DEFAULT_PREFS: MarketPrefs = { weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+
+function loadPrefs(): MarketPrefs {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null') as Partial<MarketPrefs> | null;
+    if (!p) return DEFAULT_PREFS;
+    return {
+      weightMode: p.weightMode === 'build' ? 'build' : 'range',
+      maxPrice: typeof p.maxPrice === 'number' && p.maxPrice > 0 ? p.maxPrice : DEFAULT_PREFS.maxPrice,
+      currency: MARKET_CURRENCIES.includes(p.currency as MarketCurrency) ? (p.currency as MarketCurrency) : DEFAULT_PREFS.currency,
+      listing: MARKET_LISTINGS.includes(p.listing as MarketListing) ? (p.listing as MarketListing) : DEFAULT_PREFS.listing,
+      pages: p.pages === 1 || p.pages === 2 || p.pages === 3 ? p.pages : DEFAULT_PREFS.pages,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function loadEquipped(): FollowCharacter | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(EQUIPPED_KEY) || 'null') as FollowCharacter | null;
+    return c && Array.isArray(c.items) && typeof c.url === 'string' ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+// Lives in a service: the plan and the results stay when the sub-tab or the tab changes.
+@Injectable({ providedIn: 'root' })
+export class MarketStore {
+  private readonly follow = inject(FollowService);
+  private readonly priceData = inject(PriceDataService);
+  private readonly cfg = inject(ConfigService);
+  private readonly i18n = inject(I18n);
+  readonly trade = inject(WaystoneTradeService);
+
+  readonly prefs = signal<MarketPrefs>(loadPrefs());
+  readonly auth = signal<TradeAuthState>({ loggedIn: false, account: '' });
+  readonly dataError = signal('');
+  readonly rates = signal<Record<string, number> | null>(null);
+  private values = new Map<string, number>();
+  private ratesLeague = '';
+  // Per build + variant, so going back to a variant keeps its plan and results.
+  private readonly plans = signal<Map<string, MarketRow[]>>(new Map());
+  readonly selected = signal('');
+  // Roll ranges per trade category (poe2db tiers); a category is read once.
+  private readonly ranges = signal<Map<string, Map<string, StatRange>>>(new Map());
+  private readonly rangesLoading = new Map<string, Promise<void>>();
+
+  // The player's own character (poe.ninja), saved apart from the followed build.
+  readonly equipped = signal<FollowCharacter | null>(loadEquipped());
+  readonly equippedBusy = signal(false);
+  readonly equippedError = signal('');
+
+  readonly league = computed(() => this.trade.league());
+  readonly stage = computed<FollowStage | null>(() => this.follow.build()?.stages[Math.max(0, this.follow.viewed())] ?? null);
+  private readonly planKey = computed(() => `${this.follow.build()?.id ?? ''}|${this.stage()?.id ?? ''}`);
+
+  readonly rows = computed<MarketRow[]>(() => {
+    if (!this.priceData.loaded()) return [];
+    return this.plans().get(this.planKey()) ?? this.newPlan(this.stage());
+  });
+
+  // The slot picked on the gear grid (the first gear slot until the player picks one).
+  readonly current = computed<MarketRow | null>(() => {
+    const rows = this.rows();
+    return rows.find((r) => r.key === this.selected()) ?? rows.find((r) => /^(helmet|body|gloves|boots)$/.test(r.key)) ?? rows[0] ?? null;
+  });
+
+  async load(): Promise<void> {
+    const [err] = await Promise.all([this.priceData.load(), this.trade.load().catch(() => null), this.refreshAuth()]);
+    this.dataError.set(err ?? '');
+    await this.loadRates();
+  }
+
+  async refreshAuth(force = false): Promise<void> {
+    const r = await bridge.price.authStatus(force);
+    if (r.ok) this.auth.set(r.data);
+  }
+
+  private async loadRates(): Promise<void> {
+    const league = this.league();
+    if (this.rates() && league === this.ratesLeague) return;
+    const r = await bridge.price.ninja(league, 'Currency').catch(() => null);
+    if (!r?.ok || !r.data) return;
+    this.ratesLeague = league;
+    this.values = new Map(Object.entries(r.data.lines).map(([id, l]) => [id, l.value]));
+    this.values.set(r.data.primary || 'divine', 1);
+    this.rates.set(r.data.rates);
+  }
+
+  setPrefs(p: Partial<MarketPrefs>): void {
+    this.prefs.update((x) => ({ ...x, ...p }));
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs()));
+    } catch {
+      /* just not remembered */
+    }
+  }
+
+  setLeague(id: string): void {
+    this.trade.setLeague(id);
+    void this.loadRates();
+  }
+
+  // --- Roll ranges ---
+
+  loadRanges(category: string): Promise<void> {
+    const prefix = CRAFT_PREFIX[category];
+    if (!prefix || this.ranges().has(category)) return Promise.resolve();
+    let p = this.rangesLoading.get(category);
+    if (!p) {
+      p = (async () => {
+        try {
+          const index = (await fetch('data/craft/index.json').then((x) => x.json())) as { classes: { slug: string }[] };
+          const slugs = index.classes.map((c) => c.slug).filter((sl) => (prefix.endsWith('_') ? sl.startsWith(prefix) : sl === prefix));
+          const files = await Promise.all(slugs.map((sl) => fetch(`data/craft/${sl}.json`).then((x) => (x.ok ? x.json() : { mods: [] }))));
+          const map = craftRanges(files.flatMap((f: { mods?: { en?: string; gen?: number }[] }) => f.mods ?? []));
+          this.ranges.update((m) => new Map(m).set(category, map));
+        } catch {
+          // Without the ranges the score falls back to the build item.
+        } finally {
+          this.rangesLoading.delete(category);
+        }
+      })();
+      this.rangesLoading.set(category, p);
+    }
+    return p;
+  }
+
+  categoryOf(row: MarketRow): string {
+    return row.category || slotCategory(row.key, row.item.base);
+  }
+
+  rangeOf(row: MarketRow): (s: MarketStat) => StatRange | null {
+    const map = this.ranges().get(this.categoryOf(row));
+    return (s) => (map ? statRange(s, map) : null);
+  }
+
+  private mode(): WeightMode {
+    return this.prefs().weightMode;
+  }
+
+  // Score of any item of the slot as % of the reference (build item or the game's top rolls).
+  pctOf(row: MarketRow, values: Map<string, number>): number {
+    const best = buildScore(row.stats);
+    return best ? Math.round((scoreValues(values, row.stats, this.mode(), this.rangeOf(row)) / best) * 100) : 0;
+  }
+
+  buildPct(row: MarketRow): number {
+    return this.pctOf(row, itemValues(row.item, row.stats, this.hashOfLine));
+  }
+
+  // --- Equipped character ---
+
+  async importEquipped(url: string): Promise<void> {
+    if (this.equippedBusy()) return;
+    this.equippedBusy.set(true);
+    this.equippedError.set('');
+    try {
+      const r = await bridge.follow.character(url.trim());
+      if (!r.ok) {
+        this.equippedError.set(this.i18n.t('follow.err.' + r.code));
+        return;
+      }
+      this.equipped.set(r.data);
+      try {
+        localStorage.setItem(EQUIPPED_KEY, JSON.stringify(r.data));
+      } catch {
+        /* kept for this session only */
+      }
+    } finally {
+      this.equippedBusy.set(false);
+    }
+  }
+
+  clearEquipped(): void {
+    this.equipped.set(null);
+    localStorage.removeItem(EQUIPPED_KEY);
+  }
+
+  equippedItem(slot: string): FollowItem | null {
+    return this.equipped()?.items.find((i) => i.slot === slot) ?? null;
+  }
+
+  private readonly hashOfLine = (text: string) => {
+    const m = this.priceData.matchStat(text, ['explicit']);
+    return m ? { hash: m.hit.id.slice(m.hit.id.indexOf('.') + 1), values: m.values } : null;
+  };
+
+  // Value of each stat on the equipped item of this slot.
+  equippedValues(row: MarketRow): Map<string, number> | null {
+    const it = this.equippedItem(row.key);
+    return it ? itemValues(it, row.stats, this.hashOfLine) : null;
+  }
+
+  // Equipped item as % of the build item, with the same weights.
+  equippedPct(row: MarketRow): number | null {
+    const v = this.equippedValues(row);
+    return v ? this.pctOf(row, v) : null;
+  }
+
+  // Minimum per stat: the equipped value of each enabled stat marked as floor.
+  floors(row: MarketRow): Map<string, number> {
+    const out = new Map<string, number>();
+    const v = row.compare ? this.equippedValues(row) : null;
+    if (!v) return out;
+    for (const s of row.stats) {
+      const n = v.get(s.id) ?? 0;
+      if (s.enabled && s.floor && n > 0 && s.target > 0) out.set(s.id, n);
+    }
+    return out;
+  }
+
+  // What the search demands: the required stats of the build (with its minimum) and the floors of my item.
+  mins(row: MarketRow): Map<string, number | null> {
+    const out = new Map<string, number | null>();
+    const floors = this.floors(row);
+    for (const s of row.stats) {
+      if (!s.enabled) continue;
+      const f = floors.get(s.id);
+      if (s.required) out.set(s.id, f != null && (s.min == null || f > s.min) ? f : s.min);
+      else if (f != null) out.set(s.id, f);
+    }
+    return out;
+  }
+
+  // --- Plan of the variant ---
+
+  private readonly matchLine = (text: string, implicit: boolean) => {
+    const m = this.priceData.matchStat(text, implicit ? ['implicit', 'explicit'] : ['explicit']);
+    return m ? { id: m.hit.id, text: m.hit.text, local: this.priceData.localOf(m.hit.id), values: m.values } : null;
+  };
+
+  private newPlan(stage: FollowStage | null): MarketRow[] {
+    if (!stage) return [];
+    return stage.items
+      .filter((it) => it.mods.length || it.base)
+      .map((item) => {
+        // With the source's priority the build already says "total Resistance"; otherwise one stat per element.
+        const resMode: ResMode = item.priority ? 'total' : 'each';
+        const { stats, unmatched } = itemStats(item, this.matchLine, resMode);
+        return {
+          key: item.slot,
+          item,
+          mode: item.rarity === 'unique' && canExact(item) ? 'exact' : 'attrs',
+          category: slotCategory(item.slot, item.base) || slotCategory(item.slot, this.equippedItem(item.slot)?.base ?? ''),
+          stats,
+          unmatched,
+          compare: !!this.equippedItem(item.slot),
+          resMode,
+          state: 'idle',
+          error: '',
+          retry: 0,
+          results: [],
+          total: 0,
+          authenticated: false,
+          siteUrl: '',
+          searchedWith: '',
+          searchedAt: 0,
+          ...this.lastOf(item.slot),
+        } satisfies MarketRow;
+      });
+  }
+
+  private lastOf(slot: string): Partial<MarketRow> {
+    const saved = loadLast()[`${this.planKey()}|${slot}`];
+    if (!saved || !Array.isArray(saved.results)) return {};
+    // A hideout token lives a few minutes: an old one is dropped (the whisper stays).
+    const results = saved.results.map((x) => (Date.now() - saved.searchedAt > 5 * 60_000 ? { ...x, row: { ...x.row, hideoutToken: '' } } : x));
+    return { ...saved, results, state: 'done' };
+  }
+
+  private saveLast(pk: string, slot: string, saved: SavedSearch): void {
+    try {
+      const all = loadLast();
+      delete all[`${pk}|${slot}`];
+      all[`${pk}|${slot}`] = saved;
+      const keys = Object.keys(all);
+      for (const k of keys.slice(0, Math.max(0, keys.length - LAST_MAX))) delete all[k];
+      localStorage.setItem(LAST_KEY, JSON.stringify(all));
+    } catch {
+      /* kept for this session only */
+    }
+  }
+
+  // `pk` keeps a search that ends after the player switched variant on its own variant.
+  update(key: string, fn: (r: MarketRow) => MarketRow, pk = this.planKey()): void {
+    const base = this.plans().get(pk) ?? (pk === this.planKey() ? this.rows() : null);
+    if (!base) return;
+    const rows = base.map((r) => (r.key === key ? fn(r) : r));
+    this.plans.update((m) => new Map(m).set(pk, rows));
+  }
+
+  setMode(key: string, mode: MarketMode): void {
+    this.update(key, (r) => ({ ...r, mode }));
+  }
+
+  setCategory(key: string, category: string): void {
+    this.update(key, (r) => ({ ...r, category }));
+  }
+
+  setResMode(key: string, resMode: ResMode): void {
+    this.update(key, (r) => {
+      const { stats, unmatched } = itemStats(r.item, this.matchLine, resMode);
+      return { ...r, resMode, stats, unmatched };
+    });
+  }
+
+  setCompare(key: string, compare: boolean): void {
+    this.update(key, (r) => ({ ...r, compare }));
+  }
+
+  toggleStat(key: string, id: string): void {
+    this.update(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)) }));
+  }
+
+  toggleFloor(key: string, id: string): void {
+    this.update(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, floor: !s.floor } : s)) }));
+  }
+
+  moveStat(key: string, id: string, dir: -1 | 1): void {
+    this.update(key, (r) => {
+      const stats = [...r.stats];
+      const i = stats.findIndex((s) => s.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= stats.length) return r;
+      [stats[i], stats[j]] = [stats[j], stats[i]];
+      return { ...r, stats };
+    });
+  }
+
+  resetRow(key: string): void {
+    const fresh = this.newPlan(this.stage()).find((r) => r.key === key);
+    if (fresh) this.update(key, () => fresh);
+  }
+
+  weights(row: MarketRow): Map<string, number> {
+    return statWeights(row.stats, this.mode(), this.rangeOf(row));
+  }
+
+  // Signature of what a search depends on: results from another one show as outdated.
+  signature(row: MarketRow): string {
+    const p = this.prefs();
+    return JSON.stringify([p.weightMode, this.league(), p.maxPrice, p.currency, p.listing, row.mode, row.category, row.stats.filter((s) => s.enabled).map((s) => s.id), [...this.mins(row)]]);
+  }
+
+  canSearch(row: MarketRow): boolean {
+    if (row.mode === 'exact' && canExact(row.item)) return true;
+    return !!row.category && row.stats.some((s) => s.enabled);
+  }
+
+  async search(key: string): Promise<boolean> {
+    const row = this.rows().find((r) => r.key === key);
+    if (!row || row.state === 'busy' || !this.canSearch(row)) return false;
+    const p = this.prefs();
+    if (!(p.maxPrice > 0)) return false;
+    await Promise.all([this.loadRates(), this.loadRanges(this.categoryOf(row))]);
+    const league = this.league();
+    // The site's default "Exalted Orb Equivalent" also finds listings in other currencies; without rates, only listings in the chosen one.
+    const exMax = toExaltedMax(p.maxPrice, p.currency, this.rates());
+    const price = exMax != null ? { max: exMax, option: null } : { max: p.maxPrice, option: p.currency };
+    const { postBody, anonymousPostBody } = marketBodies({ ...row, weights: this.weights(row) }, price, p.listing, this.mins(row));
+    const sig = this.signature(row);
+    const pk = this.planKey();
+    this.update(key, (r) => ({ ...r, state: 'busy', error: '', retry: 0 }), pk);
+    const r = await bridge.price.market(league, { postBody, anonymousPostBody, pages: p.pages });
+    if (!r.ok) {
+      if (r.code === 'login' || r.status === 401) void this.refreshAuth(true);
+      this.update(key, (x) => ({ ...x, state: 'error', error: r.error, retry: r.retry ?? 0 }), pk);
+      return false;
+    }
+    const d = r.data;
+    const current = this.plans().get(pk)?.find((x) => x.key === key) ?? row;
+    const results = this.rank(current, d.items as FetchedItem[], league);
+    this.auth.update((a) => (d.authenticated ? { ...a, loggedIn: true } : a));
+    const saved: SavedSearch = {
+      results,
+      total: d.total,
+      authenticated: d.authenticated,
+      siteUrl: searchSiteUrl(league, d.queryId, d.finalQuery),
+      searchedWith: sig,
+      searchedAt: Date.now(),
+    };
+    this.update(key, (x) => ({ ...x, state: 'done', ...saved }), pk);
+    this.saveLast(pk, key, saved);
+    return true;
+  }
+
+  private rank(row: MarketRow, items: FetchedItem[], league: string): MarketResult[] {
+    const listing = toListingRows(items, {
+      accountName: this.cfg.config().price.accountName,
+      league,
+      lang: this.i18n.lang(),
+      currency: (id) => this.priceData.currency(id),
+      toDiv: (id, amount) => {
+        const v = this.values.get(id);
+        return v === undefined ? null : v * amount;
+      },
+    });
+    const out = items.map((it, i): MarketResult => {
+      const ti = it.item as TradeItem & { pseudoMods?: unknown };
+      const text = (list: unknown[] | undefined) => (list ?? []).map((m) => cleanMarkup(typeof m === 'string' ? m : String((m as { description?: string }).description ?? '')));
+      const explicit = [...text(ti.explicitMods), ...text(ti.fracturedMods), ...text(ti.craftedMods), ...text(ti.desecratedMods)];
+      const all = [...explicit, ...text(ti.implicitMods), ...text(ti.runeMods), ...text(ti.enchantMods)];
+      // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
+      const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
+      const pct = this.pctOf(row, values);
+      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null };
+    });
+    return out.sort((a, b) => b.score - a.score || (a.row.div ?? Infinity) - (b.row.div ?? Infinity));
+  }
+
+  // Price in the chosen currency (from Divine), for the column next to the listing price.
+  inChosen(div: number | null): number | null {
+    if (div == null) return null;
+    const cur = this.prefs().currency;
+    if (cur === 'divine') return div;
+    const per = this.rates()?.[cur];
+    return per ? div * per : null;
+  }
+}

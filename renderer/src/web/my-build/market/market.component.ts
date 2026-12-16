@@ -1,0 +1,288 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import type { FollowItem } from '../../../../../ipc/models';
+import { bridge } from '../../background/bridge';
+import { tradeSiteUrl, travelSpent } from '../../background/trade-site';
+import { DataService } from '../../background/data.service';
+import { FollowDollComponent } from '../../builds/follow/follow-doll.component';
+import { FollowItemTips } from '../../builds/follow/follow-item-tip.service';
+import { FollowService } from '../../builds/follow/follow.service';
+import { I18n, TPipe } from '../../i18n/i18n';
+import { CLASS_TO_CATEGORY } from '../../price-check/filters/item-classes';
+import { ItemBoxComponent } from '../../price-check/trade/item-box.component';
+import { PriceDataService } from '../../price-check/trade/price-data.service';
+import type { TipItem } from '../../price-check/trade/price-tip';
+import { timeAgo } from '../../price-check/trade/listing-rows';
+import { IconComponent } from '../../ui/icon.component';
+import { SelectComponent, type SelectOption } from '../../ui/select.component';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, hasEleRes } from './market-query';
+import { type MarketResult, type MarketRow, MarketStore } from './market.store';
+
+// One trade category per option (Shields, Tower Shields... are the same category).
+const CATEGORY_OPTIONS: { value: string; cls: string }[] = Object.entries(CLASS_TO_CATEGORY)
+  .filter(([, c]) => /^(armour|accessory|weapon|flask)\./.test(c))
+  .filter(([, c], i, all) => all.findIndex(([, x]) => x === c) === i)
+  .map(([cls, value]) => ({ value, cls }));
+
+@Component({
+  selector: 'app-market',
+  imports: [TPipe, IconComponent, SelectComponent, ItemBoxComponent, FollowDollComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './market.component.html',
+  styleUrl: './market.component.scss',
+})
+export class MarketComponent implements OnInit {
+  protected readonly store = inject(MarketStore);
+  private readonly follow = inject(FollowService);
+  private readonly data = inject(DataService);
+  private readonly priceData = inject(PriceDataService);
+  private readonly tips = inject(FollowItemTips);
+  private readonly i18n = inject(I18n);
+
+  protected readonly currencies = MARKET_CURRENCIES;
+  protected readonly loading = signal(true);
+  // Listings opened with a click stay open until clicked again.
+  protected readonly open = signal<ReadonlySet<string>>(new Set());
+  protected readonly authBusy = signal(false);
+  protected readonly travelMsg = signal<{ id: string; text: string } | null>(null);
+  protected readonly spent = signal<Set<string>>(new Set());
+  protected readonly charLink = signal('');
+  protected readonly showItems = signal<'build' | 'mine' | ''>('');
+  // The item box next to the name under the mouse, like the gear grid.
+  protected readonly hover = signal<{ tip: TipItem; left: number; top: number } | null>(null);
+
+  protected readonly prefs = this.store.prefs;
+  protected readonly row = this.store.current;
+  protected readonly stage = this.store.stage;
+  protected readonly marked = computed(() => this.store.rows().filter((r) => r.results.length).map((r) => r.key));
+
+  protected readonly stageOptions = computed<SelectOption[]>(() =>
+    (this.follow.build()?.stages ?? [])
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => s.items.length)
+      .map(({ s, i }) => ({ value: i, label: s.title.trim() || this.i18n.t('follow.stage.n', { n: i + 1 }) })),
+  );
+  protected readonly stageValue = computed(() => Math.max(0, this.follow.viewed()));
+  protected readonly stageTitle = computed(() => this.stageOptions().find((o) => o.value === this.stageValue())?.label ?? '');
+
+  protected readonly leagueOptions = computed<SelectOption[]>(() => {
+    const cur = this.store.league();
+    const opts = this.store.trade.leagues().map((l) => ({ value: l.id, label: l.text }));
+    return opts.some((o) => o.value === cur) ? opts : [{ value: cur, label: cur }, ...opts];
+  });
+
+  protected readonly listings = MARKET_LISTINGS;
+
+  protected readonly pageOptions: SelectOption[] = [1, 2, 3].map((n) => ({ value: n, label: String(n * 10) }));
+
+  protected readonly categoryOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('market.cat.pick') },
+    ...CATEGORY_OPTIONS.map((c) => ({ value: c.value, label: this.data.gameName(c.cls, 'classes') })),
+  ]);
+
+  protected readonly rateNote = computed(() => {
+    const r = this.store.rates();
+    const ex = r?.['exalted'];
+    if (!ex) return this.i18n.t('market.price.noRates');
+    const ch = r?.['chaos'];
+    return this.i18n.t('market.price.rates', { ex: Math.round(ex), ch: ch ? Math.round(ch) : '—' });
+  });
+
+  // The picked slot: build item, equipped item, their values and the floors.
+  protected readonly mine = computed(() => {
+    const r = this.row();
+    return r ? this.store.equippedItem(r.key) : null;
+  });
+  protected readonly mineValues = computed(() => {
+    const r = this.row();
+    return r ? this.store.equippedValues(r) : null;
+  });
+  protected readonly minePct = computed(() => {
+    const r = this.row();
+    return r ? this.store.equippedPct(r) : null;
+  });
+  protected readonly buildPct = computed(() => {
+    const r = this.row();
+    return r ? this.store.buildPct(r) : 100;
+  });
+  protected readonly rangeFn = computed(() => {
+    const r = this.row();
+    return r ? this.store.rangeOf(r) : () => null;
+  });
+  protected readonly mins = computed(() => {
+    const r = this.row();
+    return r ? this.store.mins(r) : new Map<string, number | null>();
+  });
+  protected readonly showMins = computed(() => {
+    const r = this.row();
+    return !!r && ((!!this.mine() && r.compare) || r.stats.some((s) => s.required));
+  });
+  protected readonly eleRes = computed(() => {
+    const r = this.row();
+    return !!r && hasEleRes(r.item);
+  });
+
+  constructor() {
+    // The roll ranges of the picked slot's item class (read once per class).
+    effect(() => {
+      const r = this.row();
+      if (r) void this.store.loadRanges(this.store.categoryOf(r));
+    });
+  }
+
+  protected rangeText(s: MarketRow['stats'][number]): string {
+    const rg = this.rangeFn()(s);
+    return rg ? `${this.num(rg.min)}–${this.num(rg.max)}` : '—';
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.charLink.set(this.store.equipped()?.url ?? '');
+    try {
+      await this.store.load();
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected icon(c: MarketCurrency): string {
+    return this.priceData.currency(c)?.image ?? '';
+  }
+
+  protected currencyName(c: string): string {
+    return this.i18n.t('market.cur.' + c);
+  }
+
+  protected pickStage(v: string | number): void {
+    this.follow.viewed.set(Number(v));
+  }
+
+  protected pickSlot(slot: string): void {
+    this.store.selected.set(slot);
+    this.showItems.set('');
+  }
+
+  protected setMax(v: string): void {
+    const n = Number(String(v).replace(',', '.'));
+    if (Number.isFinite(n) && n > 0) this.store.setPrefs({ maxPrice: Math.round(n * 100) / 100 });
+  }
+
+  protected slotName(slot: string): string {
+    const base = slot.replace(/\d+$/, '');
+    const n = /\d+$/.exec(slot)?.[0];
+    const label = this.i18n.t('follow.slot.' + base);
+    return n ? `${label} ${n}` : label;
+  }
+
+  protected itemName(it: FollowItem): string {
+    return this.tips.name(it);
+  }
+
+  protected itemTip(it: FollowItem) {
+    return this.tips.tip(it);
+  }
+
+  protected minText(id: string): string {
+    if (!this.mins().has(id)) return '—';
+    const m = this.mins().get(id);
+    return m == null ? this.i18n.t('market.min.has') : '≥ ' + this.num(m);
+  }
+
+  protected exactOk(r: MarketRow): boolean {
+    return canExact(r.item);
+  }
+
+  protected weight(r: MarketRow, id: string): string {
+    const w = this.store.weights(r).get(id);
+    return w === undefined ? '—' : String(Math.round(w * 100) / 100);
+  }
+
+  protected priority(r: MarketRow, id: string): number {
+    return [...this.store.weights(r).keys()].indexOf(id) + 1;
+  }
+
+  protected statText(s: MarketRow['stats'][number]): string {
+    return s.pseudo && !s.lines.length ? this.i18n.t('market.pseudo.' + s.pseudo) : s.lines.join(' + ');
+  }
+
+  protected num(n: number | null | undefined): string {
+    if (n == null) return '—';
+    const r = Math.abs(n) >= 100 ? Math.round(n) : Math.abs(n) >= 10 ? Math.round(n * 10) / 10 : Math.round(n * 100) / 100;
+    return r.toLocaleString(this.i18n.locale());
+  }
+
+  protected searchedAgo(at: number): string {
+    return timeAgo(new Date(at).toISOString(), this.i18n.lang());
+  }
+
+  protected stale(r: MarketRow): boolean {
+    return r.state === 'done' && r.searchedWith !== this.store.signature(r);
+  }
+
+  protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent): void {
+    if (!tip) return;
+    const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const width = 400;
+    const roomRight = window.innerWidth - rect.right - 12;
+    const left = roomRight >= width ? rect.right + 10 : Math.max(8, rect.left - width - 10);
+    const top = Math.max(8, Math.min(rect.top, window.innerHeight - 420));
+    this.hover.set({ tip, left, top });
+  }
+
+  protected hideTip(): void {
+    this.hover.set(null);
+  }
+
+  protected toggleOpen(id: string): void {
+    this.open.update((o) => {
+      const next = new Set(o);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected toggleItems(which: 'build' | 'mine'): void {
+    this.showItems.update((x) => (x === which ? '' : which));
+  }
+
+  protected openSite(r: MarketRow): void {
+    if (r.siteUrl) void bridge.files.openExternal(tradeSiteUrl(r.siteUrl, this.data.namesMode()));
+  }
+
+  protected whisper(res: MarketResult): void {
+    if (res.row.whisper) bridge.price.whisper(res.row.whisper);
+  }
+
+  protected async travel(res: MarketResult): Promise<void> {
+    const r = await bridge.price.travel(res.row.hideoutToken);
+    if (travelSpent(r)) this.spent.update((s) => new Set(s).add(res.row.id));
+    this.travelMsg.set({ id: res.row.id, text: r.ok ? this.i18n.t('market.travel.ok') : r.error });
+  }
+
+  protected async login(): Promise<void> {
+    this.authBusy.set(true);
+    try {
+      const r = await bridge.price.login();
+      if (r.ok) this.store.auth.set(r.data);
+    } finally {
+      this.authBusy.set(false);
+    }
+  }
+
+  protected importChar(): void {
+    const url = this.charLink().trim();
+    if (url) void this.store.importEquipped(url);
+  }
+
+  protected charDate(at: number): string {
+    return new Date(at).toLocaleString(this.i18n.locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  protected setListing(v: MarketListing): void {
+    this.store.setPrefs({ listing: v });
+  }
+
+  // Δ of a listing to the equipped item, in points of % of the build item.
+  protected delta(res: MarketResult): number | null {
+    const m = this.minePct();
+    return m == null ? null : res.pct - m;
+  }
+}

@@ -1,0 +1,211 @@
+// Minha build › Mercado: stats from the build item, weights by order, search bodies and listing score. Usage: npm run test:market
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve: (spec, ctx, next) => (spec.startsWith('.') && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+});
+const q = await import('../renderer/src/web/my-build/market/market-query.ts');
+
+let errors = 0;
+let checked = 0;
+const test = (name, fn) => {
+  checked++;
+  try {
+    fn();
+  } catch (err) {
+    errors++;
+    console.log(`ERRO: ${name}\n  ${String(err.message).split('\n').join('\n  ')}`);
+  }
+};
+
+// Small stand-in for the price data: the site text with "#" and the numbers of the line.
+const SITE = {
+  '# to maximum life': { id: 'explicit.stat_life', text: '+# to maximum Life' },
+  '#% to fire resistance': { id: 'explicit.stat_fire', text: '+#% to Fire Resistance' },
+  '#% to chaos resistance': { id: 'explicit.stat_chaos', text: '+#% to Chaos Resistance' },
+  '#% increased armour': { id: 'explicit.stat_armour', text: '#% increased Armour', local: 'explicit.stat_armour_local' },
+  '# to level of all minion skills': { id: 'explicit.stat_minion', text: '+# to Level of all Minion Skills' },
+  '# to # physical thorns damage': { id: 'explicit.stat_thorns', text: '# to # Physical Thorns damage' },
+};
+const match = (line) => {
+  const values = [];
+  const key = q.tradeKeyOf(line.replace(/[+-]?\d+(?:\.\d+)?/g, (n) => (values.push(parseFloat(n)), '#')));
+  const hit = SITE[key];
+  return hit ? { ...hit, values } : null;
+};
+
+const body = { slot: 'body', name: 'X', base: '', rarity: 'rare', mods: ['+28% to Fire Resistance', '+150 to maximum Life', '74% increased Armour', 'Some unknown line'], implicitCount: 0 };
+const ring = { slot: 'ring2', name: 'Y', base: 'Amethyst Ring', rarity: 'rare', mods: ['+13% to Chaos Resistance', '+18% to Chaos Resistance', '+78 to maximum Life', '+1 to Level of all Minion Skills'], implicitCount: 1 };
+
+test('linhas viram atributos na ordem da build, pseudo para res/vida, local na armadura', () => {
+  const { stats, unmatched } = q.itemStats(body, match);
+  assert.deepEqual(stats.map((s) => s.id), ['pseudo.pseudo_total_fire_resistance', 'pseudo.pseudo_total_life', 'explicit.stat_armour_local']);
+  assert.deepEqual(unmatched, ['Some unknown line']);
+  assert.deepEqual(stats[2].hashes, ['stat_armour', 'stat_armour_local']);
+});
+
+test('implícito de resistência soma no total; implícito sem pseudo fica fora', () => {
+  const { stats } = q.itemStats(ring, match);
+  assert.equal(stats[0].id, 'pseudo.pseudo_total_chaos_resistance');
+  assert.equal(stats[0].target, 31);
+  assert.equal(stats.length, 3);
+});
+
+test('pesos: 1º vale n, último 1, divididos pelo valor da build; item da build = buildScore', () => {
+  const { stats } = q.itemStats(body, match);
+  const w = q.statWeights(stats);
+  assert.equal(w.get('pseudo.pseudo_total_fire_resistance'), Math.round((300 * 1000) / 28) / 1000);
+  assert.equal(w.get('explicit.stat_armour_local'), Math.round((100 * 1000) / 74) / 1000);
+  const own = stats.reduce((a, s) => a + w.get(s.id) * s.target, 0);
+  assert.ok(Math.abs(own - q.buildScore(stats)) < 1, `${own} != ${q.buildScore(stats)}`);
+  stats[0].enabled = false;
+  assert.equal(q.statWeights(stats).size, 2);
+  assert.equal(q.buildScore(stats), 300);
+});
+
+test('"# to #" usa a média', () => {
+  const { stats } = q.itemStats({ slot: 'belt', name: '', base: '', rarity: 'rare', mods: ['83 to 125 Physical Thorns damage'], implicitCount: 0 }, match);
+  assert.equal(stats[0].target, 104);
+});
+
+test('corpo da busca: weight2 ordenado pela soma, categoria, raridade e preço em exalted equivalente', () => {
+  const { stats } = q.itemStats(body, match);
+  const plan = { mode: 'attrs', item: body, category: q.slotCategory('body', ''), stats };
+  const { postBody, anonymousPostBody } = q.marketBodies(plan, { max: 300, option: null }, 'securable');
+  assert.equal(postBody.query.stats[0].type, 'weight2');
+  assert.deepEqual(postBody.sort, { 'statgroup.0': 'desc' });
+  assert.equal(postBody.query.filters.type_filters.filters.category.option, 'armour.chest');
+  assert.equal(postBody.query.filters.type_filters.filters.rarity.option, 'nonunique');
+  assert.deepEqual(postBody.query.filters.trade_filters.filters.price, { max: 300 });
+  assert.equal(anonymousPostBody.query.stats[0].type, 'count');
+  assert.equal(anonymousPostBody.query.stats[0].value.min, 2);
+  assert.deepEqual(anonymousPostBody.sort, { 'stat.pseudo.pseudo_total_fire_resistance': 'desc' });
+});
+
+test('único exato: nome e base; sem login só os mais baratos', () => {
+  const uni = { slot: 'weapon', name: "Tyranny's Grip", base: 'Ironhead Spear', rarity: 'unique', mods: ['+30 to Strength'], implicitCount: 0 };
+  const { postBody, anonymousPostBody } = q.marketBodies({ mode: 'exact', item: uni, category: '', stats: [] }, { max: 2, option: 'divine' }, 'any');
+  assert.equal(postBody.query.name, "Tyranny's Grip");
+  assert.equal(postBody.query.type, 'Ironhead Spear');
+  assert.equal(postBody.query.filters.type_filters.filters.rarity.option, 'unique');
+  assert.deepEqual(postBody.query.filters.trade_filters.filters.price, { max: 2, option: 'divine' });
+  assert.deepEqual(anonymousPostBody.sort, { price: 'asc' });
+  assert.equal(q.canExact({ name: '', base: '', rarity: 'rare' }), false);
+});
+
+test('categoria pelo slot e pela base', () => {
+  assert.equal(q.slotCategory('ring1', ''), 'accessory.ring');
+  assert.equal(q.slotCategory('weapon', 'Siege Crossbow'), 'weapon.crossbow');
+  assert.equal(q.slotCategory('weapon', 'Gemini Bow'), 'weapon.bow');
+  assert.equal(q.slotCategory('weapon', 'Wrapped Quarterstaff'), 'weapon.warstaff');
+  assert.equal(q.slotCategory('offhand', 'Twig Focus'), 'armour.focus');
+  assert.equal(q.slotCategory('offhand', ''), '');
+});
+
+test('preço máximo convertido para exalted', () => {
+  const rates = { exalted: 400, chaos: 20 };
+  assert.equal(q.toExaltedMax(2, 'divine', rates), 800);
+  assert.equal(q.toExaltedMax(10, 'chaos', rates), 200);
+  assert.equal(q.toExaltedMax(5, 'exalted', null), 5);
+  assert.equal(q.toExaltedMax(1, 'divine', null), null);
+});
+
+test('pseudo local: resistência a todos os elementos, atributos e vida', () => {
+  const lines = ['+20% to Fire Resistance', '+10% to all Elemental Resistances', '+15% to Fire and Cold Resistances', '+30% to Maximum Fire Resistance', '+12 to Strength and Dexterity', '+5 to all Attributes', '+90 to maximum Life'];
+  assert.equal(q.pseudoValue('fire', lines), 45);
+  assert.equal(q.pseudoValue('lightning', lines), 10);
+  assert.equal(q.pseudoValue('str', lines), 17);
+  assert.equal(q.pseudoValue('int', lines), 5);
+  assert.equal(q.pseudoValue('life', lines), 90);
+});
+
+test('nota do anúncio: igual à build dá buildScore; soma do site é lida', () => {
+  const { stats } = q.itemStats(body, match);
+  const w = q.statWeights(stats);
+  const hashOfLine = (t) => {
+    const m = match(t);
+    return m ? { hash: m.id.slice(m.id.indexOf('.') + 1), values: m.values } : null;
+  };
+  const lines = ['+28% to Fire Resistance', '+150 to maximum Life', '74% increased Armour'];
+  const s = q.scoreValues(q.listingValues({ all: lines, explicit: lines }, stats, hashOfLine), stats, 'build');
+  assert.ok(Math.abs(s - q.buildScore(stats)) < 1, String(s));
+  assert.equal(q.siteSum(['Sum: 512.5']), 512.5);
+  assert.equal(q.siteSum([{ description: 'Sum: 7' }]), 7);
+  assert.equal(q.siteSum([]), null);
+});
+
+test('piso do meu item: grupo AND com os mínimos, nas duas buscas; valores do meu item', () => {
+  const { stats } = q.itemStats(body, match);
+  const plan = { mode: 'attrs', item: body, category: 'armour.chest', stats };
+  const floors = new Map([['pseudo.pseudo_total_life', 120.6]]);
+  const { postBody, anonymousPostBody } = q.marketBodies(plan, { max: 10, option: null }, 'online', floors);
+  assert.deepEqual(postBody.query.stats[1], { type: 'and', filters: [{ id: 'pseudo.pseudo_total_life', value: { min: 120 }, disabled: false }] });
+  assert.equal(anonymousPostBody.query.stats[1].type, 'and');
+  assert.equal(postBody.query.status.option, 'online');
+  const hashOfLine = (t) => {
+    const m = match(t);
+    return m ? { hash: m.id.slice(m.id.indexOf('.') + 1), values: m.values } : null;
+  };
+  const mine = q.itemValues({ mods: ['+20% to Fire Resistance', '+90 to maximum Life', '30% increased Armour'], implicitCount: 0 }, stats, hashOfLine);
+  assert.equal(mine.get('pseudo.pseudo_total_fire_resistance'), 20);
+  assert.equal(mine.get('explicit.stat_armour_local'), 30);
+  assert.ok(q.scoreValues(mine, stats) < q.buildScore(stats));
+});
+
+test('prioridade da build (Maxroll): ordem, obrigatórios e resistência total ou por elemento', () => {
+  const belt = {
+    slot: 'belt', name: 'Red Maps', base: '', rarity: 'rare', implicitCount: 0,
+    mods: ['+34% to Cold Resistance', '+43% to Lightning Resistance', '+20% to Chaos Resistance', '+174 to maximum Life', '151 to 220 Physical Thorns damage'],
+    priority: {
+      required: [{ id: 'thorns_minimum_base_physical_damage', text: '151 to 220 Physical Thorns damage' }],
+      optional: [{ id: 'base_maximum_life', text: '+174 to maximum Life' }, { id: 'pseudo.pseudo_total_resistance', text: '' }],
+    },
+  };
+  const t = q.itemStats(belt, match, 'total').stats;
+  assert.deepEqual(t.map((s) => s.id), ['explicit.stat_thorns', 'pseudo.pseudo_total_life', 'pseudo.pseudo_total_resistance']);
+  assert.equal(t[0].required, true);
+  assert.equal(t[2].target, 97);
+  const e = q.itemStats(belt, match, 'each').stats;
+  assert.deepEqual(e.map((s) => s.id), ['explicit.stat_thorns', 'pseudo.pseudo_total_life', 'pseudo.pseudo_total_cold_resistance', 'pseudo.pseudo_total_lightning_resistance', 'pseudo.pseudo_total_chaos_resistance']);
+  const plan = { mode: 'attrs', item: belt, category: 'accessory.belt', stats: t };
+  const { postBody } = q.marketBodies(plan, { max: 5, option: null }, 'securable', new Map([['explicit.stat_thorns', null]]));
+  assert.deepEqual(postBody.query.stats[1].filters[0], { id: 'explicit.stat_thorns', value: {}, disabled: false });
+  assert.equal(q.pseudoValue('allRes', ['+10% to all Elemental Resistances', '+5% to Chaos Resistance']), 35);
+  assert.equal(q.pseudoValue('eleRes', ['+10% to all Elemental Resistances', '+12% to Fire and Cold Resistances']), 54);
+});
+
+test('sem prioridade, modo total junta fogo/frio/raio num total elemental; caos fica à parte', () => {
+  const ring = { slot: 'ring1', name: '', base: '', rarity: 'rare', implicitCount: 0, mods: ['+20% to Fire Resistance', '+20% to Chaos Resistance', '+30% to Cold Resistance'] };
+  const st = q.itemStats(ring, match, 'total').stats;
+  assert.deepEqual(st.map((s) => s.id), ['pseudo.pseudo_total_elemental_resistance', 'pseudo.pseudo_total_chaos_resistance']);
+  assert.equal(st[0].target, 50);
+});
+
+test('faixa do jogo: ranges do poe2db, peso pela faixa e curva perto do máximo', () => {
+  assert.deepEqual(q.craftLineRange('(101—151) to (152—220) Physical Thorns damage'), { key: '# to # physical thorns damage', min: 126.5, max: 185.5 });
+  const ranges = q.craftRanges([
+    { gen: 1, en: '+(10—19) to maximum Life' },
+    { gen: 1, en: '+(150—174) to maximum Life' },
+    { gen: 2, en: '+(41—45)% to Cold Resistance' },
+    { gen: 2, en: '+(6—10)% to Fire Resistance' },
+    { gen: 3, en: '+(500—900) to maximum Life' },
+  ]);
+  assert.deepEqual(ranges.get('# to maximum life'), { min: 10, max: 174 });
+  const life = { id: 'pseudo.pseudo_total_life', lines: [], pseudo: 'life', target: 100, enabled: true, required: false, hashes: [] };
+  const res = { id: 'pseudo.pseudo_total_resistance', lines: [], pseudo: 'allRes', target: 60, enabled: true, required: false, hashes: [] };
+  assert.deepEqual(q.statRange(life, ranges), { min: 0, max: 174 });
+  assert.deepEqual(q.statRange(res, ranges), { min: 0, max: 135 });
+  const stats = [life, res];
+  const rangeOf = (s) => q.statRange(s, ranges);
+  const w = q.statWeights(stats, 'range', rangeOf);
+  assert.equal(w.get('pseudo.pseudo_total_life'), Math.round((200 / 174) * 1000) / 1000);
+  const top = q.scoreValues(new Map([['pseudo.pseudo_total_life', 174], ['pseudo.pseudo_total_resistance', 135]]), stats, 'range', rangeOf);
+  assert.equal(top, q.buildScore(stats));
+  const half = q.scoreValues(new Map([['pseudo.pseudo_total_life', 87]]), stats, 'range', rangeOf);
+  assert.equal(half, 200 * 0.375);
+});
+
+console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
+process.exit(errors ? 1 : 0);

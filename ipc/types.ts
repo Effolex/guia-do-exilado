@@ -2,6 +2,7 @@ import type {
   AppConfig,
   EnvInfo,
   FollowBuild,
+  FollowItem,
   HudSnapshot,
   LayoutArea,
   LogEvent,
@@ -53,6 +54,17 @@ export interface HudCommand {
 // `status` = HTTP status when the site answered (0 = nothing reached it: login, wait, network).
 // code 'league' = the player is not in the seller's league; 'login' = not signed in to the trade site.
 export type PriceReply<T> = { ok: true; data: T } | { ok: false; error: string; retry?: number; status?: number; code?: string };
+
+export interface MarketSearchResult {
+  queryId: string;
+  total: number;
+  items: unknown[];
+  finalQuery: unknown;
+  authenticated: boolean;
+  usedAnonymousFallback: boolean;
+  sessionExpired: boolean;
+  league: string;
+}
 
 export interface TradeAuthState {
   loggedIn: boolean;
@@ -714,6 +726,8 @@ export interface ExiladoPriceApi {
   // The site's "Travel to Hideout" for instant buyout listings; needs the trade login.
   travel(token: string): Promise<PriceReply<{ success: boolean }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
+  // Minha build › Mercado: weighted search (signed in) or the anonymous body, then up to `pages` × 10 listings.
+  market(league: string, opts: { postBody: unknown; anonymousPostBody: unknown; pages?: number }): Promise<PriceReply<MarketSearchResult>>;
   // Memory only; `force` downloads now; `at` = download time.
   ninja(
     league: string,
@@ -1003,10 +1017,21 @@ export interface FollowNoticeGroup {
   supports: string[];
 }
 
+export interface FollowCharacter {
+  url: string;
+  name: string;
+  className: string;
+  ascendancy: string;
+  at: number;
+  items: FollowItem[];
+}
+
 export interface ExiladoFollowApi {
   // Main window. input = PoB code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics, poe2db, pastebin, rentry); saves it and makes it the followed build.
   import(input: string): Promise<FollowReply<FollowBuild>>;
   active(): Promise<FollowReply<FollowBuild | null>>;
+  // Main window, Minha build › Mercado: the gear of a poe.ninja character link; saves nothing.
+  character(url: string): Promise<FollowReply<FollowCharacter>>;
   // Main window, Update button: a poe.ninja character read again (30 s between clicks). changed = the site had a newer build.
   refresh(): Promise<FollowReply<{ build: FollowBuild; changed: boolean }>>;
   setStageLevel(stageId: string, level: number | null): Promise<FollowReply<FollowBuild>>;

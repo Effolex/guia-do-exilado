@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import type { FollowItem, FollowStage } from '../../../../../ipc/models';
 import { NgTemplateOutlet } from '@angular/common';
 import { TPipe } from '../../i18n/i18n';
@@ -108,6 +108,12 @@ export class FollowDollComponent {
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
   readonly title = input('');
+  // Minha build › Mercado: a click picks the slot (shown with `selected`); the item box still shows on hover.
+  readonly selectable = input(false);
+  readonly selected = input('');
+  // Slots that already have results (a small mark on the slot).
+  readonly marked = input<readonly string[]>([]);
+  readonly pick = output<string>();
   // Like the game: the item box shows while the mouse (or keyboard focus) is on the slot.
   protected readonly tip = signal<TipView | null>(null);
   // Drawn by the same box as the price check eye.

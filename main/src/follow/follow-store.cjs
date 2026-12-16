@@ -73,7 +73,19 @@ function cleanItem(i) {
     rarity: str(i.rarity),
     mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
+    ...(cleanPriority(i.priority) ? { priority: cleanPriority(i.priority) } : {}),
   };
+}
+
+// Stat priority from the source (Maxroll): ids and item lines only.
+function cleanPriority(p) {
+  if (!isObj(p)) return null;
+  const entries = (l) =>
+    list(l, 12)
+      .filter((e) => isObj(e) && typeof e.id === 'string' && e.id && e.id.length <= 120)
+      .map((e) => ({ id: str(e.id), text: str(e.text), ...(typeof e.value === 'number' && Number.isFinite(e.value) ? { value: e.value } : {}) }));
+  const out = { required: entries(p.required), optional: entries(p.optional) };
+  return out.required.length || out.optional.length ? out : null;
 }
 
 function cleanStage(s) {

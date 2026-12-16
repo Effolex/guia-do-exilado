@@ -1,0 +1,512 @@
+// Minha build › Mercado: the build item's lines as trade stats, weights from their order, the search bodies and the score of a listing.
+// No Angular here (tested by scripts/test-market-query.mjs).
+import type { FollowItem } from '../../../../../ipc/models';
+
+export type MarketCurrency = 'divine' | 'exalted' | 'chaos';
+export type MarketMode = 'exact' | 'attrs';
+// Trade status: Instant Buyout, In Person (seller online) or both.
+export type MarketListing = 'securable' | 'online' | 'available';
+export const MARKET_LISTINGS: MarketListing[] = ['securable', 'online', 'available'];
+
+export const MARKET_CURRENCIES: MarketCurrency[] = ['divine', 'exalted', 'chaos'];
+
+// Pseudo stats the site adds up over the whole item (implicit, explicit, runes and "all Elemental Resistances").
+export type PseudoKind = 'fire' | 'cold' | 'lightning' | 'chaos' | 'allEle' | 'eleRes' | 'allRes' | 'life' | 'mana' | 'str' | 'dex' | 'int' | 'allAttr' | 'move';
+// Elemental resistances as one total or one stat per element (chaos always stays apart from the elemental total).
+export type ResMode = 'total' | 'each';
+
+export const PSEUDO_BY_KEY: Record<string, { id: string; kind: PseudoKind }> = {
+  '#% to fire resistance': { id: 'pseudo.pseudo_total_fire_resistance', kind: 'fire' },
+  '#% to cold resistance': { id: 'pseudo.pseudo_total_cold_resistance', kind: 'cold' },
+  '#% to lightning resistance': { id: 'pseudo.pseudo_total_lightning_resistance', kind: 'lightning' },
+  '#% to chaos resistance': { id: 'pseudo.pseudo_total_chaos_resistance', kind: 'chaos' },
+  '#% to all elemental resistances': { id: 'pseudo.pseudo_total_all_elemental_resistances', kind: 'allEle' },
+  '# to maximum life': { id: 'pseudo.pseudo_total_life', kind: 'life' },
+  '# to maximum mana': { id: 'pseudo.pseudo_total_mana', kind: 'mana' },
+  '# to strength': { id: 'pseudo.pseudo_total_strength', kind: 'str' },
+  '# to dexterity': { id: 'pseudo.pseudo_total_dexterity', kind: 'dex' },
+  '# to intelligence': { id: 'pseudo.pseudo_total_intelligence', kind: 'int' },
+  '# to all attributes': { id: 'pseudo.pseudo_total_all_attributes', kind: 'allAttr' },
+  '#% increased movement speed': { id: 'pseudo.pseudo_increased_movement_speed', kind: 'move' },
+};
+
+// Pseudo ids a source can name directly (Maxroll stat priority).
+const PSEUDO_BY_ID: Record<string, PseudoKind> = {
+  ...Object.fromEntries(Object.values(PSEUDO_BY_KEY).map((p) => [p.id, p.kind])),
+  'pseudo.pseudo_total_elemental_resistance': 'eleRes',
+  'pseudo.pseudo_total_resistance': 'allRes',
+};
+const PSEUDO_ID: Record<PseudoKind, string> = Object.fromEntries(Object.entries(PSEUDO_BY_ID).map(([id, k]) => [k, id])) as Record<PseudoKind, string>;
+const ELEMENTS: PseudoKind[] = ['fire', 'cold', 'lightning'];
+const ELE_KINDS = new Set<PseudoKind>(['fire', 'cold', 'lightning', 'allEle']);
+
+export interface MarketStat {
+  // Searched id: pseudo total, local version on armour and weapons, or the explicit one.
+  id: string;
+  // Site text of that id ("+#% total to Fire Resistance").
+  label: string;
+  // The build item's lines merged into this stat.
+  lines: string[];
+  // Hash part of the ids that count for it on a listing (explicit, local twin); empty for pseudo stats.
+  hashes: string[];
+  pseudo: PseudoKind | null;
+  // Value on the build item (sum when several lines give the same stat; average of "# to #").
+  target: number;
+  enabled: boolean;
+  // With "compare with my item": the listing must have at least the equipped value of this stat.
+  floor: boolean;
+  // The source marks it as required: the listing must have it (at least `min` when given).
+  required: boolean;
+  min: number | null;
+}
+
+// A line of the build item as the price data reads it.
+export interface LineMatch {
+  id: string;
+  text: string;
+  local?: string;
+  values: number[];
+}
+
+export type LineMatcher = (text: string, implicit: boolean) => LineMatch | null;
+
+const LOCAL_SLOTS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots']);
+
+export const tradeKeyOf = (t: string): string => t.replace(/\+#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
+const hashOf = (id: string): string => id.slice(id.indexOf('.') + 1);
+const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
+
+function newStat(id: string, line: string, m: LineMatch | null, kind: PseudoKind | null, target: number): MarketStat {
+  return {
+    id,
+    label: kind || !m ? '' : m.text,
+    lines: line ? [line] : [],
+    hashes: kind || !m ? [] : [...new Set([hashOf(m.id), ...(m.local ? [hashOf(m.local)] : [])])],
+    pseudo: kind,
+    target,
+    enabled: true,
+    floor: true,
+    required: false,
+    min: null,
+  };
+}
+
+function pseudoStat(kind: PseudoKind, item: Pick<FollowItem, 'mods'>, label: string): MarketStat {
+  return newStat(PSEUDO_ID[kind], label, null, kind, pseudoValue(kind, item.mods));
+}
+
+// Build item lines → stats. With the source's stat priority (Maxroll), its order and its required ones;
+// otherwise every line of the item in the build's order. Lines the site does not know come back in `unmatched`.
+export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode = 'each'): { stats: MarketStat[]; unmatched: string[] } {
+  const stats: MarketStat[] = [];
+  const unmatched: string[] = [];
+  const local = LOCAL_SLOTS.has(item.slot);
+  const add = (s: MarketStat): MarketStat => {
+    const prev = stats.find((x) => x.id === s.id);
+    if (!prev) {
+      stats.push(s);
+      return s;
+    }
+    if (!prev.pseudo) prev.target += s.target;
+    prev.lines.push(...s.lines.filter((l) => !prev.lines.includes(l)));
+    prev.required ||= s.required;
+    return prev;
+  };
+  const fromLine = (line: string, implicit: boolean): MarketStat | null => {
+    const m = match(line, implicit);
+    const pseudo = m ? PSEUDO_BY_KEY[tradeKeyOf(m.text)] : undefined;
+    // An implicit only counts through a pseudo total (the base brings the rest).
+    if (implicit && !pseudo) return null;
+    if (!m || !m.values.length) {
+      unmatched.push(line);
+      return null;
+    }
+    // A pseudo total reads the whole build item, so a stat given twice is not counted twice.
+    if (pseudo) return newStat(pseudo.id, line, m, pseudo.kind, pseudoValue(pseudo.kind, item.mods));
+    return newStat(local && m.local ? m.local : m.id, line, m, null, mean(m.values));
+  };
+
+  const prio = item.priority;
+  if (prio && (prio.required.length || prio.optional.length)) {
+    for (const [list, required] of [[prio.required, true], [prio.optional, false]] as const) {
+      for (const e of list) {
+        const kind = PSEUDO_BY_ID[e.id];
+        let made: MarketStat[] = [];
+        if (kind === 'allRes' || kind === 'eleRes') {
+          if (resMode === 'each') {
+            const each = [...ELEMENTS, ...(kind === 'allRes' ? (['chaos'] as PseudoKind[]) : [])].map((k) => pseudoStat(k, item, ''));
+            made = each.filter((x) => x.target > 0);
+          }
+          if (!made.length) made = [pseudoStat(kind, item, '')];
+        } else if (kind) made = [pseudoStat(kind, item, '')];
+        else if (e.text) {
+          const st = fromLine(e.text, false);
+          if (st) made = [st];
+        } else unmatched.push(e.id);
+        for (const st of made) {
+          const kept = add(st);
+          if (required) {
+            kept.required = true;
+            if (e.value != null) kept.min = e.value;
+          }
+        }
+      }
+    }
+    return { stats: stats.filter((s) => s.target !== 0 || s.required), unmatched };
+  }
+
+  item.mods.forEach((line, i) => {
+    const st = fromLine(line, i < item.implicitCount);
+    if (!st) return;
+    // Elemental lines become one total in "total" mode, where the first of them was.
+    if (resMode === 'total' && st.pseudo && ELE_KINDS.has(st.pseudo)) add(pseudoStat('eleRes', item, line));
+    else add(st);
+  });
+  return { stats: stats.filter((s) => s.target !== 0), unmatched };
+}
+
+// True when the item has elemental resistance that "total" or "each" would read differently.
+export function hasEleRes(item: FollowItem): boolean {
+  return pseudoValue('eleRes', item.mods) > 0 || !!item.priority?.optional.concat(item.priority.required).some((e) => /pseudo_total_(elemental_)?resistance$/.test(e.id));
+}
+
+// What 100 % means: the stat at the game's highest roll for this kind of item ('range'),
+// or exactly the build item's roll ('build').
+export type WeightMode = 'range' | 'build';
+export interface StatRange {
+  min: number;
+  max: number;
+}
+export type RangeOf = (s: MarketStat) => StatRange | null;
+
+const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && (s.target !== 0 || s.required));
+
+// Priority points by order: the first of n enabled stats is worth n, the last 1.
+export function statPriority(stats: MarketStat[]): Map<string, number> {
+  const on = enabledStats(stats);
+  return new Map(on.map((s, i) => [s.id, on.length - i]));
+}
+
+// The span a stat is measured on: min..max roll of the game, or 0..build value.
+function spanOf(s: MarketStat, mode: WeightMode, rangeOf?: RangeOf): StatRange | null {
+  const r = mode === 'range' ? rangeOf?.(s) : null;
+  if (r && r.max > r.min) return r;
+  return s.target !== 0 ? { min: 0, max: s.target } : null;
+}
+
+// Weights sent to the trade site (its sum is linear: weight × value): points × 100 ÷ span, so one span is worth the stat's points.
+export function statWeights(stats: MarketStat[], mode: WeightMode = 'build', rangeOf?: RangeOf): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [id, pts] of statPriority(stats)) {
+    const s = stats.find((x) => x.id === id)!;
+    const span = spanOf(s, mode, rangeOf);
+    if (span) out.set(id, Math.round(((pts * 100) / (span.max - span.min)) * 1000) / 1000);
+  }
+  return out;
+}
+
+// Score of the reference (build item or max rolls): 100 % in the results.
+export function buildScore(stats: MarketStat[]): number {
+  let sum = 0;
+  for (const pts of statPriority(stats).values()) sum += pts * 100;
+  return sum;
+}
+
+// Where a value sits in its span: 0 at the lowest roll, 1 at the highest (a bit over 1 allowed: fractured, quality, runes).
+export function rollShare(v: number, span: StatRange): number {
+  if (!v) return 0;
+  return Math.max(0, Math.min(1.25, (v - span.min) / (span.max - span.min)));
+}
+
+// The app's score: each stat's points × a curve of how close it is to the top roll.
+// 'range' rewards the top rolls more than a straight line ((n + n²) / 2: half way is worth 37.5 %, not 50 %);
+// 'build' stays linear like the site's sum.
+export function scoreValues(values: Map<string, number>, stats: MarketStat[], mode: WeightMode = 'build', rangeOf?: RangeOf): number {
+  let score = 0;
+  for (const [id, pts] of statPriority(stats)) {
+    const s = stats.find((x) => x.id === id)!;
+    const span = spanOf(s, mode, rangeOf);
+    if (!span) continue;
+    const n = rollShare(values.get(id) ?? 0, span);
+    score += pts * 100 * (mode === 'range' ? (n + n * n) / 2 : n);
+  }
+  return score;
+}
+
+// --- Roll ranges of the game (poe2db mods of the item class, data/craft/*.json) ---
+
+const DASH_RANGE = /\(([+-]?\d+(?:\.\d+)?)\s*[—–-]\s*([+-]?\d+(?:\.\d+)?)\)/g;
+
+// "+(150—174) to maximum Life" → key "# to maximum life", 150..174; "(1—2) to (3—4) ..." → averages 2..3.
+export function craftLineRange(text: string): { key: string; min: number; max: number } | null {
+  const lows: number[] = [];
+  const highs: number[] = [];
+  const t = text.replace(DASH_RANGE, (_m, a: string, b: string) => {
+    const [x, y] = [parseFloat(a), parseFloat(b)].sort((p, q) => p - q);
+    lows.push(x);
+    highs.push(y);
+    return '#';
+  });
+  if (!lows.length) return null;
+  const key = tradeKeyOf(t.replace(/[+-]?\d+(?:\.\d+)?/g, '#'));
+  return { key, min: mean(lows), max: mean(highs) };
+}
+
+// Lowest and highest roll per line key over every tier of the class (prefixes and suffixes only).
+export function craftRanges(mods: { en?: string; gen?: number }[]): Map<string, StatRange> {
+  const out = new Map<string, StatRange>();
+  for (const m of mods) {
+    if ((m.gen !== 1 && m.gen !== 2) || typeof m.en !== 'string') continue;
+    for (const line of m.en.split(/\n/)) {
+      const r = craftLineRange(line);
+      if (!r) continue;
+      const prev = out.get(r.key);
+      out.set(r.key, prev ? { min: Math.min(prev.min, r.min), max: Math.max(prev.max, r.max) } : { min: r.min, max: r.max });
+    }
+  }
+  return out;
+}
+
+const PSEUDO_KEY: Partial<Record<PseudoKind, string>> = Object.fromEntries(Object.entries(PSEUDO_BY_KEY).map(([k, p]) => [p.kind, k]));
+const lineKey = (line: string) => tradeKeyOf(line.replace(/[+-]?\d+(?:\.\d+)?/g, '#'));
+
+// A stat's range on this class: its own line, or for a pseudo total the mods that add to it (up to three suffixes of resistance).
+export function statRange(s: MarketStat, ranges: Map<string, StatRange>): StatRange | null {
+  if (s.pseudo === 'eleRes' || s.pseudo === 'allRes') {
+    const best = Math.max(...['fire', 'cold', 'lightning', ...(s.pseudo === 'allRes' ? ['chaos'] : [])].map((k) => ranges.get(PSEUDO_KEY[k as PseudoKind] ?? '')?.max ?? 0));
+    return best > 0 ? { min: 0, max: best * 3 } : null;
+  }
+  if (s.pseudo) {
+    const r = ranges.get(PSEUDO_KEY[s.pseudo] ?? '');
+    return r ? { min: 0, max: r.max } : null;
+  }
+  for (const line of s.lines) {
+    const r = ranges.get(lineKey(line));
+    if (r) return r;
+  }
+  return null;
+}
+
+// Classes of the trade category in data/craft (Boots → Boots_str, Boots_dex...).
+export const CRAFT_PREFIX: Record<string, string> = {
+  'armour.helmet': 'Helmets_',
+  'armour.chest': 'Body_Armours_',
+  'armour.gloves': 'Gloves_',
+  'armour.boots': 'Boots_',
+  'armour.shield': 'Shields_',
+  'armour.focus': 'Foci',
+  'armour.buckler': 'Bucklers',
+  'armour.quiver': 'Quivers',
+  'accessory.amulet': 'Amulets',
+  'accessory.ring': 'Rings',
+  'accessory.belt': 'Belts',
+  'weapon.bow': 'Bows',
+  'weapon.crossbow': 'Crossbows',
+  'weapon.wand': 'Wands',
+  'weapon.staff': 'Staves',
+  'weapon.warstaff': 'Quarterstaves',
+  'weapon.sceptre': 'Sceptres',
+  'weapon.spear': 'Spears',
+  'weapon.flail': 'Flails',
+  'weapon.dagger': 'Daggers',
+  'weapon.claw': 'Claws',
+  'weapon.talisman': 'Talismans',
+  'weapon.onemace': 'One_Hand_Maces',
+  'weapon.twomace': 'Two_Hand_Maces',
+  'weapon.onesword': 'One_Hand_Swords',
+  'weapon.twosword': 'Two_Hand_Swords',
+  'weapon.oneaxe': 'One_Hand_Axes',
+  'weapon.twoaxe': 'Two_Hand_Axes',
+};
+
+const SLOT_CATEGORY: Record<string, string> = {
+  helmet: 'armour.helmet',
+  body: 'armour.chest',
+  gloves: 'armour.gloves',
+  boots: 'armour.boots',
+  amulet: 'accessory.amulet',
+  ring1: 'accessory.ring',
+  ring2: 'accessory.ring',
+  ring3: 'accessory.ring',
+  belt: 'accessory.belt',
+};
+
+// Checked in order: "Crossbow" before "Bow", "Quarterstaff" before "Staff".
+const BASE_CATEGORY: readonly [RegExp, string][] = [
+  [/crossbow/i, 'weapon.crossbow'],
+  [/bow\b/i, 'weapon.bow'],
+  [/quarterstaff/i, 'weapon.warstaff'],
+  [/staff/i, 'weapon.staff'],
+  [/wand/i, 'weapon.wand'],
+  [/sceptre/i, 'weapon.sceptre'],
+  [/spear/i, 'weapon.spear'],
+  [/flail/i, 'weapon.flail'],
+  [/dagger/i, 'weapon.dagger'],
+  [/claw/i, 'weapon.claw'],
+  [/talisman/i, 'weapon.talisman'],
+  [/quiver/i, 'armour.quiver'],
+  [/focus/i, 'armour.focus'],
+  [/buckler/i, 'armour.buckler'],
+  [/shield|targe/i, 'armour.shield'],
+];
+
+// Trade category of the slot; weapons and off hands by their base name ('' when unknown).
+export function slotCategory(slot: string, base: string): string {
+  if (SLOT_CATEGORY[slot]) return SLOT_CATEGORY[slot];
+  if (/^charm/.test(slot)) return 'flask.charm';
+  if (/^flask/.test(slot)) return /mana/i.test(base) ? 'flask.mana' : 'flask.life';
+  return BASE_CATEGORY.find(([re]) => re.test(base))?.[1] ?? '';
+}
+
+export interface MarketPlan {
+  weights?: Map<string, number>;
+  mode: MarketMode;
+  item: Pick<FollowItem, 'name' | 'base' | 'rarity'>;
+  category: string;
+  stats: MarketStat[];
+}
+
+export interface MarketPrice {
+  max: number;
+  // null = the site's "Exalted Orb Equivalent" (max already converted).
+  option: MarketCurrency | null;
+}
+
+// The exact item is possible for a unique (name and base) or a base the source gave.
+export function canExact(item: Pick<FollowItem, 'name' | 'base' | 'rarity'>): boolean {
+  return !!item.base && (item.rarity !== 'unique' || !!item.name);
+}
+
+const ANON_MAX_FILTERS = 6;
+
+// Signed in: Weighted Sum v2 sorted by its sum. Signed out the site refuses weights ("too complex"):
+// at least half of the top stats, sorted by the first one, then the app scores them.
+// `mins`: stat id → minimum (null = only has it), sent as an AND group next to the weighted sum:
+// the required stats of the build and the floors of the equipped item.
+export function marketBodies(plan: MarketPlan, price: MarketPrice, listing: MarketListing, mins: Map<string, number | null> = new Map()): { postBody: unknown; anonymousPostBody: unknown } {
+  const type: Record<string, unknown> = {};
+  const query: Record<string, unknown> = { status: { option: listing } };
+  const exact = plan.mode === 'exact' && canExact(plan.item);
+  if (exact && plan.item.rarity === 'unique') {
+    query['name'] = plan.item.name;
+    query['type'] = plan.item.base;
+    type['rarity'] = { option: 'unique' };
+  } else {
+    if (exact) query['type'] = plan.item.base;
+    else if (plan.category) type['category'] = { option: plan.category };
+    type['rarity'] = { option: 'nonunique' };
+  }
+  const priceFilter: Record<string, unknown> = { max: price.max };
+  if (price.option) priceFilter['option'] = price.option;
+  const filters = { type_filters: { filters: type }, trade_filters: { filters: { price: priceFilter, collapse: { option: 'true' } } } };
+
+  const weights = plan.weights ?? statWeights(plan.stats);
+  const and = [...mins].map(([id, min]) => ({ id, value: min == null ? {} : { min: min > 0 ? Math.floor(min) : min }, disabled: false }));
+  const extra = and.length ? [{ type: 'and', filters: and }] : [];
+  const weighted = [...weights].map(([id, weight]) => ({ id, value: { weight }, disabled: false }));
+  const postBody = weighted.length
+    ? { query: { ...query, filters, stats: [{ type: 'weight2', value: { min: 1 }, filters: weighted }, ...extra] }, sort: { 'statgroup.0': 'desc' } }
+    : { query: { ...query, filters, stats: extra }, sort: { price: 'asc' } };
+
+  const top = [...weights.keys()].slice(0, ANON_MAX_FILTERS);
+  // A unique is already narrow: its cheapest listings are enough to score.
+  const anonymousPostBody =
+    top.length && !(exact && plan.item.rarity === 'unique')
+      ? { query: { ...query, filters, stats: [{ type: 'count', value: { min: Math.max(1, Math.min(3, Math.ceil(top.length / 2))) }, filters: top.map((id) => ({ id })) }, ...extra] }, sort: { [`stat.${top[0]}`]: 'desc' } }
+      : { query: { ...query, filters, stats: extra }, sort: { price: 'asc' } };
+  return { postBody, anonymousPostBody };
+}
+
+// Max price in the site's exalted equivalent from divine-based rates (rates[x] = x per Divine); null without rates.
+export function toExaltedMax(amount: number, currency: MarketCurrency, rates: Record<string, number> | null): number | null {
+  if (currency === 'exalted') return amount;
+  const ex = rates?.['exalted'];
+  if (!(typeof ex === 'number' && ex > 0)) return null;
+  if (currency === 'divine') return Math.round(amount * ex * 100) / 100;
+  const ch = rates?.['chaos'];
+  return typeof ch === 'number' && ch > 0 ? Math.round(((amount * ex) / ch) * 100) / 100 : null;
+}
+
+// --- Score of a listing ---
+
+const NUM = /[+-]?\d+(?:\.\d+)?/g;
+const numsOf = (line: string): number[] => [...line.matchAll(NUM)].map((m) => parseFloat(m[0]));
+
+// Same totals the site's pseudo stats give, read from the listing's lines (used when the site sends no sum).
+export function pseudoValue(kind: PseudoKind, lines: string[]): number {
+  let sum = 0;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/maximum .*resistance|while|per |if |during|when /i.test(line)) continue;
+    const n = numsOf(line)[0] ?? 0;
+    const res = /^[+-]?\d+(?:\.\d+)?% to (.+?) Resistances?$/i.exec(line);
+    if (res) {
+      const what = res[1].toLowerCase();
+      const ele = /all elemental/.test(what);
+      const els = ele ? 3 : ['fire', 'cold', 'lightning'].filter((x) => what.includes(x)).length;
+      if (kind === 'eleRes') sum += n * els;
+      else if (kind === 'allRes') sum += n * (els + (what.includes('chaos') ? 1 : 0));
+      else if (kind === 'allEle' && ele) sum += n;
+      else if ((kind === 'fire' || kind === 'cold' || kind === 'lightning') && (ele || what.includes(kind))) sum += n;
+      else if (kind === 'chaos' && what.includes('chaos')) sum += n;
+      continue;
+    }
+    if (kind === 'life' && /^\+?\d+ to maximum Life$/i.test(line)) sum += n;
+    else if (kind === 'mana' && /^\+?\d+ to maximum Mana$/i.test(line)) sum += n;
+    else if (kind === 'move' && /^\d+(?:\.\d+)?% increased Movement Speed$/i.test(line)) sum += n;
+    else {
+      const attr = /^\+?\d+ to (.+)$/i.exec(line);
+      if (!attr) continue;
+      const what = attr[1].toLowerCase();
+      if (!/^(strength|dexterity|intelligence|all attributes)( and (strength|dexterity|intelligence))?$/.test(what)) continue;
+      if (kind === 'allAttr' && what === 'all attributes') sum += n;
+      else if (kind === 'str' && (what.includes('strength') || what === 'all attributes')) sum += n;
+      else if (kind === 'dex' && (what.includes('dexterity') || what === 'all attributes')) sum += n;
+      else if (kind === 'int' && (what.includes('intelligence') || what === 'all attributes')) sum += n;
+    }
+  }
+  return sum;
+}
+
+export interface ListingLines {
+  // Implicit, explicit, fractured, crafted, desecrated, rune and enchant lines (pseudo totals).
+  all: string[];
+  // Explicit-like lines (explicit, fractured, crafted, desecrated): what an explicit id counts.
+  explicit: string[];
+}
+
+// Value of each stat on a listing.
+export function listingValues(lines: ListingLines, stats: MarketStat[], hashOfLine: (text: string) => { hash: string; values: number[] } | null): Map<string, number> {
+  const read = lines.explicit.map((l) => hashOfLine(l));
+  const out = new Map<string, number>();
+  for (const s of stats) {
+    let v = 0;
+    if (s.pseudo) v = pseudoValue(s.pseudo, lines.all);
+    else for (const r of read) if (r && s.hashes.includes(r.hash)) v += mean(r.values);
+    out.set(s.id, v);
+  }
+  return out;
+}
+
+// "Sum: 123.4" the site puts first in pseudoMods of a weighted search.
+export function siteSum(pseudoMods: unknown): number | null {
+  const pm = Array.isArray(pseudoMods) ? pseudoMods[0] : null;
+  const line = typeof pm === 'string' ? pm : (pm as { description?: string } | null)?.description || '';
+  const m = /Sum:\s*([+-]?\d+(?:\.\d+)?)/.exec(String(line));
+  return m ? Number(m[1]) : null;
+}
+
+// Value of each stat on an item of the build or the equipped character (same reading as a listing).
+export function itemValues(item: Pick<FollowItem, 'mods' | 'implicitCount'>, stats: MarketStat[], hashOfLine: (text: string) => { hash: string; values: number[] } | null): Map<string, number> {
+  const all = item.mods;
+  const read = item.mods.slice(item.implicitCount).map((l) => hashOfLine(l));
+  const out = new Map<string, number>();
+  for (const s of stats) {
+    let v = 0;
+    if (s.pseudo) v = pseudoValue(s.pseudo, all);
+    else for (const r of read) if (r && s.hashes.includes(r.hash)) v += mean(r.values);
+    out.set(s.id, v);
+  }
+  return out;
+}
+
