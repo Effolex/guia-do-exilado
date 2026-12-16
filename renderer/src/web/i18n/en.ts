@@ -2718,4 +2718,6 @@ export const EN: Record<string, string> = {
   'market.col.range': 'Range',
   'market.col.range.d': 'From the lowest to the highest game roll on this item kind.',
   'market.searchedAt': 'searched {ago}',
+  'market.flag': 'has',
+  'market.flag.d': 'Stat with no number: no weight, the listing just needs it (AND filter).',
 };

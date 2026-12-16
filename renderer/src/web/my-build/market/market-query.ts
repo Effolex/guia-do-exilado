@@ -60,6 +60,8 @@ export interface MarketStat {
   min: number | null;
   // In the build's priority but not on the build item (weighted by the game range only).
   absent?: boolean;
+  // No number ("Grants Onslaught during effect"): never weighted, an AND "has it" filter.
+  flag?: boolean;
 }
 
 // A line of the build item as the price data reads it.
@@ -129,7 +131,7 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
       return null;
     }
     // A stat with no number ("Strikes deal Splash Damage"): only "has it" (kept when the build requires it).
-    if (!m.values.length) return newStat(m.id, line, m, null, 0);
+    if (!m.values.length) return { ...newStat(m.id, line, m, null, 0), flag: true };
     // A pseudo total reads the whole build item, so a stat given twice is not counted twice.
     if (pseudo) return newStat(pseudo.id, line, m, pseudo.kind, pseudoValue(pseudo.kind, item.mods));
     // Local version: any stat on a weapon; on armour only its defences (crit or attack speed there are global).
@@ -168,19 +170,21 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
         }
       }
     }
-    for (const s of stats) if (s.target === 0 && !s.required && !s.absent) unmatched.push(...s.lines);
-    return { stats: stats.filter((s) => s.target !== 0 || s.required || s.absent), unmatched };
+    for (const s of stats) if (s.target === 0 && !s.required && !s.absent && !s.flag) unmatched.push(...s.lines);
+    return { stats: stats.filter((s) => s.target !== 0 || s.required || s.absent || s.flag), unmatched };
   }
 
   item.mods.forEach((line, i) => {
     const st = fromLine(line, i < item.implicitCount);
     if (!st) return;
-    if (st.target === 0) return void unmatched.push(line);
+    // A unique's own "has it" lines would leave only that unique: off until the player ticks them.
+    if (st.flag) st.enabled = item.rarity !== 'unique';
+    else if (st.target === 0) return void unmatched.push(line);
     // Elemental lines become one total in "total" mode, where the first of them was.
     if (resMode === 'total' && st.pseudo && ELE_KINDS.has(st.pseudo)) add(pseudoStat('eleRes', item, line));
     else add(st);
   });
-  return { stats: stats.filter((s) => s.target !== 0), unmatched };
+  return { stats: stats.filter((s) => s.target !== 0 || s.flag), unmatched };
 }
 
 // True when the item has elemental resistance that "total" or "each" would read differently.
@@ -197,7 +201,8 @@ export interface StatRange {
 }
 export type RangeOf = (s: MarketStat) => StatRange | null;
 
-const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && (s.target !== 0 || s.required || s.absent));
+// Stats with priority points (the "has it" ones are only filters).
+const enabledStats = (stats: MarketStat[]) => stats.filter((s) => s.enabled && !s.flag && (s.target !== 0 || s.required || s.absent));
 
 // Priority points by order: the first of n enabled stats is worth n, the last 1;
 // a stat the build marks as required counts double, so it always outweighs the optional ones.

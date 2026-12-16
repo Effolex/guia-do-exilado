@@ -317,6 +317,10 @@ export class MarketStore {
     const floors = this.floors(row);
     for (const s of row.stats) {
       if (!s.enabled) continue;
+      if (s.flag) {
+        out.set(s.id, null);
+        continue;
+      }
       const f = floors.get(s.id);
       if (s.required) out.set(s.id, f != null && (s.min == null || f > s.min) ? f : s.min);
       else if (f != null) out.set(s.id, f);

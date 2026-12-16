@@ -2717,4 +2717,6 @@ export const PT_BR: Record<string, string> = {
   'market.col.range': 'Faixa',
   'market.col.range.d': 'Do menor ao maior roll do jogo neste tipo de item.',
   'market.searchedAt': 'buscado {ago}',
+  'market.flag': 'tem',
+  'market.flag.d': 'Atributo sem número: não tem peso, o anúncio só precisa ter (filtro E).',
 };

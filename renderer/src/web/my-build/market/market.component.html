@@ -184,7 +184,13 @@
                 @for (s of r.stats; track s.id; let first = $first; let last = $last) {
                   <tr [class.off]="!s.enabled">
                     <td><input type="checkbox" [checked]="s.enabled" (change)="store.toggleStat(r.key, s.id)" [attr.aria-label]="statText(s)" /></td>
-                    <td class="prio">{{ s.enabled ? priority(r, s.id) + 'º' : '—' }}</td>
+                    <td class="prio">
+                      @if (s.flag) {
+                        <span class="tag" [title]="'market.flag.d' | t">{{ 'market.flag' | t }}</span>
+                      } @else {
+                        {{ s.enabled ? priority(r, s.id) + 'º' : '—' }}
+                      }
+                    </td>
                     <td class="txt" [title]="s.id">
                       @if (s.required) {
                         <span class="req" [title]="'market.required.d' | t">{{ 'market.required' | t }}</span>

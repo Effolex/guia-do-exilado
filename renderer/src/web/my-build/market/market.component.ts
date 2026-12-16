@@ -114,7 +114,7 @@ export class MarketComponent implements OnInit {
   });
   protected readonly showMins = computed(() => {
     const r = this.row();
-    return !!r && ((!!this.mine() && r.compare) || r.stats.some((s) => s.required));
+    return !!r && ((!!this.mine() && r.compare) || r.stats.some((s) => s.required || s.flag));
   });
   protected readonly eleRes = computed(() => {
     const r = this.row();

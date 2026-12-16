@@ -229,8 +229,8 @@ test('prioridade sem número vira "tem"; atributo que o item da build não tem e
   };
   const { stats, unmatched } = q.itemStats(weapon, site, 'total');
   assert.deepEqual(unmatched, []);
-  assert.deepEqual(stats.map((s) => [s.id, s.target, !!s.required, !!s.absent]), [['explicit.stat_splash', 0, true, false], ['pseudo.pseudo_total_life', 0, false, true]]);
-  assert.deepEqual([...q.statPriority(stats).values()], [4, 1]);
+  assert.deepEqual(stats.map((s) => [s.id, s.target, !!s.required, !!s.absent, !!s.flag]), [['explicit.stat_splash', 0, true, false, true], ['pseudo.pseudo_total_life', 0, false, true, false]]);
+  assert.deepEqual([...q.statPriority(stats).entries()], [['pseudo.pseudo_total_life', 1]]);
   assert.equal(q.statWeights(stats).size, 0);
 });
 
