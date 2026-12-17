@@ -502,3 +502,125 @@
     vertical-align: middle;
   }
 }
+
+.cmb {
+  font-size: var(--fs-xs);
+  margin-left: var(--space-md);
+}
+.combo {
+  margin-top: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  .ch {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    h3 {
+      margin: 0;
+      font-family: var(--font-title);
+      font-size: var(--fs-md);
+      color: var(--copper-2);
+    }
+    .sp {
+      flex: 1;
+    }
+    .x {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+  }
+  .myres {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-md);
+    input {
+      width: 56px;
+      padding: 2px 6px;
+    }
+  }
+  .el.fire { color: #ff8a65; }
+  .el.cold { color: #81c7f5; }
+  .el.lightning { color: #f3d36b; }
+  .el.chaos { color: #c48be8; }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-md);
+  }
+  .col h4 {
+    margin: 0 0 4px;
+    font-family: var(--font-title);
+    color: var(--title);
+  }
+  .ci {
+    display: grid;
+    grid-template-columns: 3em 1fr auto;
+    gap: 2px var(--space-sm);
+    padding: 4px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    .rs {
+      grid-column: 2 / -1;
+      color: var(--muted);
+    }
+    .pct {
+      font-weight: 600;
+      color: var(--ok);
+    }
+  }
+  .bis {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    li {
+      display: grid;
+      grid-template-columns: 2em 1fr auto auto auto auto;
+      align-items: center;
+      gap: var(--space-md);
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(10, 9, 8, 0.45);
+      animation: bis-in 0.35s ease-out both;
+    }
+    .rank {
+      font-family: var(--font-title);
+      color: var(--copper-2);
+    }
+    .picks {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: var(--fs-sm);
+    }
+    .tot {
+      display: flex;
+      gap: var(--space-sm);
+      font-variant-numeric: tabular-nums;
+      .over {
+        text-decoration: underline wavy;
+      }
+      .low {
+        opacity: 0.7;
+      }
+    }
+    .cap {
+      font-weight: 600;
+      color: var(--ok);
+    }
+  }
+}
+@keyframes bis-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

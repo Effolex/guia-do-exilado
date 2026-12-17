@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, type Combo, type ResSet } from './market-query';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
 // One trade category per option (Shields, Tower Shields... are the same category).
@@ -39,6 +39,7 @@ export class MarketComponent implements OnInit {
   private readonly i18n = inject(I18n);
 
   protected readonly currencies = MARKET_CURRENCIES;
+  protected readonly resKeys = RES_KEYS;
   protected readonly loading = signal(true);
   // Listings opened with a click stay open until clicked again.
   protected readonly open = signal<ReadonlySet<string>>(new Set());
@@ -192,6 +193,24 @@ export class MarketComponent implements OnInit {
 
   protected itemTip(it: FollowItem) {
     return this.tips.tip(it);
+  }
+
+  protected setMyRes(k: (typeof RES_KEYS)[number], v: string): void {
+    const n = this.numIn(v);
+    const cur = this.prefs().myRes ?? { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+    this.store.setPrefs({ myRes: { ...cur, [k]: n ?? 0 } });
+  }
+
+  protected resText(r: ResSet): string {
+    return RES_KEYS.map((k) => `${this.i18n.t('market.res.' + k + '.s')} ${this.num(r[k])}`).join(' · ');
+  }
+
+  protected resultsOf(slot: string) {
+    return (this.store.rows().find((x) => x.key === slot)?.results ?? []).slice(0, 8);
+  }
+
+  protected comboKey(c: Combo<unknown>): string {
+    return c.picks.map((p) => p.slot + ':' + (p.item as { row: { id: string } }).row.id).join('|');
   }
 
   protected numIn(v: string): number | null {

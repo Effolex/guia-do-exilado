@@ -22,6 +22,14 @@ import {
   type WeightMode,
   CRAFT_PREFIX,
   PSEUDO_PARTS,
+  RES_KEYS,
+  type Combo,
+  type ComboPick,
+  type ResSet,
+  ZERO_RES,
+  addRes,
+  bestResCombos,
+  itemRes,
   type PartsOf,
   craftRanges,
   listingValues,
@@ -45,6 +53,8 @@ export interface MarketResult {
   score: number;
   pct: number;
   fromSite: boolean;
+  // Resistances the listing gives (runes included: what the character would get).
+  res?: ResSet;
 }
 
 export interface MarketRow {
@@ -105,6 +115,10 @@ function loadLast(): Record<string, SavedSearch> {
 }
 
 interface MarketPrefs {
+  // Resistances the character has now (character sheet), for the combined search; null = not typed.
+  myRes: ResSet | null;
+  // Slots in the combined search.
+  combined: string[];
   // Runes on a listing do not count in its score (they are swapped freely); the listing still comes.
   ignoreRunes: boolean;
   weightMode: WeightMode;
@@ -116,13 +130,15 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { myRes: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null') as Partial<MarketPrefs> | null;
     if (!p) return DEFAULT_PREFS;
     return {
+      myRes: p.myRes && RES_KEYS.every((k) => typeof p.myRes?.[k] === 'number') ? p.myRes : null,
+      combined: Array.isArray(p.combined) ? p.combined.filter((x) => typeof x === 'string') : [],
       ignoreRunes: p.ignoreRunes !== false,
       weightMode: p.weightMode === 'build' ? 'build' : 'range',
       maxPrice: typeof p.maxPrice === 'number' && p.maxPrice > 0 ? p.maxPrice : DEFAULT_PREFS.maxPrice,
@@ -228,6 +244,55 @@ export class MarketStore {
       const hit = this.priceData.statId(key, ['explicit']);
       return hit ? [{ id: hit.id, mult }] : [];
     });
+
+  // --- Combined search (resistances of several slots) ---
+
+  readonly bis = signal<Combo<MarketResult>[] | null>(null);
+  readonly combining = signal(false);
+
+  toggleCombined(slot: string): void {
+    const cur = this.prefs().combined;
+    this.setPrefs({ combined: cur.includes(slot) ? cur.filter((x) => x !== slot) : [...cur, slot] });
+    this.bis.set(null);
+  }
+
+  // Resistances of the equipped gear (poe.ninja character), all slots or only some.
+  gearRes(only?: (slot: string) => boolean): ResSet {
+    let t = ZERO_RES;
+    for (const it of this.equipped()?.items ?? []) if (!/^(flask|charm)/.test(it.slot) && (!only || only(it.slot))) t = addRes(t, itemRes(it.mods));
+    return t;
+  }
+
+  // What the character has besides the gear (tree, campaign, charms...): typed total minus the gear.
+  otherRes(): ResSet | null {
+    const mine = this.prefs().myRes;
+    return mine ? addRes(mine, this.gearRes(), -1) : null;
+  }
+
+  async searchCombined(): Promise<void> {
+    if (this.combining()) return;
+    this.combining.set(true);
+    try {
+      for (const slot of this.prefs().combined) {
+        const row = this.rows().find((x) => x.key === slot);
+        if (row && this.canSearch(row) && row.state !== 'done') await this.search(slot);
+      }
+    } finally {
+      this.combining.set(false);
+    }
+  }
+
+  // Best mix of one listing per combined slot for the resistances, over other sources + the gear that stays.
+  findResBis(): void {
+    const combined = this.prefs().combined;
+    const other = this.otherRes() ?? ZERO_RES;
+    const base = addRes(other, this.gearRes((slot) => !combined.includes(slot)));
+    const slots = combined.map((slot) => ({
+      slot,
+      options: (this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div })),
+    }));
+    this.bis.set(bestResCombos(base, slots));
+  }
 
   // --- Roll ranges ---
 
@@ -611,7 +676,7 @@ export class MarketStore {
       // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
       const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
       const pct = this.pctOf(row, values);
-      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null };
+      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods), ...text(ti.runeMods)]) };
     });
     return out.sort((a, b) => b.score - a.score || (a.row.div ?? Infinity) - (b.row.div ?? Infinity));
   }

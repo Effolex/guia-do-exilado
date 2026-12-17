@@ -247,5 +247,18 @@ test('sem runas: total vira as linhas explícitas no peso e o mínimo vira soma 
   assert.deepEqual(q.PSEUDO_PARTS.allRes.find(([k]) => k === '#% to all elemental resistances'), ['#% to all elemental resistances', 3]);
 });
 
+test('BIS de resistência: prefere a mistura que fecha o cap sem sobra', () => {
+  const pick = (slot, id, res, pct = 50) => ({ slot, item: id, res: { fire: 0, cold: 0, lightning: 0, chaos: 0, ...res }, pct, div: 1 });
+  const base = { fire: 60, cold: 60, lightning: 75, chaos: 0 };
+  const combos = q.bestResCombos(base, [
+    { slot: 'boots', options: [pick('boots', 'b-fire', { fire: 30 }), pick('boots', 'b-cold', { cold: 15 })] },
+    { slot: 'gloves', options: [pick('gloves', 'g-fire', { fire: 15 }), pick('gloves', 'g-cold', { cold: 15 })] },
+  ]);
+  assert.deepEqual(combos[0].picks.map((p) => p.item), ['b-cold', 'g-fire']);
+  assert.equal(combos[0].over, 0);
+  assert.equal(combos[0].capped, 56.3);
+  assert.deepEqual(q.itemRes(['+10% to all Elemental Resistances', '+12% to Chaos Resistance']), { fire: 10, cold: 10, lightning: 10, chaos: 12 });
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

@@ -634,3 +634,69 @@ export function itemValues(item: Pick<FollowItem, 'mods' | 'implicitCount'>, sta
   return out;
 }
 
+
+// --- Combined search: resistances of several slots together ---
+
+export type ResSet = { fire: number; cold: number; lightning: number; chaos: number };
+export const RES_KEYS = ['fire', 'cold', 'lightning', 'chaos'] as const;
+export const RES_CAP = 75;
+
+// Resistances an item gives (implicit, explicit, runes: what the character really gets).
+export function itemRes(lines: string[]): ResSet {
+  return { fire: pseudoValue('fire', lines), cold: pseudoValue('cold', lines), lightning: pseudoValue('lightning', lines), chaos: pseudoValue('chaos', lines) };
+}
+
+export const addRes = (a: ResSet, b: ResSet, sign = 1): ResSet => ({ fire: a.fire + sign * b.fire, cold: a.cold + sign * b.cold, lightning: a.lightning + sign * b.lightning, chaos: a.chaos + sign * b.chaos });
+export const ZERO_RES: ResSet = { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+
+export interface ComboPick<T> {
+  slot: string;
+  item: T;
+  res: ResSet;
+  pct: number;
+  div: number | null;
+}
+
+export interface Combo<T> {
+  picks: ComboPick<T>[];
+  total: ResSet;
+  // Mean of the four resistances counted up to the cap (what the character keeps); overcap is wasted.
+  capped: number;
+  over: number;
+  pct: number;
+  div: number | null;
+}
+
+// Every mix of one listing per slot (best `perSlot` of each, about 5000 mixes at most) on top of `base`
+// (other sources + the gear that stays). Best first: highest capped mean, then less overcap, then better score, then cheaper.
+export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: ComboPick<T>[] }[], perSlot = 10, keep = 12): Combo<T>[] {
+  const used = slots.filter((s) => s.options.length);
+  const n = Math.min(perSlot, Math.max(2, Math.floor(Math.pow(5000, 1 / Math.max(1, used.length)))));
+  const lists = used.map((s) => s.options.slice(0, n));
+  if (!lists.length) return [];
+  const out: Combo<T>[] = [];
+  const walk = (i: number, picks: ComboPick<T>[], total: ResSet) => {
+    if (i === lists.length) {
+      let capped = 0;
+      let over = 0;
+      for (const k of RES_KEYS) {
+        capped += Math.min(total[k], RES_CAP);
+        over += Math.max(0, total[k] - RES_CAP);
+      }
+      const divs = picks.map((p) => p.div);
+      out.push({
+        picks,
+        total,
+        capped: Math.round((capped / 4) * 10) / 10,
+        over: Math.round(over),
+        pct: Math.round(picks.reduce((a, p) => a + p.pct, 0) / picks.length),
+        div: divs.every((d) => d != null) ? divs.reduce((a: number, d) => a + d!, 0) : null,
+      });
+      return;
+    }
+    for (const o of lists[i]) walk(i + 1, [...picks, o], addRes(total, o.res));
+  };
+  walk(0, [], base);
+  out.sort((a, b) => b.capped - a.capped || a.over - b.over || b.pct - a.pct || (a.div ?? Infinity) - (b.div ?? Infinity));
+  return out.slice(0, keep);
+}

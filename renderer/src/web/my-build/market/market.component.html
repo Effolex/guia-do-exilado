@@ -106,6 +106,10 @@
         <article class="card panel">
           <header class="rh">
             <span class="slot">{{ slotName(r.key) }}</span>
+            <label class="switch cmb" [title]="'market.combo.add.d' | t">
+              <input type="checkbox" [checked]="prefs().combined.includes(r.key)" (change)="store.toggleCombined(r.key)" />
+              <span>{{ 'market.combo.add' | t }}</span>
+            </label>
             <span class="sp"></span>
             <div class="seg small" role="radiogroup" [attr.aria-label]="'market.mode' | t">
               <button type="button" role="radio" [attr.aria-checked]="r.mode === 'exact'" [class.on]="r.mode === 'exact'" [disabled]="!exactOk(r)" [title]="(exactOk(r) ? 'market.mode.exact.d' : 'market.mode.exact.no') | t" (click)="store.setMode(r.key, 'exact')">
@@ -377,6 +381,80 @@
       }
     </section>
   </div>
+
+  @if (prefs().combined.length) {
+    <section class="card combo">
+      <header class="ch">
+        <h3>{{ 'market.combo.title' | t }}</h3>
+        @for (slot of prefs().combined; track slot) {
+          <span class="chip">{{ slotName(slot) }} <button type="button" class="x" (click)="store.toggleCombined(slot)" [attr.aria-label]="'market.remove' | t">×</button></span>
+        }
+        <span class="sp"></span>
+        <button type="button" class="btn small" [disabled]="store.combining()" (click)="store.searchCombined()"><app-icon [name]="store.combining() ? 'hourglass' : 'search'" [size]="14" /> {{ 'market.combo.search' | t }}</button>
+        @if (store.bis()) {
+          <button type="button" class="btn small ghost" (click)="store.bis.set(null)">{{ 'market.combo.back' | t }}</button>
+        }
+        <button type="button" class="btn small primary" (click)="store.findResBis()"><app-icon name="shield" [size]="14" /> {{ 'market.combo.bis' | t }}</button>
+      </header>
+      <div class="myres">
+        <span class="lb">{{ 'market.combo.mine' | t }}</span>
+        @for (k of resKeys; track k) {
+          <label [class]="'el ' + k">{{ 'market.res.' + k | t }} <input type="number" [value]="prefs().myRes?.[k] ?? ''" (change)="setMyRes(k, $any($event.target).value)" /></label>
+        }
+        @if (store.otherRes(); as o) {
+          <span class="muted small">{{ 'market.combo.other' | t }}: {{ resText(o) }}</span>
+        } @else {
+          <span class="muted small">{{ 'market.combo.mine.d' | t }}</span>
+        }
+      </div>
+      @if (store.bis(); as combos) {
+        <ol class="bis">
+          @for (c of combos; track comboKey(c); let i = $index) {
+            <li [style.animation-delay.ms]="i * 60">
+              <span class="rank">{{ i + 1 }}</span>
+              <div class="picks">
+                @for (p of c.picks; track p.slot) {
+                  <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event)" (mouseleave)="hideTip()">
+                    <small class="muted">{{ slotName(p.slot) }}</small> {{ p.item.row.tip?.title?.[0] }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }}
+                  </span>
+                }
+              </div>
+              <div class="tot">
+                @for (k of resKeys; track k) {
+                  <span [class]="'el ' + k" [class.over]="c.total[k] > 75" [class.low]="c.total[k] < 75">{{ num(c.total[k]) }}%</span>
+                }
+              </div>
+              <span class="cap" [title]="'market.combo.capped.d' | t">{{ c.capped }}%</span>
+              <span class="muted small">{{ 'market.combo.over' | t: { n: c.over } }}</span>
+              <span class="muted small">{{ c.div != null ? num(c.div) + ' div' : '' }}</span>
+            </li>
+          } @empty {
+            <li class="muted">{{ 'market.combo.none' | t }}</li>
+          }
+        </ol>
+      } @else {
+        <div class="cols">
+          @for (slot of prefs().combined; track slot) {
+            <div class="col">
+              <h4>{{ slotName(slot) }}</h4>
+              @for (res of resultsOf(slot); track res.row.id) {
+                <div class="ci" (mouseenter)="hoverTip(res.row.tip, $event)" (mouseleave)="hideTip()">
+                  <span class="pct">{{ res.pct }}%</span>
+                  <span class="nm">{{ res.row.tip?.title?.[0] }}</span>
+                  <span class="muted small">{{ num(res.row.amount) }} {{ res.row.currencyText }}</span>
+                  @if (res.res) {
+                    <span class="rs small">{{ resText(res.res) }}</span>
+                  }
+                </div>
+              } @empty {
+                <p class="muted small">{{ 'market.combo.noResults' | t }}</p>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
 
   @if (hover(); as h) {
     <div class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
