@@ -29,6 +29,7 @@ import {
   ZERO_RES,
   addRes,
   bestResCombos,
+  sortCombos,
   priceAdjuster,
   itemRes,
   type PartsOf,
@@ -257,6 +258,11 @@ export class MarketStore {
   // --- Combined search (resistances of several slots) ---
 
   readonly bis = signal<Combo<MarketResult>[] | null>(null);
+  // The same combos in the chosen order (both values are kept; only the order and the display change).
+  readonly bisSorted = computed(() => {
+    const b = this.bis();
+    return b ? sortCombos(b, this.prefs().sort === 'value').slice(0, 12) : null;
+  });
   readonly combining = signal(false);
 
   toggleCombined(slot: string): void {
@@ -315,9 +321,9 @@ export class MarketStore {
     const base = addRes(other, this.gearRes((slot) => !combined.includes(slot)));
     const slots = combined.map((slot) => ({
       slot,
-      options: (this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div })),
+      options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj })),
     }));
-    this.bis.set(bestResCombos(base, slots, 10, 12, this.prefs().sort === 'value'));
+    this.bis.set(bestResCombos(base, slots));
   }
 
   // --- Roll ranges ---

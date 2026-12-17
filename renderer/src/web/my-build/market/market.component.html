@@ -417,7 +417,7 @@
         }
         <button type="button" class="btn small primary" (click)="store.findResBis()"><app-icon name="shield" [size]="14" /> {{ 'market.combo.bis' | t }}</button>
       </header>
-      @if (store.bis(); as combos) {
+      @if (store.bisSorted(); as combos) {
         <div class="bis-bar">
           <button type="button" class="btn small ghost" (click)="openAll(combos.length)">{{ 'market.combo.openAll' | t }}</button>
           <button type="button" class="btn small ghost" (click)="comboOpen.set([])">{{ 'market.combo.closeAll' | t }}</button>

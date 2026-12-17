@@ -655,6 +655,8 @@ export interface ComboPick<T> {
   res: ResSet;
   pct: number;
   div: number | null;
+  // The listing's own cost-benefit adjustment (same value the slot's search shows).
+  adj?: number;
 }
 
 export interface Combo<T> {
@@ -665,8 +667,8 @@ export interface Combo<T> {
   over: number;
   pct: number;
   div: number | null;
-  // Cost-benefit adjustment (see priceAdjuster), in points of `capped`.
-  adj?: number;
+  // Cost-benefit: mean of the listings' own adjustments (the same values the slot searches show).
+  adj: number;
 }
 
 // Cost-benefit from the search itself: the points one doubling of the price buys there (least squares of score on
@@ -687,7 +689,8 @@ export function priceAdjuster(points: { score: number; div: number | null }[]): 
 
 // Every mix of one listing per slot (best `perSlot` of each, about 5000 mixes at most) on top of `base`
 // (other sources + the gear that stays). Best first: highest capped mean, then less overcap, then better score, then cheaper.
-export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: ComboPick<T>[] }[], perSlot = 10, keep = 12, value = false): Combo<T>[] {
+// Returns the best `keep` by score and the best `keep` by score + cost-benefit (sort them with sortCombos).
+export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: ComboPick<T>[] }[], perSlot = 10, keep = 12): Combo<T>[] {
   const used = slots.filter((s) => s.options.length);
   const n = Math.min(perSlot, Math.max(2, Math.floor(Math.pow(5000, 1 / Math.max(1, used.length)))));
   const lists = used.map((s) => s.options.slice(0, n));
@@ -709,17 +712,19 @@ export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: C
         over: Math.round(over),
         pct: Math.round(picks.reduce((a, p) => a + p.pct, 0) / picks.length),
         div: divs.every((d) => d != null) ? divs.reduce((a: number, d) => a + d!, 0) : null,
+        adj: Math.round((picks.reduce((a, p) => a + (p.adj ?? 0), 0) / picks.length) * 10) / 10,
       });
       return;
     }
     for (const o of lists[i]) walk(i + 1, [...picks, o], addRes(total, o.res));
   };
   walk(0, [], base);
-  if (value) {
-    const adj = priceAdjuster(out.map((c) => ({ score: c.capped, div: c.div })));
-    for (const c of out) c.adj = adj(c.div);
-  }
-  const key = (c: Combo<T>) => c.capped + (c.adj ?? 0);
-  out.sort((a, b) => key(b) - key(a) || a.over - b.over || b.pct - a.pct || (a.div ?? Infinity) - (b.div ?? Infinity));
-  return out.slice(0, keep);
+  const best = new Set([...sortCombos(out, false).slice(0, keep), ...sortCombos(out, true).slice(0, keep)]);
+  return [...best];
+}
+
+// Score order, or score + cost-benefit.
+export function sortCombos<T>(list: Combo<T>[], value: boolean): Combo<T>[] {
+  const key = (c: Combo<T>) => c.capped + (value ? c.adj : 0);
+  return [...list].sort((a, b) => key(b) - key(a) || a.over - b.over || b.pct - a.pct || (a.div ?? Infinity) - (b.div ?? Infinity));
 }
