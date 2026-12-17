@@ -71,6 +71,8 @@ export class PriceDataService {
   private staticById = new Map<string, StaticEntry>();
   private optionStats: OptionStat[] = [];
   private uniqueByBase = new Map<string, string[]>();
+  // Lower-case base → as the site writes it.
+  private baseNames = new Map<string, string>();
   private baseTypes = new Set<string>();
   private augmentList: Promise<Augment[]> | null = null;
   private anointData: Promise<AnointData> | undefined;
@@ -112,6 +114,7 @@ export class PriceDataService {
         if (e.type) this.baseTypes.add(e.type.toLowerCase());
         if (!e.flags?.unique || !e.name || !e.type) continue;
         const k = e.type.toLowerCase();
+        this.baseNames.set(k, e.type);
         const list = this.uniqueByBase.get(k) ?? [];
         if (!list.includes(e.name)) list.push(e.name);
         this.uniqueByBase.set(k, list);
@@ -178,6 +181,13 @@ export class PriceDataService {
 
   hasType(base: string): boolean {
     return this.baseTypes.has(base.toLowerCase());
+  }
+
+  // Base of a unique by its name (the trade site's item list).
+  uniqueBase(name: string): string {
+    const n = name.toLowerCase();
+    for (const [base, names] of this.uniqueByBase) if (names.some((x) => x.toLowerCase() === n)) return this.baseNames.get(base) ?? base;
+    return '';
   }
 
   uniquesOf(base: string): string[] {

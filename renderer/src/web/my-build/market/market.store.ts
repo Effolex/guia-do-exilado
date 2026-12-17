@@ -356,7 +356,9 @@ export class MarketStore {
   private newPlan(stage: FollowStage | null): MarketRow[] {
     if (!stage) return [];
     return stage.items
-      .filter((it) => it.mods.length || it.base)
+      .filter((it) => it.mods.length || it.base || it.name)
+      // A unique the source gives by name only: its base from the trade site's list (so "Exact item" works).
+      .map((it) => (it.rarity === 'unique' && it.name && !it.base ? { ...it, base: this.priceData.uniqueBase(it.name) } : it))
       .map((item) => {
         // With the source's priority the build already says "total Resistance"; otherwise one stat per element.
         const own = loadPlans()[`${this.planKey()}|${item.slot}`];
@@ -368,7 +370,7 @@ export class MarketStore {
           key: item.slot,
           item,
           mode: item.rarity === 'unique' && canExact(item) ? 'exact' : 'attrs',
-          category: slotCategory(item.slot, item.base) || slotCategory(item.slot, this.equippedItem(item.slot)?.base ?? ''),
+          category: item.category || slotCategory(item.slot, item.base) || slotCategory(item.slot, this.equippedItem(item.slot)?.base ?? ''),
           stats,
           unmatched,
           compare: !!this.equippedItem(item.slot),

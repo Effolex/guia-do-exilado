@@ -99,6 +99,8 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Trade category ("armour.shield") when the source names the item class but not the base (Maxroll rares).
+  category?: string;
   // Stat priority the source gives (Maxroll "Required" / "Optional"), in order.
   priority?: { required: FollowPriorityStat[]; optional: FollowPriorityStat[] };
 }

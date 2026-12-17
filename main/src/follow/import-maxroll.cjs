@@ -100,6 +100,48 @@ function modTexts(group) {
 }
 
 // Rares in the planner are often unnamed and their bases are internal ids; uniques come by game id.
+// Trade category from the game base id ("Metadata/Items/Armours/Shields/FourShieldStr10..."): rares in the planner have no base name.
+// Checked in order: two-hand before one-hand words, "Crossbow" before "Bow", "Warstaff" before "Staff".
+const BASE_PATH_CATEGORY = [
+  [/OneHandMace/i, 'weapon.onemace'],
+  [/TwoHandMace/i, 'weapon.twomace'],
+  [/OneHandSword/i, 'weapon.onesword'],
+  [/TwoHandSword/i, 'weapon.twosword'],
+  [/OneHandAxe/i, 'weapon.oneaxe'],
+  [/TwoHandAxe/i, 'weapon.twoaxe'],
+  [/Claw/i, 'weapon.claw'],
+  [/Dagger/i, 'weapon.dagger'],
+  [/Wand/i, 'weapon.wand'],
+  [/Sceptre/i, 'weapon.sceptre'],
+  [/Spear/i, 'weapon.spear'],
+  [/Flail/i, 'weapon.flail'],
+  [/Crossbow/i, 'weapon.crossbow'],
+  [/Bow/i, 'weapon.bow'],
+  [/Warstaff|Quarterstaff/i, 'weapon.warstaff'],
+  [/Staff|Staves/i, 'weapon.staff'],
+  [/Talisman/i, 'weapon.talisman'],
+  [/Trap/i, 'weapon.trap'],
+  [/Helmet/i, 'armour.helmet'],
+  [/BodyArmour/i, 'armour.chest'],
+  [/Glove/i, 'armour.gloves'],
+  [/Boot/i, 'armour.boots'],
+  [/Buckler/i, 'armour.buckler'],
+  [/Shield/i, 'armour.shield'],
+  [/Foc/i, 'armour.focus'],
+  [/Quiver/i, 'armour.quiver'],
+  [/Belt/i, 'accessory.belt'],
+  [/Amulet/i, 'accessory.amulet'],
+  [/Ring/i, 'accessory.ring'],
+];
+
+function categoryOfBase(baseId) {
+  const parts = String(baseId || '').split('/');
+  if (parts[0] !== 'Metadata' || parts.length < 4) return '';
+  // The folders say the class ("Weapons/OneHandWeapons/OneHandMaces"); the file name only the art.
+  const path = parts.slice(2, -1).join('/');
+  return BASE_PATH_CATEGORY.find(([re]) => re.test(path))?.[1] || '';
+}
+
 function itemOf(it) {
   const unique = it?.unique ? common.uniqueById(it.unique) : null;
   const name = it?.name && it.name !== PLACEHOLDER_ITEM_NAME ? String(it.name) : unique?.name || '';
@@ -111,6 +153,7 @@ function itemOf(it) {
     rarity: String(it?.rarity || ''),
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
+    ...(categoryOfBase(it?.base) ? { category: categoryOfBase(it?.base) } : {}),
   };
 }
 
@@ -279,4 +322,4 @@ async function importMaxroll(target, opts, deps) {
   return buildFromMaxrollPlanner(planner, { ...opts, sourceUrl });
 }
 
-Object.assign(exports, { buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });
+Object.assign(exports, { categoryOfBase, buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });

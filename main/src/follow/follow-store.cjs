@@ -73,6 +73,7 @@ function cleanItem(i) {
     rarity: str(i.rarity),
     mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
+    ...(/^(weapon|armour|accessory)\.[a-z]+$/.test(str(i.category)) ? { category: str(i.category) } : {}),
     ...(cleanPriority(i.priority) ? { priority: cleanPriority(i.priority) } : {}),
   };
 }
