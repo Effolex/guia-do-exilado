@@ -29,6 +29,7 @@ import {
   ZERO_RES,
   addRes,
   bestResCombos,
+  priceAdjuster,
   itemRes,
   type PartsOf,
   craftRanges,
@@ -55,6 +56,8 @@ export interface MarketResult {
   fromSite: boolean;
   // Resistances the listing gives (runes included: what the character would get).
   res?: ResSet;
+  // Cost-benefit adjustment in points (priceAdjuster): shown as "90+7%".
+  adj?: number;
 }
 
 export interface MarketRow {
@@ -115,6 +118,8 @@ function loadLast(): Record<string, SavedSearch> {
 }
 
 interface MarketPrefs {
+  // 'value': ranked by score + cost-benefit adjustment.
+  sort: 'score' | 'value';
   // Resistances the character has now (character sheet), for the combined search; null = not typed.
   myRes: ResSet | null;
   // Resistances of the gear when myRes was typed: other gear later means myRes is old.
@@ -132,7 +137,7 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { sort: 'score', myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
@@ -142,6 +147,7 @@ function loadPrefs(): MarketPrefs {
       myRes: p.myRes && RES_KEYS.every((k) => typeof p.myRes?.[k] === 'number') ? p.myRes : null,
       myResGear: p.myResGear && RES_KEYS.every((k) => typeof p.myResGear?.[k] === 'number') ? p.myResGear : null,
       combined: Array.isArray(p.combined) ? p.combined.filter((x) => typeof x === 'string') : [],
+      sort: p.sort === 'value' ? 'value' : 'score',
       ignoreRunes: p.ignoreRunes !== false,
       weightMode: p.weightMode === 'build' ? 'build' : 'range',
       maxPrice: typeof p.maxPrice === 'number' && p.maxPrice > 0 ? p.maxPrice : DEFAULT_PREFS.maxPrice,
@@ -311,7 +317,7 @@ export class MarketStore {
       slot,
       options: (this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div })),
     }));
-    this.bis.set(bestResCombos(base, slots));
+    this.bis.set(bestResCombos(base, slots, 10, 12, this.prefs().sort === 'value'));
   }
 
   // --- Roll ranges ---
@@ -698,7 +704,16 @@ export class MarketStore {
       const pct = this.pctOf(row, values);
       return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods), ...text(ti.runeMods)]) };
     });
-    return out.sort((a, b) => b.score - a.score || (a.row.div ?? Infinity) - (b.row.div ?? Infinity));
+    const adj = priceAdjuster(out.map((x) => ({ score: x.pct, div: x.row.div })));
+    for (const x of out) x.adj = adj(x.row.div);
+    return this.sorted(out);
+  }
+
+  // The saved results in the order the player chose (score, or score + cost-benefit).
+  sorted(list: MarketResult[]): MarketResult[] {
+    const value = this.prefs().sort === 'value';
+    const key = (x: MarketResult) => x.score + (value ? (x.adj ?? 0) : 0);
+    return [...list].sort((a, b) => key(b) - key(a) || (a.row.div ?? Infinity) - (b.row.div ?? Infinity));
   }
 
   // Price in the chosen currency (from Divine), for the column next to the listing price.

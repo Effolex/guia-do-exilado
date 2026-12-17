@@ -48,6 +48,13 @@
         <span>{{ 'market.runes.ignore' | t }}</span>
       </label>
     </div>
+    <div class="fld">
+      <span class="lb">{{ 'market.sort' | t }}</span>
+      <div class="seg" role="radiogroup" [attr.aria-label]="'market.sort' | t">
+        <button type="button" role="radio" [attr.aria-checked]="prefs().sort === 'score'" [class.on]="prefs().sort === 'score'" (click)="store.setPrefs({ sort: 'score' })">{{ 'market.sort.score' | t }}</button>
+        <button type="button" role="radio" [attr.aria-checked]="prefs().sort === 'value'" [class.on]="prefs().sort === 'value'" [title]="'market.sort.value.d' | t" (click)="store.setPrefs({ sort: 'value' })">{{ 'market.sort.value' | t }}</button>
+      </div>
+    </div>
     <div class="fld narrow">
       <span class="lb">{{ 'market.pages' | t }}</span>
       <app-select [options]="pageOptions" [value]="prefs().pages" [sort]="false" (valueChange)="store.setPrefs({ pages: +$event })" />
@@ -338,9 +345,9 @@
                 </tr>
               </thead>
               <tbody>
-                @for (res of r.results; track res.row.id) {
+                @for (res of store.sorted(r.results); track res.row.id) {
                   <tr [class.sel]="open().has(res.row.id)" (click)="toggleOpen(res.row.id)">
-                    <td><span class="pct" [class.good]="res.pct >= 100">{{ res.pct }}%</span></td>
+                    <td><span class="pct" [class.good]="res.pct >= 100" [title]="prefs().sort === 'value' ? ('market.sort.cell' | t: { pct: res.pct, adj: adjText(res.adj) }) : ''">{{ res.pct }}@if (prefs().sort === 'value' && res.adj) {<small [class.lvl-ok]="res.adj > 0" [class.lvl-danger]="res.adj < 0">{{ adjText(res.adj) }}</small>}%</span></td>
                     @if (minePct() !== null) {
                       <td>
                         @if (delta(res); as d) {
@@ -430,7 +437,7 @@
                     </span>
                   }
                 </div>
-                <span class="cap" [title]="'market.combo.capped.d' | t">{{ c.capped }}%</span>
+                <span class="cap" [title]="prefs().sort === 'value' ? ('market.sort.cell' | t: { pct: c.capped, adj: adjText(c.adj) }) : ('market.combo.capped.d' | t)">{{ c.capped }}@if (prefs().sort === 'value' && c.adj) {<small [class.lvl-ok]="c.adj > 0" [class.lvl-danger]="c.adj < 0">{{ adjText(c.adj) }}</small>}%</span>
                 <span class="muted small">{{ c.div != null ? num(c.div) + ' div' : '' }}</span>
               </div>
               @if (comboOpen().includes(i)) {

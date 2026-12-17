@@ -260,5 +260,14 @@ test('BIS de resistência: prefere a mistura que fecha o cap sem sobra', () => {
   assert.deepEqual(q.itemRes(['+10% to all Elemental Resistances', '+12% to Chaos Resistance']), { fire: 10, cold: 10, lightning: 10, chaos: 12 });
 });
 
+test('custo-benefício: pontos por dobra de preço tirados da busca', () => {
+  const pts = [{ score: 60, div: 0.1 }, { score: 65, div: 0.2 }, { score: 70, div: 0.4 }, { score: 75, div: 0.8 }, { score: 80, div: 1.6 }];
+  const adj = q.priceAdjuster(pts);
+  assert.equal(adj(0.4), 0);
+  assert.equal(adj(0.1), 10);
+  assert.equal(adj(1.6), -10);
+  assert.equal(q.priceAdjuster(pts.slice(0, 3))(5), 0);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

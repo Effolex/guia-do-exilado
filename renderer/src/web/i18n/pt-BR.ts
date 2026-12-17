@@ -2817,4 +2817,9 @@ export const PT_BR: Record<string, string> = {
   'market.combo.toggle': 'Abrir ou fechar os itens',
   'market.combo.now': 'Agora',
   'market.combo.then': 'Com estes',
+  'market.sort': 'Ordenar',
+  'market.sort.score': 'Nota',
+  'market.sort.value': 'Custo-benefício',
+  'market.sort.value.d': 'Nota ajustada pelo preço: a busca mede quantos pontos cada vez que o preço dobra compra; mais barato que o normal para a nota ganha +, mais caro ganha −.',
+  'market.sort.cell': 'Nota {pct}% · custo-benefício {adj} (mais barato ou mais caro que o normal para essa nota nesta busca)',
 };

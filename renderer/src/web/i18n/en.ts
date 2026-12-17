@@ -2818,4 +2818,9 @@ export const EN: Record<string, string> = {
   'market.combo.toggle': 'Open or close the items',
   'market.combo.now': 'Now',
   'market.combo.then': 'With these',
+  'market.sort': 'Sort',
+  'market.sort.score': 'Score',
+  'market.sort.value': 'Value',
+  'market.sort.value.d': 'Score adjusted by price: the search measures how many points each doubling of the price buys; cheaper than usual for the score gets +, dearer gets -.',
+  'market.sort.cell': 'Score {pct}% · value {adj} (cheaper or dearer than usual for this score in this search)',
 };

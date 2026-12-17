@@ -205,6 +205,11 @@ export class MarketComponent implements OnInit {
     return this.tips.tip(it);
   }
 
+  protected adjText(adj: number | undefined): string {
+    const a = Math.round(adj ?? 0);
+    return a > 0 ? `+${a}` : a < 0 ? `${a}` : '±0';
+  }
+
   protected openAll(n: number): void {
     this.comboOpen.set([...Array(n).keys()]);
   }
