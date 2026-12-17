@@ -16,6 +16,13 @@
 </label>
 <label class="set-row">
   <div class="set-label">
+    <span class="t">{{ 'set.lite' | t }}</span>
+    <span class="d">{{ 'set.lite.d' | t }}</span>
+  </div>
+  <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().ui.lite === true" (change)="state.patchBool('ui', 'lite', $event)" /></div>
+</label>
+<label class="set-row">
+  <div class="set-label">
     <span class="t">{{ 'set.noGpu' | t }}</span>
     <span class="d">{{ 'set.noGpu.d' | t }}</span>
   </div>

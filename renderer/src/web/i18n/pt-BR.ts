@@ -660,6 +660,9 @@ export const PT_BR: Record<string, string> = {
   'acts.steps': '{done} de {total} etapas',
   'nav.regex': 'Regex',
   'nav.settings': 'Configurações',
+  'nav.lite': 'Modo leve',
+  'nav.liteOff': 'Modo leve: desligado. Clique para parar as animações contínuas e só redesenhar a tela quando algo mudar.',
+  'nav.liteOn': 'Modo leve: ligado. Clique para voltar as animações.',
   'nav.side.collapse': 'Recolher menu',
   'nav.side.expand': 'Abrir menu',
 
@@ -1090,6 +1093,8 @@ export const PT_BR: Record<string, string> = {
   'set.obs.regen': 'Gerar nova chave',
   'set.esc': 'Abrir o Guia por cima do jogo pelas teclas (troque as teclas na Ajuda)',
   'set.esc.d': 'Exibe o aplicativo por cima do jogo.',
+  'set.lite': 'Modo leve',
+  'set.lite.d': 'Sem animações contínuas nem transições: a tela só é redesenhada quando algo muda. Vale para o app e os overlays. Também no botão da folha ao lado da engrenagem.',
   'set.noGpu': 'Desativar aceleração por hardware',
   'set.noGpu.d': 'Pode ajudar em caso de travamentos. Requer reiniciar o aplicativo.',
   'set.tray': 'Iniciar minimizado na bandeja',

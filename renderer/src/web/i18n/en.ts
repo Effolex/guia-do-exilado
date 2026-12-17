@@ -660,6 +660,9 @@ export const EN: Record<string, string> = {
   'acts.steps': '{done} of {total} steps',
   'nav.regex': 'Regex',
   'nav.settings': 'Settings',
+  'nav.lite': 'Light mode',
+  'nav.liteOff': 'Light mode: off. Click to stop the looping animations and only redraw the screen when something changes.',
+  'nav.liteOn': 'Light mode: on. Click to bring the animations back.',
   'nav.side.collapse': 'Collapse menu',
   'nav.side.expand': 'Expand menu',
 
@@ -1091,6 +1094,8 @@ export const EN: Record<string, string> = {
   'set.obs.regen': 'Generate new key',
   'set.esc': 'Open the Guide over the game with its keys (change the keys in Help)',
   'set.esc.d': 'Shows the app over the game.',
+  'set.lite': 'Light mode',
+  'set.lite.d': 'No looping animations or transitions: the screen is only redrawn when something changes. Applies to the app and the overlays. Also on the leaf button beside the gear.',
   'set.noGpu': 'Turn off hardware acceleration',
   'set.noGpu.d': 'May help if things freeze. Requires restarting the app.',
   'set.tray': 'Start minimized to tray',

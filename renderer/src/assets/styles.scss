@@ -550,3 +550,15 @@ code {
     }
   }
 }
+
+// Light mode (button beside the gear): no looping or easing effects, so a still screen is not repainted.
+// Loading spinners stay: they only show while something is changing.
+html.lite *:not(.spinner, .spin, .spin app-icon),
+html.lite *::before,
+html.lite *::after {
+  animation: none !important;
+  transition: none !important;
+}
+html.lite :not(.spinner, .spin, .spin app-icon) {
+  scroll-behavior: auto !important;
+}
