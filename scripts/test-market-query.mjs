@@ -234,5 +234,18 @@ test('prioridade sem número vira "tem"; atributo que o item da build não tem e
   assert.equal(q.statWeights(stats).size, 0);
 });
 
+test('sem runas: total vira as linhas explícitas no peso e o mínimo vira soma com mínimo', () => {
+  const { stats } = q.itemStats(body, match, 'each');
+  const ids = { '#% to fire resistance': 'explicit.fire', '#% to all elemental resistances': 'explicit.allele', '# to maximum life': 'explicit.life' };
+  const parts = (k) => q.PSEUDO_PARTS[k].flatMap(([key, mult]) => (ids[key] ? [{ id: ids[key], mult }] : []));
+  const plan = { mode: 'attrs', item: body, category: 'armour.chest', stats, parts, weights: new Map([['pseudo.pseudo_total_fire_resistance', 2], ['pseudo.pseudo_total_life', 1]]) };
+  const { postBody, anonymousPostBody } = q.marketBodies(plan, { max: 5, option: null }, 'securable', new Map([['pseudo.pseudo_total_life', 80]]));
+  const w = Object.fromEntries(postBody.query.stats[0].filters.map((f) => [f.id, f.value.weight]));
+  assert.deepEqual(w, { 'explicit.fire': 2, 'explicit.allele': 2, 'explicit.life': 1 });
+  assert.deepEqual(postBody.query.stats[1], { type: 'weight', value: { min: 80 }, filters: [{ id: 'explicit.life', value: { weight: 1 }, disabled: false }] });
+  assert.equal(anonymousPostBody.query.stats[1].type, 'and');
+  assert.deepEqual(q.PSEUDO_PARTS.allRes.find(([k]) => k === '#% to all elemental resistances'), ['#% to all elemental resistances', 3]);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

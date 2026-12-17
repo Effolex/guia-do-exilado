@@ -412,7 +412,53 @@ export function slotCategory(slot: string, base: string): string {
   return BASE_CATEGORY.find(([re]) => re.test(base))?.[1] ?? '';
 }
 
+// Explicit lines that add up to a pseudo total (trade keys) and how much each counts: the pseudo totals of the site
+// also count runes and implicits, these do not.
+const PAIRS = (el: string): [string, number][] =>
+  ['fire', 'cold', 'lightning', 'chaos']
+    .filter((x) => x !== el)
+    .map((x) => {
+      const [a, b] = ['fire', 'cold', 'lightning', 'chaos'].filter((y) => y === el || y === x);
+      return [`#% to ${a} and ${b} resistances`, 1];
+    });
+const RES_PARTS = (el: string): [string, number][] => [[`#% to ${el} resistance`, 1], ...(el === 'chaos' ? [] : ([['#% to all elemental resistances', 1]] as [string, number][])), ...PAIRS(el)];
+const ATTR_PARTS = (at: string): [string, number][] => [
+  [`# to ${at}`, 1],
+  ['# to all attributes', 1],
+  ...['strength', 'dexterity', 'intelligence']
+    .filter((x) => x !== at)
+    .map((x): [string, number] => {
+      const [a, b] = ['strength', 'dexterity', 'intelligence'].filter((y) => y === at || y === x);
+      return [`# to ${a} and ${b}`, 1];
+    }),
+];
+function totalParts(els: string[]): [string, number][] {
+  const out = new Map<string, number>();
+  for (const el of els) for (const [k, m] of RES_PARTS(el)) out.set(k, (out.get(k) ?? 0) + m);
+  return [...out];
+}
+export const PSEUDO_PARTS: Record<PseudoKind, [string, number][]> = {
+  fire: RES_PARTS('fire'),
+  cold: RES_PARTS('cold'),
+  lightning: RES_PARTS('lightning'),
+  chaos: RES_PARTS('chaos'),
+  allEle: [['#% to all elemental resistances', 1]],
+  eleRes: totalParts(['fire', 'cold', 'lightning']),
+  allRes: totalParts(['fire', 'cold', 'lightning', 'chaos']),
+  life: [['# to maximum life', 1]],
+  mana: [['# to maximum mana', 1]],
+  str: ATTR_PARTS('strength'),
+  dex: ATTR_PARTS('dexterity'),
+  int: ATTR_PARTS('intelligence'),
+  allAttr: [['# to all attributes', 1]],
+  move: [['#% increased movement speed', 1]],
+};
+// Explicit ids of a pseudo total with how much each counts (empty when unknown).
+export type PartsOf = (kind: PseudoKind) => { id: string; mult: number }[];
+
 export interface MarketPlan {
+  // Without runes: pseudo totals become their explicit lines (the site's pseudo totals count runes).
+  parts?: PartsOf;
   weights?: Map<string, number>;
   mode: MarketMode;
   item: Pick<FollowItem, 'name' | 'base' | 'rarity'>;
@@ -455,9 +501,33 @@ export function marketBodies(plan: MarketPlan, price: MarketPrice, listing: Mark
   const filters = { type_filters: { filters: type }, trade_filters: { filters: { price: priceFilter, collapse: { option: 'true' } } } };
 
   const weights = plan.weights ?? statWeights(plan.stats);
-  const and = [...mins].map(([id, min]) => ({ id, value: min == null ? {} : { min: min > 0 ? Math.floor(min) : min }, disabled: false }));
-  const extra = and.length ? [{ type: 'and', filters: and }] : [];
-  const weighted = [...weights].map(([id, weight]) => ({ id, value: { weight }, disabled: false }));
+  const kindOf = new Map(plan.stats.map((s) => [s.id, s.pseudo]));
+  const partsFor = (id: string) => {
+    const k = kindOf.get(id);
+    const parts = k && plan.parts ? plan.parts(k) : [];
+    return parts.length ? parts : null;
+  };
+  const minValue = (min: number | null) => (min == null ? {} : { min: min > 0 ? Math.floor(min) : min });
+  // Signed in, a pseudo minimum without runes is a sum of its explicit lines (a "weight" group with a minimum).
+  const extraOf = (split: boolean) => {
+    const and: unknown[] = [];
+    const sums: unknown[] = [];
+    for (const [id, min] of mins) {
+      const parts = split ? partsFor(id) : null;
+      if (parts && min != null) sums.push({ type: 'weight', value: { min: Math.floor(min) }, filters: parts.map((p) => ({ id: p.id, value: { weight: p.mult }, disabled: false })) });
+      else if (parts) sums.push({ type: 'count', value: { min: 1 }, filters: parts.map((p) => ({ id: p.id, disabled: false })) });
+      else and.push({ id, value: minValue(min), disabled: false });
+    }
+    return [...(and.length ? [{ type: 'and', filters: and }] : []), ...sums];
+  };
+  const extra = extraOf(true);
+  const flat = new Map<string, number>();
+  for (const [id, weight] of weights) {
+    const parts = partsFor(id);
+    if (!parts) flat.set(id, (flat.get(id) ?? 0) + weight);
+    else for (const p of parts) flat.set(p.id, (flat.get(p.id) ?? 0) + weight * p.mult);
+  }
+  const weighted = [...flat].map(([id, weight]) => ({ id, value: { weight: Math.round(weight * 1000) / 1000 }, disabled: false }));
   const postBody = weighted.length
     ? { query: { ...query, filters, stats: [{ type: 'weight2', value: { min: 1 }, filters: weighted }, ...extra] }, sort: { 'statgroup.0': 'desc' } }
     : { query: { ...query, filters, stats: extra }, sort: { price: 'asc' } };
@@ -466,8 +536,8 @@ export function marketBodies(plan: MarketPlan, price: MarketPrice, listing: Mark
   // A unique is already narrow: its cheapest listings are enough to score.
   const anonymousPostBody =
     top.length && !(exact && plan.item.rarity === 'unique')
-      ? { query: { ...query, filters, stats: [{ type: 'count', value: { min: Math.max(1, Math.min(3, Math.ceil(top.length / 2))) }, filters: top.map((id) => ({ id })) }, ...extra] }, sort: { [`stat.${top[0]}`]: 'desc' } }
-      : { query: { ...query, filters, stats: extra }, sort: { price: 'asc' } };
+      ? { query: { ...query, filters, stats: [{ type: 'count', value: { min: Math.max(1, Math.min(3, Math.ceil(top.length / 2))) }, filters: top.map((id) => ({ id })) }, ...extraOf(false)] }, sort: { [`stat.${top[0]}`]: 'desc' } }
+      : { query: { ...query, filters, stats: extraOf(false) }, sort: { price: 'asc' } };
   return { postBody, anonymousPostBody };
 }
 

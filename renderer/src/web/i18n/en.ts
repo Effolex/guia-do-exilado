@@ -2785,4 +2785,7 @@ export const EN: Record<string, string> = {
   'market.target.reset': 'Back to the build value ({v})',
   'market.min.d': 'Search minimum. Empty = automatic (build requirement or your item).',
   'market.min.reset': 'Back to the automatic minimum',
+  'market.runes': 'Runes',
+  'market.runes.ignore': 'Ignore runes',
+  'market.runes.d': 'Listings with runes still come, but what the rune gives does not count in the score or the minimums (life, resistances and attributes count only the item own lines).',
 };

@@ -21,6 +21,8 @@ import {
   type StatRange,
   type WeightMode,
   CRAFT_PREFIX,
+  PSEUDO_PARTS,
+  type PartsOf,
   craftRanges,
   listingValues,
   statRange,
@@ -103,6 +105,8 @@ function loadLast(): Record<string, SavedSearch> {
 }
 
 interface MarketPrefs {
+  // Runes on a listing do not count in its score (they are swapped freely); the listing still comes.
+  ignoreRunes: boolean;
   weightMode: WeightMode;
   maxPrice: number;
   currency: MarketCurrency;
@@ -112,13 +116,14 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null') as Partial<MarketPrefs> | null;
     if (!p) return DEFAULT_PREFS;
     return {
+      ignoreRunes: p.ignoreRunes !== false,
       weightMode: p.weightMode === 'build' ? 'build' : 'range',
       maxPrice: typeof p.maxPrice === 'number' && p.maxPrice > 0 ? p.maxPrice : DEFAULT_PREFS.maxPrice,
       currency: MARKET_CURRENCIES.includes(p.currency as MarketCurrency) ? (p.currency as MarketCurrency) : DEFAULT_PREFS.currency,
@@ -216,6 +221,13 @@ export class MarketStore {
     this.trade.setLeague(id);
     void this.loadRates();
   }
+
+  // Explicit trade ids of a pseudo total (see PSEUDO_PARTS).
+  private readonly partsOf: PartsOf = (kind) =>
+    PSEUDO_PARTS[kind].flatMap(([key, mult]) => {
+      const hit = this.priceData.statId(key, ['explicit']);
+      return hit ? [{ id: hit.id, mult }] : [];
+    });
 
   // --- Roll ranges ---
 
@@ -535,7 +547,7 @@ export class MarketStore {
   // Signature of what a search depends on: results from another one show as outdated.
   signature(row: MarketRow): string {
     const p = this.prefs();
-    return JSON.stringify([p.weightMode, this.league(), p.maxPrice, p.currency, p.listing, row.mode, row.category, row.stats.filter((s) => s.enabled).map((s) => s.id), [...this.mins(row)]]);
+    return JSON.stringify([p.ignoreRunes, p.weightMode, this.league(), p.maxPrice, p.currency, p.listing, row.mode, row.category, row.stats.filter((s) => s.enabled).map((s) => s.id), [...this.mins(row)]]);
   }
 
   canSearch(row: MarketRow): boolean {
@@ -553,7 +565,7 @@ export class MarketStore {
     // The site's default "Exalted Orb Equivalent" also finds listings in other currencies; without rates, only listings in the chosen one.
     const exMax = toExaltedMax(p.maxPrice, p.currency, this.rates());
     const price = exMax != null ? { max: exMax, option: null } : { max: p.maxPrice, option: p.currency };
-    const { postBody, anonymousPostBody } = marketBodies({ ...row, weights: this.weights(row) }, price, p.listing, this.mins(row));
+    const { postBody, anonymousPostBody } = marketBodies({ ...row, weights: this.weights(row), parts: p.ignoreRunes ? this.partsOf : undefined }, price, p.listing, this.mins(row));
     const sig = this.signature(row);
     const pk = this.planKey();
     this.update(key, (r) => ({ ...r, state: 'busy', error: '', retry: 0 }), pk);
@@ -595,7 +607,7 @@ export class MarketStore {
       const ti = it.item as TradeItem & { pseudoMods?: unknown };
       const text = (list: unknown[] | undefined) => (list ?? []).map((m) => cleanMarkup(typeof m === 'string' ? m : String((m as { description?: string }).description ?? '')));
       const explicit = [...text(ti.explicitMods), ...text(ti.fracturedMods), ...text(ti.craftedMods), ...text(ti.desecratedMods)];
-      const all = [...explicit, ...text(ti.implicitMods), ...text(ti.runeMods), ...text(ti.enchantMods)];
+      const all = [...explicit, ...text(ti.implicitMods), ...(this.prefs().ignoreRunes ? [] : text(ti.runeMods)), ...text(ti.enchantMods)];
       // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
       const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
       const pct = this.pctOf(row, values);

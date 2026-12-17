@@ -2784,4 +2784,7 @@ export const PT_BR: Record<string, string> = {
   'market.target.reset': 'Voltar ao valor da build ({v})',
   'market.min.d': 'Mínimo da busca. Vazio = automático (obrigatório da build ou o seu item).',
   'market.min.reset': 'Voltar ao mínimo automático',
+  'market.runes': 'Runas',
+  'market.runes.ignore': 'Não contar runas',
+  'market.runes.d': 'Os anúncios com runa continuam vindo, mas o que a runa dá não entra na nota nem nos mínimos (vida, resistência e atributos contam só as linhas do próprio item).',
 };
