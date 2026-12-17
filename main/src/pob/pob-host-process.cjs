@@ -26,9 +26,12 @@ function normalizeContext(value) {
   return ctx === 'BOSS' ? 'BOSS' : 'MAP';
 }
 
+const MAX_BUILD_FILE_BYTES = 32 * 1024 * 1024;
+
 function fileRevisionToken(filePath) {
-  const buf = fs.readFileSync(filePath);
   const st = fs.statSync(filePath);
+  if (st.size > MAX_BUILD_FILE_BYTES) throw new Error('build file too large');
+  const buf = fs.readFileSync(filePath);
   const sha = crypto.createHash('sha256').update(buf).digest('hex');
   return `${sha}:${Math.trunc(st.mtimeMs)}:${st.size}`;
 }

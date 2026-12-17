@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('exilado', {
     hide: () => ipcRenderer.send('item:hide'),
     interactive: (on) => ipcRenderer.send('item:interactive', !!on),
     craftOfExile: (text) => ipcRenderer.send('item:craft', String(text ?? '')),
+    openInSimulator: (text) => ipcRenderer.send('item:simulator', String(text ?? '')),
+    onOpenInSimulator: on('item:simulator'),
   },
   compare: {
     onState: on('compare:state'),

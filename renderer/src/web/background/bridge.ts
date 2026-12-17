@@ -91,6 +91,8 @@ function browserFallback(): ExiladoBridge {
       hide: () => {},
       interactive: () => {},
       craftOfExile: () => {},
+      openInSimulator: () => {},
+      onOpenInSimulator: noop,
     },
     compare: { onState: noop, size: () => {}, close: () => {}, pin: () => {}, dragStart: () => {}, dragEnd: () => {}, openFromItem: () => {}, translated: () => {} },
     pob: {
@@ -256,7 +258,7 @@ function browserFallback(): ExiladoBridge {
     // Browser test: #/ferramentas?tab=live&demo=1 and #/live-card?demo=1 (add &panel=1 for the list) use sample data (live-demo.ts).
     live: ((): ExiladoBridge['live'] => {
       const demo = () => /[?&]demo=1/.test(location.hash);
-      const empty = { searches: [], found: [], max: 3, runMs: 30 * 60 * 1000, warnMs: 2 * 60 * 1000 };
+      const empty = { searches: [], found: [], max: 10, runMs: 60 * 60 * 1000, warnMs: 2 * 60 * 1000 };
       const state = async () => ({ ok: true as const, data: demo() ? demoLiveState() : empty });
       const fail = async () => ({ ok: false as const, error: appOnly() });
       return {

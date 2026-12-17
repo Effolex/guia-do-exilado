@@ -742,6 +742,9 @@ export interface ExiladoPriceApi {
         string,
         {
           name: string;
+          // Uniques only: the item base and how many are listed.
+          base?: string;
+          listings?: number | null;
           value: number;
           change: number | null;
           volume: number | null;
@@ -826,6 +829,8 @@ export interface ExiladoBridge {
     hide(): void;
     interactive(on: boolean): void;
     craftOfExile(text: string): void;
+    openInSimulator(text: string): void;
+    onOpenInSimulator(cb: (payload: { raw: string; at: number }) => void): Unsub;
   };
   compare: ExiladoCompareApi;
   pob: ExiladoPobApi;

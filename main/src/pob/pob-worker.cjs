@@ -149,6 +149,8 @@ class PobWorker {
           this._rejectAll('WORKER_UNHEALTHY', msg);
           this._emitStatus('error', msg);
         } else {
+          // A request sent while the idle shutdown was on its way gets an answer now, not after its timeout.
+          this._rejectAll('WORKER_UNHEALTHY', 'PoB2 host stopped while idle; try again');
           this._emitStatus('idle', '');
         }
       });

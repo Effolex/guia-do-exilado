@@ -1,6 +1,6 @@
 {
   "name": "guia-do-exilado",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "scripts": {
     "ng": "ng",
     "test": "node scripts/run-tests.mjs",
@@ -10,6 +10,9 @@
     "check:ipc": "node scripts/check-ipc.mjs",
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
+    "test:craft-import": "node --no-warnings scripts/test-craft-import.mjs",
+    "test:craft-matrix": "node --no-warnings scripts/test-craft-matrix.mjs",
+    "test:craft-tactics": "node --no-warnings scripts/test-craft-tactics.mjs",
     "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
     "test:vendor": "node --no-warnings scripts/test-vendor-classes.mjs",
     "test:lang": "node --no-warnings scripts/test-item-lang.mjs",
@@ -66,6 +69,7 @@
     "test:follow-payloads": "node --no-warnings scripts/test-follow-payloads.mjs",
     "test:security": "node --no-warnings scripts/test-security.mjs",
     "test:div-rate": "node --no-warnings scripts/test-div-rate.mjs",
+    "test:ninja-uniques": "node --no-warnings scripts/test-ninja-uniques.mjs",
     "runes:data": "node dataParser/import-poe2db-runeshape.mjs",
     "regex:data": "node dataParser/import-poe2db-regex.mjs",
     "craft:data": "node dataParser/import-poe2db-craft.mjs",

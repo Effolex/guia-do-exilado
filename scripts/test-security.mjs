@@ -55,7 +55,7 @@ test('dev: the Angular dev server still works', () => {
 
 // --- test switches ---
 test('release drops every test switch', () => {
-  const env = { GDE_USER_DATA: 'x', GDE_FAKE_LIVE: '1', GDE_FAKE_VERSION: '0.1', GDE_FAKE_ELEVATED: '1', GDE_SNAPSHOT_DIR: 'x', GDE_SNAPSHOT_PRICE: '1', PATH: 'keep' };
+  const env = { GDE_USER_DATA: 'x', GDE_FAKE_LIVE: '1', GDE_FAKE_VERSION: '0.1', GDE_FAKE_ELEVATED: '1', GDE_SNAPSHOT_DIR: 'x', GDE_SNAPSHOT_PRICE: '1', gde_snapshot_dir: 'x', Gde_Fake_Live: '1', PATH: 'keep' };
   stripTestEnv(env);
   assert.deepEqual(env, { PATH: 'keep' });
 });
@@ -138,6 +138,11 @@ test('config: log file must be a Client.txt', () => {
   assert.equal(sanitizeConfig({ log: { file: 'C:\\Kakao\\logs\\KakaoClient.txt' } }, prev).log.file, 'C:\\Kakao\\logs\\KakaoClient.txt');
   assert.equal(sanitizeConfig({ log: { file: null } }, prev).log.file, null);
   assert.equal(sanitizeConfig({ log: { file: '\\\\evil\\share\\Client.txt' } }, prev).log.file, prev.log.file, 'network path');
+  // Build files the main process reads: no network path, only .xml; a bad one keeps the old path or drops the profile.
+  const pp = { pob: { profiles: [{ id: 'a', xmlPath: 'D:\\PoB\\Builds\\a.xml' }] } };
+  assert.deepEqual(sanitizeConfig({ pob: { profiles: [{ id: 'a', xmlPath: '\\\\evil\\x\\a.xml' }] } }, pp).pob.profiles, pp.pob.profiles);
+  assert.deepEqual(sanitizeConfig({ pob: { profiles: [{ id: 'b', xmlPath: '\\\\evil\\x\\b.xml' }, { id: 'c', xmlPath: 'C:\\Windows\\win.ini' }] } }, pp).pob.profiles, []);
+  assert.equal(sanitizeConfig({ pob: { profiles: [{ id: 'd', xmlPath: 'D:\\PoB\\d.xml' }] } }, pp).pob.profiles[0].xmlPath, 'D:\\PoB\\d.xml');
 });
 test('config: OBS needs a strong key', () => {
   assert.equal(sanitizeConfig({ obs: { enabled: true, key: 'a' } }, {}).obs.enabled, false);

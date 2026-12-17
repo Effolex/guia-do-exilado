@@ -19,6 +19,7 @@ import { EmblemComponent } from '../ui/emblem.component';
 import { ChannelBadgeComponent } from '../ui/channel-badge.component';
 import { PartnerBadgeComponent } from '../ui/partner-badge.component';
 import { IntroComponent } from '../ui/intro.component';
+import { CraftDataService } from '../craft/craft-data.service';
 
 @Component({
   selector: 'app-shell',
@@ -82,7 +83,16 @@ export class ShellComponent {
       pob.requestTradeUpgradeFromItem(payload.raw, payload.at);
       void this.router.navigateByUrl('/upgrader?sub=upgrade');
     });
-    inject(DestroyRef).onDestroy(unsub);
+    const craft = inject(CraftDataService);
+    const unsubCraft = bridge.item.onOpenInSimulator((payload) => {
+      if (!payload?.raw) return;
+      craft.pendingImport.set(payload.raw);
+      void this.router.navigateByUrl('/ferramentas?tab=craft');
+    });
+    inject(DestroyRef).onDestroy(() => {
+      unsub();
+      unsubCraft();
+    });
   }
 
   protected openRelease(url?: string): void {

@@ -49,6 +49,9 @@ try { $cred = cmd /c "git credential fill < `"$inFile`"" } finally { Remove-Item
 $token = ($cred | Where-Object { $_ -like 'password=*' }) -replace '^password=', ''
 if (-not $token) { throw 'Sem credencial do GitHub. Faca um git push antes para logar.' }
 $h = @{ Authorization = "Bearer $token"; 'User-Agent' = 'guia-do-exilado-release'; Accept = 'application/vnd.github+json' }
+# A draft left by a failed run has no tag yet: two drafts of the same version could be published by mistake.
+$old = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" | Where-Object { $_.tag_name -eq $Tag }
+if ($old) { throw "Ja existe uma Release (talvez rascunho) com a tag $Tag; apague no GitHub antes." }
 
 $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 # Everything is checked before touching GitHub: the app updater must never see a release without its files.
