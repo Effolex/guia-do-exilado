@@ -5,7 +5,7 @@ import type { TipItem } from './price-tip';
 @Component({
   selector: 'app-item-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': "'r-' + tip().rarity" },
+  host: { '[class]': "'r-' + tip().rarity + (side() ? ' with-side' : '')" },
   template: `
     <div class="head">
       @for (line of tip().title; track $index) {
@@ -21,16 +21,18 @@ import type { TipItem } from './price-tip';
           <div class="sec">
             @for (l of sec; track $index) {
               <div class="ln" [class]="'k-' + l.kind">
-                @if (l.label) {
-                  <span class="lb">{{ l.label }}</span>
+                @if (side(); as sd) {
+                  <span class="side" [class]="'side ' + (sd[l.text]?.cls ?? '')">{{ sd[l.text]?.text ?? '' }}</span>
                 }
-                @if (side()?.[l.text]; as sd) {
-                  <span class="side" [class]="'side ' + sd.cls">{{ sd.text }}</span>
-                }
-                <span [class]="l.tone ? 'tone-' + l.tone : ''">{{ l.text }}</span>
-                @if (l.tier) {
-                  <span class="tier" [class.s]="l.tier.startsWith('S')">{{ l.tier }}</span>
-                }
+                <span class="txt">
+                  @if (l.label) {
+                    <span class="lb">{{ l.label }}</span>
+                  }
+                  <span [class]="l.tone ? 'tone-' + l.tone : ''">{{ l.text }}</span>
+                  @if (l.tier) {
+                    <span class="tier" [class.s]="l.tier.startsWith('S')">{{ l.tier }}</span>
+                  }
+                </span>
               </div>
             }
           </div>
@@ -52,22 +54,31 @@ import type { TipItem } from './price-tip';
       font-size: var(--fs-sm);
       overflow: hidden;
     }
-    .ln {
-      position: relative;
+    // With the player's own values: a left column beside every line (the icon makes room).
+    :host(.with-side) .icon {
+      display: none;
+    }
+    :host(.with-side) .ln {
+      display: grid;
+      grid-template-columns: 38% 1fr;
+      gap: 10px;
+      align-items: baseline;
     }
     .side {
-      position: absolute;
-      right: calc(100% + 10px);
-      top: 0;
-      white-space: nowrap;
+      text-align: right;
       font-size: 0.85em;
       color: #8a8174;
+      line-height: 1.25;
     }
     .side.up {
       color: #7fd18b;
     }
     .side.down {
       color: #ec6a5a;
+    }
+    .side.lost {
+      color: #b0886a;
+      font-style: italic;
     }
     .head {
       padding: 6px 10px;

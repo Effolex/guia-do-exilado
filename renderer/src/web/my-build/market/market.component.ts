@@ -220,14 +220,22 @@ export class MarketComponent implements OnInit {
       if (v != null) my.set(keyOf(l), (my.get(keyOf(l)) ?? 0) + v);
     }
     const out: Record<string, { text: string; cls: string }> = {};
-    for (const sec of tip.sections)
-      for (const l of sec) {
-        if (!['implicit', 'explicit', 'fractured', 'crafted', 'desecrated', 'rune', 'enchant'].includes(l.kind)) continue;
-        const v = valOf(l.text);
-        const m = my.get(keyOf(l.text));
-        if (v == null) continue;
-        out[l.text] = m == null ? { text: this.i18n.t('market.side.none'), cls: 'up' } : { text: this.i18n.t('market.side.mine', { v: this.num(m) }), cls: v > m ? 'up' : v < m ? 'down' : '' };
-      }
+    const kinds = ['implicit', 'explicit', 'fractured', 'crafted', 'desecrated', 'rune', 'enchant'];
+    const lines = tip.sections.flat().filter((l) => kinds.includes(l.kind));
+    const theirs = new Set(lines.map((l) => keyOf(l.text)));
+    // My lines the listing does not have: shown on its lines that have no match of mine (what I would lose).
+    const lost = mine.mods.filter((l) => !theirs.has(keyOf(l)));
+    const free: string[] = [];
+    for (const l of lines) {
+      const v = valOf(l.text);
+      const m = my.get(keyOf(l.text));
+      if (m != null && v != null) out[l.text] = { text: this.i18n.t('market.side.mine', { v: this.num(m) }), cls: v > m ? 'up' : v < m ? 'down' : '' };
+      else free.push(l.text);
+    }
+    free.forEach((t, i) => {
+      const mineLines = i === free.length - 1 ? lost.slice(i) : lost.slice(i, i + 1);
+      if (mineLines.length) out[t] = { text: mineLines.join(' · '), cls: 'lost' };
+    });
     return out;
   }
 
