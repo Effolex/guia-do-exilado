@@ -411,25 +411,57 @@
         <button type="button" class="btn small primary" (click)="store.findResBis()"><app-icon name="shield" [size]="14" /> {{ 'market.combo.bis' | t }}</button>
       </header>
       @if (store.bis(); as combos) {
+        <div class="bis-bar">
+          <button type="button" class="btn small ghost" (click)="openAll(combos.length)">{{ 'market.combo.openAll' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="comboOpen.set([])">{{ 'market.combo.closeAll' | t }}</button>
+        </div>
         <ol class="bis">
           @for (c of combos; track comboKey(c); let i = $index) {
-            <li [style.animation-delay.ms]="i * 60">
-              <span class="rank">{{ i + 1 }}</span>
-              <div class="picks">
-                @for (p of c.picks; track p.slot) {
-                  <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event)" (mouseleave)="hideTip()">
-                    <small class="muted">{{ slotName(p.slot) }}</small> {{ p.item.row.tip?.title?.[0] }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }}
+            <li [style.animation-delay.ms]="i * 60" [class.open]="comboOpen().includes(i)">
+              <div class="bh">
+                <button type="button" class="icon-btn tg" (click)="toggleCombo(i)" [attr.aria-expanded]="comboOpen().includes(i)" [attr.aria-label]="'market.combo.toggle' | t">
+                  <app-icon [name]="comboOpen().includes(i) ? 'chevronDown' : 'chevronRight'" [size]="16" />
+                </button>
+                <span class="rank">{{ i + 1 }}</span>
+                <div class="names">
+                  @for (p of c.picks; track p.slot) {
+                    <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event)" (mouseleave)="hideTip()">
+                      <small class="muted">{{ slotName(p.slot) }}</small> {{ p.item.row.tip?.title?.[0] }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }}
+                    </span>
+                  }
+                </div>
+                <span class="cap" [title]="'market.combo.capped.d' | t">{{ c.capped }}%</span>
+                <span class="muted small">{{ c.div != null ? num(c.div) + ' div' : '' }}</span>
+              </div>
+              @if (comboOpen().includes(i)) {
+                <div class="boxes">
+                  @for (p of c.picks; track p.slot) {
+                    <div class="bx">
+                      <span class="lb">{{ slotName(p.slot) }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }} · {{ p.item.pct }}%</span>
+                      @if (p.item.row.tip; as tip) {
+                        <app-item-box [tip]="tip" />
+                      }
+                    </div>
+                  }
+                </div>
+              }
+              <div class="cmpres">
+                <span class="lb">{{ 'market.combo.now' | t }}</span>
+                @for (k of resKeys; track k) {
+                  <span [class]="'el ' + k">{{ num(currentRes()?.[k] ?? 0) }}%</span>
+                }
+                <span class="arrow">→</span>
+                <span class="lb">{{ 'market.combo.then' | t }}</span>
+                @for (k of resKeys; track k) {
+                  <span [class]="'el ' + k" [class.over]="c.total[k] > 75" [class.low]="c.total[k] < 75">
+                    {{ num(c.total[k]) }}%
+                    @if (currentRes(); as cur) {
+                      <small [class.lvl-ok]="c.total[k] > cur[k]" [class.lvl-danger]="c.total[k] < cur[k]">{{ c.total[k] >= cur[k] ? '+' : '' }}{{ num(c.total[k] - cur[k]) }}</small>
+                    }
                   </span>
                 }
+                <span class="muted small">{{ 'market.combo.over' | t: { n: c.over } }}</span>
               </div>
-              <div class="tot">
-                @for (k of resKeys; track k) {
-                  <span [class]="'el ' + k" [class.over]="c.total[k] > 75" [class.low]="c.total[k] < 75">{{ num(c.total[k]) }}%</span>
-                }
-              </div>
-              <span class="cap" [title]="'market.combo.capped.d' | t">{{ c.capped }}%</span>
-              <span class="muted small">{{ 'market.combo.over' | t: { n: c.over } }}</span>
-              <span class="muted small">{{ c.div != null ? num(c.div) + ' div' : '' }}</span>
             </li>
           } @empty {
             <li class="muted">{{ 'market.combo.none' | t }}</li>

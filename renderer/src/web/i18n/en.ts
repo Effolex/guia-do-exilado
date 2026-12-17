@@ -2813,4 +2813,9 @@ export const EN: Record<string, string> = {
   'market.combo.stale': 'The gear read from poe.ninja changed since you typed your resistances. Update them from your character sheet.',
   'market.combo.stale.done': 'Done',
   'market.combo.stale.keep': 'Still the same',
+  'market.combo.openAll': 'Open all',
+  'market.combo.closeAll': 'Close all',
+  'market.combo.toggle': 'Open or close the items',
+  'market.combo.now': 'Now',
+  'market.combo.then': 'With these',
 };

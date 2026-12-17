@@ -2812,4 +2812,9 @@ export const PT_BR: Record<string, string> = {
   'market.combo.stale': 'O equipamento lido do poe.ninja mudou desde que você digitou suas resistências. Atualize com os valores da sua ficha.',
   'market.combo.stale.done': 'Pronto',
   'market.combo.stale.keep': 'Continuam iguais',
+  'market.combo.openAll': 'Abrir todos',
+  'market.combo.closeAll': 'Fechar todos',
+  'market.combo.toggle': 'Abrir ou fechar os itens',
+  'market.combo.now': 'Agora',
+  'market.combo.then': 'Com estes',
 };

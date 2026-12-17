@@ -41,6 +41,15 @@ export class MarketComponent implements OnInit {
   protected readonly currencies = MARKET_CURRENCIES;
   protected readonly resKeys = RES_KEYS;
   protected readonly resAskClosed = signal(false);
+  // Combos shown with their item boxes (by position; all open when the list comes).
+  protected readonly comboOpen = signal<number[]>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  // The combined slots as they are now: other sources + all the gear (= the typed total when the character is read).
+  protected readonly currentRes = computed(() => {
+    const o = this.store.otherRes();
+    if (!o) return null;
+    const g = this.store.gearRes();
+    return { fire: o.fire + g.fire, cold: o.cold + g.cold, lightning: o.lightning + g.lightning, chaos: o.chaos + g.chaos };
+  });
   protected readonly loading = signal(true);
   // Listings opened with a click stay open until clicked again.
   protected readonly open = signal<ReadonlySet<string>>(new Set());
@@ -194,6 +203,14 @@ export class MarketComponent implements OnInit {
 
   protected itemTip(it: FollowItem) {
     return this.tips.tip(it);
+  }
+
+  protected openAll(n: number): void {
+    this.comboOpen.set([...Array(n).keys()]);
+  }
+
+  protected toggleCombo(i: number): void {
+    this.comboOpen.update((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]));
   }
 
   protected setMyRes(k: (typeof RES_KEYS)[number], v: string): void {

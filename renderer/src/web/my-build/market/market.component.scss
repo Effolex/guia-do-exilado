@@ -581,10 +581,9 @@
     flex-direction: column;
     gap: 4px;
     li {
-      display: grid;
-      grid-template-columns: 2em 1fr auto auto auto auto;
-      align-items: center;
-      gap: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
       padding: 6px 8px;
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -674,5 +673,55 @@
   .acts {
     display: flex;
     gap: var(--space-sm);
+  }
+}
+
+.combo .bis-bar {
+  display: flex;
+  gap: var(--space-sm);
+}
+.combo .bis {
+  .bh {
+    display: grid;
+    grid-template-columns: auto 2em 1fr auto auto;
+    align-items: center;
+    gap: var(--space-md);
+  }
+  .tg {
+    width: 26px;
+    height: 26px;
+  }
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-lg);
+    font-size: var(--fs-sm);
+  }
+  .boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-md);
+    .bx {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  }
+  .cmpres {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px var(--space-sm);
+    font-variant-numeric: tabular-nums;
+    .arrow {
+      color: var(--muted);
+      margin: 0 var(--space-sm);
+    }
+    small {
+      margin-left: 2px;
+    }
+    .over {
+      text-decoration: underline wavy;
+    }
   }
 }
