@@ -98,6 +98,20 @@
         @if (store.equippedError(); as e) {
           <p class="note err">{{ e }}</p>
         }
+      <div class="myres" [class.ask]="store.resStale()">
+        <span class="lb">{{ 'market.combo.mine' | t }}</span>
+        @for (k of resKeys; track k) {
+          <label [class]="'el ' + k">{{ 'market.res.' + k | t }} <input type="number" [value]="prefs().myRes?.[k] ?? ''" (change)="setMyRes(k, $any($event.target).value)" /></label>
+        }
+        @if (store.otherRes(); as o) {
+          <span class="muted small">{{ 'market.combo.other' | t }}: {{ resText(o) }}</span>
+        } @else {
+          <span class="muted small">{{ 'market.combo.mine.d' | t }}</span>
+        }
+      </div>
+      @if (store.resStale()) {
+        <p class="note warn">{{ 'market.combo.stale' | t }} <button type="button" class="btn small" (click)="store.keepRes()">{{ 'market.combo.stale.keep' | t }}</button></p>
+      }
       </section>
     </aside>
 
@@ -396,17 +410,6 @@
         }
         <button type="button" class="btn small primary" (click)="store.findResBis()"><app-icon name="shield" [size]="14" /> {{ 'market.combo.bis' | t }}</button>
       </header>
-      <div class="myres">
-        <span class="lb">{{ 'market.combo.mine' | t }}</span>
-        @for (k of resKeys; track k) {
-          <label [class]="'el ' + k">{{ 'market.res.' + k | t }} <input type="number" [value]="prefs().myRes?.[k] ?? ''" (change)="setMyRes(k, $any($event.target).value)" /></label>
-        }
-        @if (store.otherRes(); as o) {
-          <span class="muted small">{{ 'market.combo.other' | t }}: {{ resText(o) }}</span>
-        } @else {
-          <span class="muted small">{{ 'market.combo.mine.d' | t }}</span>
-        }
-      </div>
       @if (store.bis(); as combos) {
         <ol class="bis">
           @for (c of combos; track comboKey(c); let i = $index) {
@@ -459,6 +462,24 @@
   @if (hover(); as h) {
     <div class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
       <app-item-box [tip]="h.tip" />
+    </div>
+  }
+
+  @if (store.resStale() && !resAskClosed()) {
+    <div class="ask-pop" role="dialog" aria-modal="true">
+      <div class="card">
+        <h3>{{ 'market.combo.stale.title' | t }}</h3>
+        <p>{{ 'market.combo.stale' | t }}</p>
+        <div class="myres">
+          @for (k of resKeys; track k) {
+            <label [class]="'el ' + k">{{ 'market.res.' + k | t }} <input type="number" [value]="prefs().myRes?.[k] ?? ''" (change)="setMyRes(k, $any($event.target).value)" /></label>
+          }
+        </div>
+        <div class="acts">
+          <button type="button" class="btn small primary" (click)="resAskClosed.set(true)">{{ 'market.combo.stale.done' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="store.keepRes()">{{ 'market.combo.stale.keep' | t }}</button>
+        </div>
+      </div>
     </div>
   }
 }

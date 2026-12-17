@@ -117,6 +117,8 @@ function loadLast(): Record<string, SavedSearch> {
 interface MarketPrefs {
   // Resistances the character has now (character sheet), for the combined search; null = not typed.
   myRes: ResSet | null;
+  // Resistances of the gear when myRes was typed: other gear later means myRes is old.
+  myResGear: ResSet | null;
   // Slots in the combined search.
   combined: string[];
   // Runes on a listing do not count in its score (they are swapped freely); the listing still comes.
@@ -130,7 +132,7 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { myRes: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
@@ -138,6 +140,7 @@ function loadPrefs(): MarketPrefs {
     if (!p) return DEFAULT_PREFS;
     return {
       myRes: p.myRes && RES_KEYS.every((k) => typeof p.myRes?.[k] === 'number') ? p.myRes : null,
+      myResGear: p.myResGear && RES_KEYS.every((k) => typeof p.myResGear?.[k] === 'number') ? p.myResGear : null,
       combined: Array.isArray(p.combined) ? p.combined.filter((x) => typeof x === 'string') : [],
       ignoreRunes: p.ignoreRunes !== false,
       weightMode: p.weightMode === 'build' ? 'build' : 'range',
@@ -254,6 +257,23 @@ export class MarketStore {
     const cur = this.prefs().combined;
     this.setPrefs({ combined: cur.includes(slot) ? cur.filter((x) => x !== slot) : [...cur, slot] });
     this.bis.set(null);
+  }
+
+  setMyRes(res: ResSet): void {
+    this.setPrefs({ myRes: res, myResGear: this.gearRes() });
+  }
+
+  // The gear read from poe.ninja changed since the resistances were typed: ask to type them again.
+  readonly resStale = computed(() => {
+    const p = this.prefs();
+    if (!p.myRes || !p.myResGear || !this.equipped()) return false;
+    const now = this.gearRes();
+    return RES_KEYS.some((k) => Math.round(now[k]) !== Math.round(p.myResGear![k]));
+  });
+
+  // The typed resistances are still right (the change did not touch them).
+  keepRes(): void {
+    this.setPrefs({ myResGear: this.gearRes() });
   }
 
   // Resistances of the equipped gear (poe.ninja character), all slots or only some.

@@ -2809,4 +2809,8 @@ export const EN: Record<string, string> = {
   'market.res.lightning.s': 'L',
   'market.res.chaos.s': 'Ch',
   'market.combo.back': 'By slot',
+  'market.combo.stale.title': 'Your items changed',
+  'market.combo.stale': 'The gear read from poe.ninja changed since you typed your resistances. Update them from your character sheet.',
+  'market.combo.stale.done': 'Done',
+  'market.combo.stale.keep': 'Still the same',
 };

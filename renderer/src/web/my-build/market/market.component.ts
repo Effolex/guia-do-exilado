@@ -40,6 +40,7 @@ export class MarketComponent implements OnInit {
 
   protected readonly currencies = MARKET_CURRENCIES;
   protected readonly resKeys = RES_KEYS;
+  protected readonly resAskClosed = signal(false);
   protected readonly loading = signal(true);
   // Listings opened with a click stay open until clicked again.
   protected readonly open = signal<ReadonlySet<string>>(new Set());
@@ -198,7 +199,7 @@ export class MarketComponent implements OnInit {
   protected setMyRes(k: (typeof RES_KEYS)[number], v: string): void {
     const n = this.numIn(v);
     const cur = this.prefs().myRes ?? { fire: 0, cold: 0, lightning: 0, chaos: 0 };
-    this.store.setPrefs({ myRes: { ...cur, [k]: n ?? 0 } });
+    this.store.setMyRes({ ...cur, [k]: n ?? 0 });
   }
 
   protected resText(r: ResSet): string {

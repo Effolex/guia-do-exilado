@@ -624,3 +624,55 @@
     transform: translateY(10px);
   }
 }
+
+.char .myres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-sm);
+  font-size: var(--fs-xs);
+  input {
+    width: 52px;
+    padding: 2px 6px;
+  }
+  &.ask input {
+    border-color: var(--warn);
+  }
+  .el.fire { color: #ff8a65; }
+  .el.cold { color: #81c7f5; }
+  .el.lightning { color: #f3d36b; }
+  .el.chaos { color: #c48be8; }
+}
+.ask-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-lg);
+    max-width: 460px;
+    h3 {
+      margin: 0;
+      font-family: var(--font-title);
+      color: var(--copper-2);
+    }
+  }
+  .myres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    input {
+      width: 56px;
+      padding: 2px 6px;
+    }
+  }
+  .acts {
+    display: flex;
+    gap: var(--space-sm);
+  }
+}

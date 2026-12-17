@@ -2808,4 +2808,8 @@ export const PT_BR: Record<string, string> = {
   'market.res.lightning.s': 'R',
   'market.res.chaos.s': 'C',
   'market.combo.back': 'Ver por espaço',
+  'market.combo.stale.title': 'Seus itens mudaram',
+  'market.combo.stale': 'O equipamento lido do poe.ninja mudou desde que você digitou suas resistências. Atualize com os valores da sua ficha.',
+  'market.combo.stale.done': 'Pronto',
+  'market.combo.stale.keep': 'Continuam iguais',
 };
