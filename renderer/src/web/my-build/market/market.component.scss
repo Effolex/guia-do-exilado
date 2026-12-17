@@ -725,3 +725,14 @@
     }
   }
 }
+
+// Room on the left of the item box for "mine: 125" next to each line.
+app-item-box.cmp {
+  padding-left: 0;
+  ::ng-deep .icon {
+    min-width: 90px;
+  }
+}
+.hover-tip:has(app-item-box.cmp) {
+  width: 480px;
+}

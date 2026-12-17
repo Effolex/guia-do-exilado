@@ -72,7 +72,7 @@ export class MarketComponent implements OnInit {
     });
   });
   // The item box next to the name under the mouse, like the gear grid.
-  protected readonly hover = signal<{ tip: TipItem; left: number; top: number } | null>(null);
+  protected readonly hover = signal<{ tip: TipItem; left: number; top: number; slot?: string } | null>(null);
 
   protected readonly prefs = this.store.prefs;
   protected readonly row = this.store.current;
@@ -205,6 +205,32 @@ export class MarketComponent implements OnInit {
     return this.tips.tip(it);
   }
 
+  // My equipped item's value of each line of a listing (same line once numbers are taken out), for the item box.
+  protected sideOf(slot: string, tip: TipItem | null | undefined): Record<string, { text: string; cls: string }> | null {
+    const mine = this.store.equippedItem(slot);
+    if (!mine || !tip) return null;
+    const keyOf = (t: string) => t.replace(/[+-]?\d+(?:\.\d+)?/g, '#').trim().toLowerCase();
+    const valOf = (t: string) => {
+      const n = [...t.matchAll(/[+-]?\d+(?:\.\d+)?/g)].map((m) => parseFloat(m[0]));
+      return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null;
+    };
+    const my = new Map<string, number>();
+    for (const l of mine.mods) {
+      const v = valOf(l);
+      if (v != null) my.set(keyOf(l), (my.get(keyOf(l)) ?? 0) + v);
+    }
+    const out: Record<string, { text: string; cls: string }> = {};
+    for (const sec of tip.sections)
+      for (const l of sec) {
+        if (!['implicit', 'explicit', 'fractured', 'crafted', 'desecrated', 'rune', 'enchant'].includes(l.kind)) continue;
+        const v = valOf(l.text);
+        const m = my.get(keyOf(l.text));
+        if (v == null) continue;
+        out[l.text] = m == null ? { text: this.i18n.t('market.side.none'), cls: 'up' } : { text: this.i18n.t('market.side.mine', { v: this.num(m) }), cls: v > m ? 'up' : v < m ? 'down' : '' };
+      }
+    return out;
+  }
+
   protected adjText(adj: number | undefined): string {
     const a = Math.round(adj ?? 0);
     return a > 0 ? `+${a}` : a < 0 ? `${a}` : '±0';
@@ -282,14 +308,14 @@ export class MarketComponent implements OnInit {
     return r.state === 'done' && r.searchedWith !== this.store.signature(r);
   }
 
-  protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent): void {
+  protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent, slot?: string): void {
     if (!tip) return;
     const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = 400;
+    const width = slot ? 480 : 400;
     const roomRight = window.innerWidth - rect.right - 12;
     const left = roomRight >= width ? rect.right + 10 : Math.max(8, rect.left - width - 10);
     const top = Math.max(8, Math.min(rect.top, window.innerHeight - 420));
-    this.hover.set({ tip, left, top });
+    this.hover.set({ tip, left, top, slot });
   }
 
   protected hideTip(): void {

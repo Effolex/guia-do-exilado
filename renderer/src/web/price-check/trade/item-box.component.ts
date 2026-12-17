@@ -24,6 +24,9 @@ import type { TipItem } from './price-tip';
                 @if (l.label) {
                   <span class="lb">{{ l.label }}</span>
                 }
+                @if (side()?.[l.text]; as sd) {
+                  <span class="side" [class]="'side ' + sd.cls">{{ sd.text }}</span>
+                }
                 <span [class]="l.tone ? 'tone-' + l.tone : ''">{{ l.text }}</span>
                 @if (l.tier) {
                   <span class="tier" [class.s]="l.tier.startsWith('S')">{{ l.tier }}</span>
@@ -48,6 +51,23 @@ import type { TipItem } from './price-tip';
       font-family: var(--font-body);
       font-size: var(--fs-sm);
       overflow: hidden;
+    }
+    .ln {
+      position: relative;
+    }
+    .side {
+      position: absolute;
+      right: calc(100% + 10px);
+      top: 0;
+      white-space: nowrap;
+      font-size: 0.85em;
+      color: #8a8174;
+    }
+    .side.up {
+      color: #7fd18b;
+    }
+    .side.down {
+      color: #ec6a5a;
     }
     .head {
       padding: 6px 10px;
@@ -167,4 +187,6 @@ import type { TipItem } from './price-tip';
 })
 export class ItemBoxComponent {
   readonly tip = input.required<TipItem>();
+  // Minha build › Mercado: per line text, the player's own item value shown on the left of that line.
+  readonly side = input<Record<string, { text: string; cls: string }> | null>(null);
 }

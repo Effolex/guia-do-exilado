@@ -357,7 +357,7 @@
                         }
                       </td>
                     }
-                    <td class="itn" (mouseenter)="hoverTip(res.row.tip, $event)" (mouseleave)="hideTip()">{{ res.row.tip?.title?.join(' — ') }}</td>
+                    <td class="itn" (mouseenter)="hoverTip(res.row.tip, $event, r.key)" (mouseleave)="hideTip()">{{ res.row.tip?.title?.join(' — ') }}</td>
                     <td class="num">
                       @if (res.row.image) {
                         <img class="cur" [src]="res.row.image" alt="" />
@@ -387,7 +387,7 @@
                   }
                   @if (open().has(res.row.id) && res.row.tip) {
                     <tr class="tip">
-                      <td colspan="6"><app-item-box [tip]="res.row.tip" /></td>
+                      <td colspan="6"><app-item-box class="cmp" [tip]="res.row.tip" [side]="sideOf(r.key, res.row.tip)" /></td>
                     </tr>
                   }
                 }
@@ -432,7 +432,7 @@
                 <span class="rank">{{ i + 1 }}</span>
                 <div class="names">
                   @for (p of c.picks; track p.slot) {
-                    <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event)" (mouseleave)="hideTip()">
+                    <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event, p.slot)" (mouseleave)="hideTip()">
                       <small class="muted">{{ slotName(p.slot) }}</small> {{ p.item.row.tip?.title?.[0] }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }}
                     </span>
                   }
@@ -446,7 +446,7 @@
                     <div class="bx">
                       <span class="lb">{{ slotName(p.slot) }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }} · {{ p.item.pct }}%</span>
                       @if (p.item.row.tip; as tip) {
-                        <app-item-box [tip]="tip" />
+                        <app-item-box class="cmp" [tip]="tip" [side]="sideOf(p.slot, tip)" />
                       }
                     </div>
                   }
@@ -480,7 +480,7 @@
             <div class="col">
               <h4>{{ slotName(slot) }}</h4>
               @for (res of resultsOf(slot); track res.row.id) {
-                <div class="ci" (mouseenter)="hoverTip(res.row.tip, $event)" (mouseleave)="hideTip()">
+                <div class="ci" (mouseenter)="hoverTip(res.row.tip, $event, slot)" (mouseleave)="hideTip()">
                   <span class="pct">{{ res.pct }}%</span>
                   <span class="nm">{{ res.row.tip?.title?.[0] }}</span>
                   <span class="muted small">{{ num(res.row.amount) }} {{ res.row.currencyText }}</span>
@@ -500,7 +500,7 @@
 
   @if (hover(); as h) {
     <div class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
-      <app-item-box [tip]="h.tip" />
+      <app-item-box [class.cmp]="!!h.slot" [tip]="h.tip" [side]="h.slot ? sideOf(h.slot, h.tip) : null" />
     </div>
   }
 

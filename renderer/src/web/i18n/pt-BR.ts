@@ -2822,4 +2822,6 @@ export const PT_BR: Record<string, string> = {
   'market.sort.value': 'Custo-benefício',
   'market.sort.value.d': 'Nota ajustada pelo preço: a busca mede quantos pontos cada vez que o preço dobra compra; mais barato que o normal para a nota ganha +, mais caro ganha −.',
   'market.sort.cell': 'Nota {pct}% · custo-benefício {adj} (mais barato ou mais caro que o normal para essa nota nesta busca)',
+  'market.side.mine': 'meu {v}',
+  'market.side.none': 'novo',
 };

@@ -2823,4 +2823,6 @@ export const EN: Record<string, string> = {
   'market.sort.value': 'Value',
   'market.sort.value.d': 'Score adjusted by price: the search measures how many points each doubling of the price buys; cheaper than usual for the score gets +, dearer gets -.',
   'market.sort.cell': 'Score {pct}% · value {adj} (cheaper or dearer than usual for this score in this search)',
+  'market.side.mine': 'mine {v}',
+  'market.side.none': 'new',
 };
