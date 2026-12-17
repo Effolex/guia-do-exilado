@@ -335,6 +335,10 @@ export class MarketStore {
     const floors = this.floors(row);
     for (const s of row.stats) {
       if (!s.enabled) continue;
+      if (s.userMin != null) {
+        out.set(s.id, s.userMin);
+        continue;
+      }
       if (s.flag) {
         out.set(s.id, null);
         continue;
@@ -430,6 +434,24 @@ export class MarketStore {
       const st = customStat(entry, r.key);
       return r.stats.some((x) => x.id === st.id) ? r : { ...r, stats: [...r.stats, st] };
     });
+  }
+
+  // The value the build asks for ("Build" column): the reference of the weights in "Build item" mode.
+  setTarget(key: string, id: string, value: number | null): void {
+    this.edit(key, (r) => ({
+      ...r,
+      stats: r.stats.map((s) => {
+        if (s.id !== id) return s;
+        const orig = s.orig ?? s.target;
+        const target = value ?? orig;
+        return target === orig ? { ...s, target, orig: undefined } : { ...s, target, orig };
+      }),
+    }));
+  }
+
+  // Minimum typed by the player; null goes back to the automatic one.
+  setMin(key: string, id: string, value: number | null): void {
+    this.edit(key, (r) => ({ ...r, stats: r.stats.map((s) => (s.id === id ? { ...s, userMin: value ?? undefined } : s)) }));
   }
 
   removeStat(key: string, id: string): void {

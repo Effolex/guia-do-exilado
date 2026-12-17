@@ -2780,4 +2780,8 @@ export const PT_BR: Record<string, string> = {
   'market.add.ph': 'Adicionar atributo: digite parte do texto (ex.: vida, fire res, crit)…',
   'market.replace.ph': 'Trocar por: digite parte do texto…',
   'market.add.cancel': 'Cancelar',
+  'market.target.d': 'Valor que a build pede. Mude para buscar outro valor; ele é a referência dos pesos no modo "Item da build".',
+  'market.target.reset': 'Voltar ao valor da build ({v})',
+  'market.min.d': 'Mínimo da busca. Vazio = automático (obrigatório da build ou o seu item).',
+  'market.min.reset': 'Voltar ao mínimo automático',
 };

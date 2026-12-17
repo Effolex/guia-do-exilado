@@ -201,7 +201,16 @@
                     @if (prefs().weightMode === 'range') {
                       <td class="num muted">{{ rangeText(s) }}</td>
                     }
-                    <td class="num">{{ num(s.target) }}</td>
+                    <td class="num ed">
+                      @if (s.flag) {
+                        —
+                      } @else {
+                        <input type="number" step="any" [value]="s.target" [class.changed]="s.orig !== undefined" [title]="'market.target.d' | t" (change)="store.setTarget(r.key, s.id, numIn($any($event.target).value))" />
+                        @if (s.orig !== undefined) {
+                          <button type="button" class="icon-btn rs" [title]="'market.target.reset' | t: { v: num(s.orig) }" (click)="store.setTarget(r.key, s.id, null)"><app-icon name="reset" [size]="12" /></button>
+                        }
+                      }
+                    </td>
                     @if (mine()) {
                       <td class="num" [class.lvl-warn]="(mineValues()?.get(s.id) ?? 0) < s.target">{{ num(mineValues()?.get(s.id) ?? 0) }}</td>
                     }
@@ -211,7 +220,10 @@
                           @if (mine() && r.compare) {
                             <input type="checkbox" [checked]="s.floor" [disabled]="!s.enabled" (change)="store.toggleFloor(r.key, s.id)" />
                           }
-                          {{ minText(s.id) }}
+                          <input type="number" step="any" class="mn" [value]="s.userMin ?? ''" [placeholder]="minText(s.id)" [class.changed]="s.userMin != null" [title]="'market.min.d' | t" (change)="store.setMin(r.key, s.id, numIn($any($event.target).value))" />
+                          @if (s.userMin != null) {
+                            <button type="button" class="icon-btn rs" [title]="'market.min.reset' | t" (click)="store.setMin(r.key, s.id, null)"><app-icon name="reset" [size]="12" /></button>
+                          }
                         </label>
                       </td>
                     }

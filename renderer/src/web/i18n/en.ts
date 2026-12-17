@@ -2781,4 +2781,8 @@ export const EN: Record<string, string> = {
   'market.add.ph': 'Add a stat: type part of its text (e.g. life, fire res, crit)…',
   'market.replace.ph': 'Change to: type part of the text…',
   'market.add.cancel': 'Cancel',
+  'market.target.d': 'Value the build asks for. Change it to search for another value; it is the weight reference in "Build item" mode.',
+  'market.target.reset': 'Back to the build value ({v})',
+  'market.min.d': 'Search minimum. Empty = automatic (build requirement or your item).',
+  'market.min.reset': 'Back to the automatic minimum',
 };

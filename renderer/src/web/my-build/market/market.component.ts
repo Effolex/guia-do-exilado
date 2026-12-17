@@ -127,7 +127,7 @@ export class MarketComponent implements OnInit {
   });
   protected readonly showMins = computed(() => {
     const r = this.row();
-    return !!r && ((!!this.mine() && r.compare) || r.stats.some((s) => s.required || s.flag));
+    return !!r;
   });
   protected readonly eleRes = computed(() => {
     const r = this.row();
@@ -192,6 +192,13 @@ export class MarketComponent implements OnInit {
 
   protected itemTip(it: FollowItem) {
     return this.tips.tip(it);
+  }
+
+  protected numIn(v: string): number | null {
+    const t = String(v).trim().replace(',', '.');
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
   }
 
   protected minText(id: string): string {

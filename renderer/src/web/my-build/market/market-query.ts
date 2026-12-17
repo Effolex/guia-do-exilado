@@ -64,6 +64,10 @@ export interface MarketStat {
   flag?: boolean;
   // Added by the player in the Market.
   custom?: boolean;
+  // The build's value before the player typed another one in "Build" (reset brings it back).
+  orig?: number;
+  // Minimum typed by the player (instead of the build's or my item's).
+  userMin?: number;
 }
 
 // A trade stat the player adds to a slot's priority: valued 0 on the build item, weighted by the game range.
@@ -236,10 +240,12 @@ export function statPriority(stats: MarketStat[]): Map<string, number> {
 }
 
 // The span a stat is measured on: min..max roll of the game, or 0..build value.
+// A stat the build item does not have (added by the player, or a priority of the source) uses the game range in both modes.
 function spanOf(s: MarketStat, mode: WeightMode, rangeOf?: RangeOf): StatRange | null {
-  const r = mode === 'range' ? rangeOf?.(s) : null;
-  if (r && r.max > r.min) return r;
-  return s.target !== 0 ? { min: 0, max: s.target } : null;
+  const r = rangeOf?.(s);
+  if (mode === 'range' && r && r.max > r.min) return r;
+  if (s.target !== 0) return { min: 0, max: s.target };
+  return r && r.max > r.min ? r : null;
 }
 
 // Weights sent to the trade site (its sum is linear: weight × value): points × 100 ÷ span, so one span is worth the stat's points.
