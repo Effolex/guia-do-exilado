@@ -46,12 +46,8 @@ export class MarketComponent implements OnInit {
   // Closed combos by key (a re-sort keeps each one as it was); all open by default.
   protected readonly comboClosed = signal<ReadonlySet<string>>(new Set());
   // The combined slots as they are now: other sources + all the gear (= the typed total when the character is read).
-  protected readonly currentRes = computed(() => {
-    const o = this.store.otherRes();
-    if (!o) return null;
-    const g = this.store.gearRes();
-    return { fire: o.fire + g.fire, cold: o.cold + g.cold, lightning: o.lightning + g.lightning, chaos: o.chaos + g.chaos };
-  });
+  // "Now" is the sheet itself (runes and every source included), when the character is read.
+  protected readonly currentRes = computed(() => (this.store.otherRes() ? this.prefs().myRes : null));
   protected readonly loading = signal(true);
   // Listings opened with a click stay open until clicked again.
   protected readonly open = signal<ReadonlySet<string>>(new Set());
