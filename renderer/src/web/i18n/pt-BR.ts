@@ -2836,4 +2836,5 @@ export const PT_BR: Record<string, string> = {
   'market.loginAsk.text': 'Você não está logado no site de trade. Sussurrar pelo app e ir ao esconderijo do vendedor precisam do login, e com ele a busca também usa a soma ponderada do site.',
   'market.fallback': 'busca simples (sem soma ponderada)',
   'market.fallback.d': 'O site não aceitou a soma ponderada nesta busca: você está sem login (ou o login expirou). Entre no trade e busque de novo; o link "Abrir no site" abre a mesma busca simples.',
+  'market.travel.gone': 'O link de ir ao esconderijo dura poucos minutos e este já expirou (ou o anúncio não tem sussurro). Clique em Buscar de novo neste espaço.',
 };

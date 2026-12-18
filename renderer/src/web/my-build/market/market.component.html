@@ -380,6 +380,8 @@
                         <button type="button" class="btn small" (click)="travel(res)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="14" /></button>
                       } @else if (res.row.whisper) {
                         <button type="button" class="btn small" (click)="whisper(res)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="14" /></button>
+                      } @else {
+                        <button type="button" class="btn small" disabled [title]="'market.travel.gone' | t"><app-icon name="house" [size]="14" /></button>
                       }
                     </td>
                   </tr>
@@ -448,6 +450,8 @@
                         <button type="button" class="btn small" (click)="travel(p.item)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="12" /></button>
                       } @else if (p.item.row.whisper) {
                         <button type="button" class="btn small" (click)="whisper(p.item)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="12" /></button>
+                      } @else {
+                        <button type="button" class="btn small" disabled [title]="'market.travel.gone' | t"><app-icon name="house" [size]="12" /></button>
                       }
                       @if (travelMsg()?.id === p.item.row.id) {
                         <small class="muted">{{ travelMsg()!.text }}</small>
@@ -469,6 +473,8 @@
                         <button type="button" class="btn small" (click)="travel(p.item)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="12" /></button>
                       } @else if (p.item.row.whisper) {
                         <button type="button" class="btn small" (click)="whisper(p.item)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="12" /></button>
+                      } @else {
+                        <button type="button" class="btn small" disabled [title]="'market.travel.gone' | t"><app-icon name="house" [size]="12" /></button>
                       }
                       @if (travelMsg()?.id === p.item.row.id) {
                         <small class="muted">{{ travelMsg()!.text }}</small>

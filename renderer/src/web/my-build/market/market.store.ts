@@ -316,7 +316,9 @@ export class MarketStore {
       for (const slot of this.prefs().combined) {
         const row = this.rows().find((x) => x.key === slot);
         // A slot already searched with the same settings is kept; changed settings search again.
-        if (row && this.canSearch(row) && !(row.state === 'done' && row.searchedWith === this.signature(row))) await this.search(slot);
+        // Older than 5 min: hideout links have expired, so it searches again too.
+        const fresh = row?.state === 'done' && row.searchedWith === this.signature(row) && Date.now() - row.searchedAt < 5 * 60_000;
+        if (row && this.canSearch(row) && !fresh) await this.search(slot);
       }
     } finally {
       this.combining.set(false);
