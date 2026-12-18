@@ -395,7 +395,7 @@
                   }
                   @if (open().has(res.row.id) && res.row.tip) {
                     <tr class="tip">
-                      <td colspan="6"><app-item-box class="cmp" [tip]="res.row.tip" [side]="sideOf(r.key, res.row.tip)" [footer]="footerOf(r.key, res)" /></td>
+                      <td colspan="6"><app-item-box class="cmp" [tip]="res.row.tip" [side]="sideOf(r.key, res.row.tip)" [footer]="footerOf(r.key, res)" [compact]="true" [lost]="lostOf(r.key, res.row.tip)" [lostTitle]="'market.lost' | t" /></td>
                     </tr>
                   }
                 }
@@ -487,7 +487,7 @@
                       }
                       </span>
                       @if (p.item.row.tip; as tip) {
-                        <app-item-box class="cmp" [tip]="tip" [side]="sideOf(p.slot, tip)" [footer]="footerOf(p.slot, p.item)" />
+                        <app-item-box class="cmp" [tip]="tip" [side]="sideOf(p.slot, tip)" [footer]="footerOf(p.slot, p.item)" [compact]="true" [lost]="lostOf(p.slot, tip)" [lostTitle]="'market.lost' | t" />
                       }
                     </div>
                   }
@@ -550,8 +550,8 @@
   }
 
   @if (hover(); as h) {
-    <div class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
-      <app-item-box [class.cmp]="!!h.slot" [tip]="h.tip" [side]="h.slot ? sideOf(h.slot, h.tip) : null" [footer]="h.foot ?? null" />
+    <div #hoverEl class="hover-tip" [style.left.px]="h.left" [style.top.px]="h.top" role="tooltip">
+      <app-item-box [class.cmp]="!!h.slot" [tip]="h.tip" [side]="h.slot ? sideOf(h.slot, h.tip) : null" [footer]="h.foot ?? null" [compact]="!!h.slot" [lost]="h.slot ? lostOf(h.slot, h.tip) : null" [lostTitle]="'market.lost' | t" />
     </div>
   }
 

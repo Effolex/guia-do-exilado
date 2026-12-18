@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import type { FollowItem } from '../../../../../ipc/models';
 import { bridge } from '../../background/bridge';
 import { tradeSiteUrl, travelSpent } from '../../background/trade-site';
@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, itemSummary, shortLine, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, shortLine, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -70,6 +70,7 @@ export class MarketComponent implements OnInit {
     });
   });
   // The item box next to the name under the mouse, like the gear grid.
+  private readonly hoverEl = viewChild<ElementRef<HTMLElement>>('hoverEl');
   protected readonly hover = signal<{ tip: TipItem; left: number; top: number; slot?: string; foot?: string[] | null } | null>(null);
 
   protected readonly prefs = this.store.prefs;
@@ -144,6 +145,15 @@ export class MarketComponent implements OnInit {
   });
 
   constructor() {
+    // A tall box moves up (or to the top) so it is not cut at the bottom of the window.
+    afterRenderEffect(() => {
+      const h = this.hover();
+      const el = this.hoverEl()?.nativeElement;
+      if (!h || !el) return;
+      const height = el.getBoundingClientRect().height;
+      const top = Math.max(8, Math.min(h.top, window.innerHeight - height - 8));
+      if (Math.abs(top - h.top) > 1) this.hover.set({ ...h, top });
+    });
     // The "items changed" window shows again the next time the gear changes.
     effect(() => {
       if (!this.store.resStale()) this.resAskClosed.set(false);
@@ -236,40 +246,23 @@ export class MarketComponent implements OnInit {
       if (m != null && v != null) out[l.text] = { text: this.i18n.t('market.side.mine', { v: this.num(m) }), cls: v > m ? 'up' : v < m ? 'down' : '' };
       else free.push(l.text);
     }
-    free.forEach((t, i) => {
-      const mineLines = i === free.length - 1 ? lost.slice(i) : lost.slice(i, i + 1);
-      if (mineLines.length) out[t] = { text: mineLines.map(shortLine).join(' · '), cls: 'lost' };
-    });
+    void free;
     return out;
   }
 
-  // Under a listing's box: the weighted sum, the score, total resistance and attributes, and each priority stat.
-  protected footerOf(slot: string, res: MarketResult): string[] | null {
-    const row = this.store.rows().find((x) => x.key === slot);
-    if (!row || !res.vals) return null;
-    const sum = itemSummary(row.stats, res.vals, res.lines ?? [], (s) => s.id);
-    const out = [res.sum != null ? this.i18n.t('market.foot.sum', { n: this.num(res.sum), pct: res.pct }) : this.i18n.t('market.foot.score', { pct: res.pct })];
-    if (sum.res) out.push(this.i18n.t('market.foot.res', { n: this.num(sum.res) }));
-    for (const [k, v] of Object.entries(sum.attrs)) if (v) out.push(this.i18n.t('market.foot.' + k, { n: this.num(v) }));
-    // The total resistance is already the line above.
-    for (const st of sum.stats) {
-      const s = row.stats.find((x) => x.id === st.label)!;
-      if (s.pseudo === 'allRes') continue;
-      // Pseudo totals by name ("Total life: 224"); other stats as their line with the listing's value ("34% increased Critical Hit Chance").
-      out.push(s.pseudo ? `${this.i18n.t('market.pseudo.' + s.pseudo)}: ${this.num(st.value)}` : this.lineWith(s, st.value));
-    }
-    return out;
+  // Under a listing's box: exactly the pseudo lines the trade site returns for it ("Sum: …", totals).
+  protected footerOf(_slot: string, res: MarketResult): string[] | null {
+    return res.pseudo?.length ? res.pseudo : null;
   }
 
-  // The stat's line with a value in place of its number(s).
-  private lineWith(s: MarketRow['stats'][number], v: number): string {
-    const base = s.lines[0] || s.label || s.id;
-    let done = false;
-    return base.replace(/[+-]?\d+(?:\.\d+)?( to [+-]?\d+(?:\.\d+)?)?/, (m) => {
-      if (done) return m;
-      done = true;
-      return (m.startsWith('+') ? '+' : '') + this.num(v);
-    });
+  // My item's lines the listing does not have (what a swap loses), abbreviated, for the box's own block.
+  protected lostOf(slot: string, tip: TipItem | null | undefined): string[] | null {
+    const it = this.store.equippedItem(slot);
+    if (!it || !tip) return null;
+    const keyOf = (t: string) => t.replace(/[+-]?\d+(?:\.\d+)?/g, '#').trim().toLowerCase();
+    const theirs = new Set(tip.sections.flat().map((l) => keyOf(l.text)));
+    const lost = ownLines(it).filter((l) => !/^Bonded:/i.test(l) && !theirs.has(keyOf(l)));
+    return lost.length ? lost.map(shortLine) : null;
   }
 
   protected adjText(adj: number | undefined): string {

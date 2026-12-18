@@ -2851,4 +2851,5 @@ export const PT_BR: Record<string, string> = {
   'market.foot.str': '+{n} total de Força',
   'market.foot.dex': '+{n} total de Destreza',
   'market.foot.int': '+{n} total de Inteligência',
+  'market.lost': 'Só no meu item (perde ao trocar):',
 };

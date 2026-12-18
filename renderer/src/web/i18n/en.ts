@@ -2852,4 +2852,5 @@ export const EN: Record<string, string> = {
   'market.foot.str': '+{n} total to Strength',
   'market.foot.dex': '+{n} total to Dexterity',
   'market.foot.int': '+{n} total to Intelligence',
+  'market.lost': 'Only on my item (lost on swap):',
 };

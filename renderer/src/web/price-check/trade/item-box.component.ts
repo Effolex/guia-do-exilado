@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import type { TipItem } from './price-tip';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import type { TipItem, TipLine } from './price-tip';
+
+const SMALL = new Set(['prop', 'req', 'socket', 'state']);
 
 // Game-like item box: the price check eye, the Minha build tab and the Alt+B card draw items with it.
 @Component({
@@ -17,7 +19,20 @@ import type { TipItem } from './price-tip';
         <img class="icon" [src]="tip().icon" alt="" />
       }
       <div class="body">
-        @for (sec of tip().sections; track $index; let last = $last) {
+        @for (part of shown(); track $index; let last = $last) {
+          @let sec = part.lines;
+          @if (compact() && isSmall(sec)) {
+            <div class="sec small">
+              <div class="ln">
+                @for (l of sec; track $index; let lastL = $last) {
+                  <span class="lb">{{ l.label }}</span><span [class]="l.tone ? 'tone-' + l.tone : ''">{{ l.text }}</span>
+                  @if (!lastL) {
+                    <span class="dot">·</span>
+                  }
+                }
+              </div>
+            </div>
+          } @else {
           <div class="sec">
             @for (l of sec; track $index) {
               <div class="ln" [class]="'k-' + l.kind">
@@ -35,10 +50,21 @@ import type { TipItem } from './price-tip';
                 </span>
               </div>
             }
+            @if (part.bonded) {
+              <button type="button" class="more" (click)="bonded.set(true)">+ {{ part.bonded }} Bonded</button>
+            }
           </div>
+          }
           @if (!last) {
             <hr />
           }
+        }
+      @if (lost()?.length) {
+          <hr />
+          <div class="sec lost">
+            <div class="ln k-lost-h">{{ lostTitle() }}</div>
+            <div class="ln k-lost">{{ lost()!.join(' · ') }}</div>
+          </div>
         }
       @if (footer()?.length) {
           <hr />
@@ -61,6 +87,41 @@ import type { TipItem } from './price-tip';
       font-family: var(--font-body);
       font-size: var(--fs-sm);
       overflow: hidden;
+    }
+    .small .ln,
+    :host(.with-side) .small .ln {
+      display: block;
+      text-align: center;
+    }
+    .small .dot {
+      margin: 0 6px;
+      color: #5c4a35;
+    }
+    .more {
+      display: block;
+      margin: 2px auto 0;
+      padding: 0 6px;
+      border: 0;
+      background: transparent;
+      color: #8a8174;
+      font: inherit;
+      font-size: 0.85em;
+      cursor: pointer;
+      &:hover {
+        color: #d6cdbf;
+      }
+    }
+    .lost .ln,
+    :host(.with-side) .lost .ln {
+      display: block;
+      text-align: center;
+      color: #b0886a;
+      font-style: italic;
+      font-size: 0.9em;
+    }
+    .lost .k-lost-h {
+      font-style: normal;
+      color: #8a8174;
     }
     .foot .ln,
     :host(.with-side) .foot .ln {
@@ -242,4 +303,34 @@ export class ItemBoxComponent {
   readonly side = input<Record<string, { text: string; cls: string }> | null>(null);
   // Totals under the lines (Minha build › Mercado), like the trade site's "Sum:" and pseudo lines.
   readonly footer = input<string[] | null>(null);
+  // Compact box: small sections (item level, sockets, requirements) on one line, Bonded lines folded.
+  readonly compact = input(false);
+  // My item's lines the listing does not have (shown as one block).
+  readonly lost = input<string[] | null>(null);
+  readonly lostTitle = input('');
+  protected readonly bonded = signal(false);
+
+  // Sections to draw; in a compact box the Bonded lines fold into a "+ n Bonded" button.
+  protected readonly shown = computed(() => {
+    const hide = this.compact() && !this.bonded();
+    const parts = this.tip()
+      .sections.map((sec) => {
+        const lines = hide ? sec.filter((l) => !/^Bonded:/i.test(l.text)) : sec;
+        return { lines, bonded: sec.length - lines.length };
+      })
+      .filter((p) => p.lines.length || p.bonded);
+    if (!this.compact()) return parts;
+    // Requirements, item level and sockets share one line (the properties keep theirs).
+    const out: typeof parts = [];
+    parts.forEach((p, i) => {
+      const prev = out[out.length - 1];
+      if (i > 1 && prev && this.isSmall(prev.lines) && this.isSmall(p.lines) && !p.bonded) prev.lines = [...prev.lines, ...p.lines];
+      else out.push({ ...p });
+    });
+    return out;
+  });
+
+  protected isSmall(sec: TipLine[]): boolean {
+    return sec.length > 0 && sec.every((l) => SMALL.has(l.kind));
+  }
 }
