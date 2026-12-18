@@ -350,5 +350,39 @@ test('runas do poe.ninja (sem tag) e cap pelo máximo de resistência', () => {
   assert.deepEqual(q.runeFill(c.total, 1, cap).need.map((n) => [n.el, n.runes]), [['cold', 1]]);
 });
 
+// Eric's gear as poe.ninja sent it (18/12/2026): rune lines first, no tag.
+const ERIC = [
+  { slot: 'offhand', implicitCount: 4, sockets: 1, mods: ['Bonded: +20 to maximum Life', 'Bonded: +20 to maximum Mana', '+18% to Fire Resistance', 'Grants Skill: Raise Shield', '103% increased Armour', '+194 to maximum Life', '+25% to Fire Resistance', '+28% to Cold Resistance', '146 to 217 Physical Thorns damage', '+7% to Chaos Resistance'] },
+  { slot: 'helmet', implicitCount: 1, sockets: 2, mods: ['+12% to all Elemental Resistances', '10% increased Movement Speed', '114% increased Armour and Evasion', '+125 to maximum Life', '+13% to Chaos Resistance'] },
+  { slot: 'body', implicitCount: 0, sockets: 2, mods: ['550% increased Armour', '-6% to all Maximum Elemental Resistances', '+300 to Stun Threshold'] },
+  { slot: 'gloves', implicitCount: 3, sockets: 1, mods: ['Runic Ward: 28', 'Bonded: +20 to maximum Life', 'Bonded: +20 to maximum Mana', '+18% to Fire Resistance', 'Adds 18 to 31 Cold damage to Attacks', '+125 to maximum Life', '+27% to Cold Resistance'] },
+  { slot: 'boots', implicitCount: 4, sockets: 1, mods: ['Runic Ward: 81', 'Bonded: +20 to maximum Life', 'Bonded: +20 to maximum Mana', '+18% to Lightning Resistance', '5% increased Movement Speed', '20% increased Movement Speed', '+56 to maximum Life'] },
+  { slot: 'amulet', implicitCount: 1, mods: ['+8% to all Elemental Resistances', '+7% to all Elemental Resistances'] },
+  { slot: 'ring2', implicitCount: 1, mods: ['+9% to all Elemental Resistances'] },
+  { slot: 'belt', implicitCount: 1, mods: ['+24% to Cold Resistance', '+41% to Lightning Resistance'] },
+];
+
+test('BIS com o equipamento do Eric: runas de 18% (escudo, luvas, botas) fora; cap 69 pelo Brass Dome', () => {
+  // Without runes: fire 25 + 12 + 15 + 9; cold 28 + 12 + 27 + 15 + 9 + 24; lightning 12 + 15 + 9 + 41; chaos 7 + 13.
+  assert.deepEqual(q.gearResOf(ERIC), { fire: 61, cold: 115, lightning: 77, chaos: 20 });
+  assert.ok(!q.ownLines(ERIC[0]).includes('+18% to Fire Resistance'));
+  assert.ok(q.ownLines(ERIC[0]).includes('+25% to Fire Resistance'));
+  assert.ok(!q.ownLines(ERIC[4]).some((l) => /Bonded|Runic Ward|Lightning/.test(l)));
+  assert.deepEqual(q.capOf(ERIC), { fire: 69, cold: 69, lightning: 69, chaos: 75 });
+  // Without the Brass Dome (body in the combination) the cap goes back to 75.
+  assert.deepEqual(q.capOf(ERIC.filter((i) => i.slot !== 'body')), q.CAP75);
+});
+
+test('outras fontes: ficha (entre parênteses) menos o equipamento; aviso quando dá muito negativo', () => {
+  const gear = q.gearResOf(ERIC);
+  const ok = q.otherSourcesOf({ fire: 97, cold: 145, lightning: 95, chaos: 20 }, gear);
+  assert.deepEqual(ok.other, { fire: 36, cold: 30, lightning: 18, chaos: 0 });
+  assert.equal(ok.odd, false);
+  // The values that were typed before (55 / 110 / 55 / 20) give fire -6, lightning -22: warned.
+  const bad = q.otherSourcesOf({ fire: 55, cold: 110, lightning: 55, chaos: 20 }, gear);
+  assert.deepEqual(bad.other, { fire: -6, cold: -5, lightning: -22, chaos: 0 });
+  assert.equal(bad.odd, true);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

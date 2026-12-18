@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -299,8 +299,8 @@ export class MarketComponent implements OnInit {
 
   // Other sources well below zero: the typed values were probably the capped ones, not the ones in parentheses.
   protected readonly otherOdd = computed(() => {
-    const o = this.store.otherRes();
-    return !!o && RES_KEYS.some((k) => o[k] < -10);
+    const mine = this.prefs().myRes;
+    return !!mine && !!this.store.equipped() && otherSourcesOf(mine, this.store.gearRes()).odd;
   });
 
   protected resText(r: ResSet): string {

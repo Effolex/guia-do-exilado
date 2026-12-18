@@ -34,6 +34,9 @@ import {
   itemRes,
   maxResOf,
   ownLines,
+  capOf,
+  gearResOf,
+  otherSourcesOf,
   type PartsOf,
   craftRanges,
   listingValues,
@@ -301,24 +304,19 @@ export class MarketStore {
 
   // Resistances of the equipped gear (poe.ninja character), all slots or only some.
   gearRes(only?: (slot: string) => boolean): ResSet {
-    let t = ZERO_RES;
-    for (const it of this.equipped()?.items ?? []) if (!/^(flask|charm)/.test(it.slot) && (!only || only(it.slot))) t = addRes(t, itemRes(ownLines(it)));
-    return t;
+    return gearResOf((this.equipped()?.items ?? []).filter((it) => !only || only(it.slot)));
   }
 
   // Resistance cap per element: 75 plus the maximum resistance of the gear that stays (Brass Dome: -6%).
   capRes(): ResSet {
     const combined = this.prefs().combined;
-    let lines: string[] = [];
-    for (const it of this.equipped()?.items ?? []) if (!combined.includes(it.slot)) lines = lines.concat(it.mods);
-    const mx = maxResOf(lines);
-    return { fire: 75 + mx.fire, cold: 75 + mx.cold, lightning: 75 + mx.lightning, chaos: 75 + mx.chaos };
+    return capOf((this.equipped()?.items ?? []).filter((it) => !combined.includes(it.slot)));
   }
 
   // What the character has besides the gear (tree, campaign, charms...): typed total minus the gear.
   otherRes(): ResSet | null {
     const mine = this.prefs().myRes;
-    return mine ? addRes(mine, this.gearRes(), -1) : null;
+    return mine ? otherSourcesOf(mine, this.gearRes()).other : null;
   }
 
   async searchCombined(): Promise<void> {

@@ -809,3 +809,17 @@ export function uniqueRange(item: Pick<FollowItem, 'rarity' | 'lineRanges'>, s: 
   }
   return null;
 }
+
+// Resistances of the gear without its runes, the cap per element of that gear, and the "other sources"
+// (sheet number in parentheses minus the gear). odd = some element well below zero (typed capped values or old gear).
+export function gearResOf(items: Pick<FollowItem, 'slot' | 'mods' | 'implicitCount' | 'sockets' | 'runes'>[]): ResSet {
+  return items.filter((it) => !/^(flask|charm)/.test(it.slot)).reduce((t, it) => addRes(t, itemRes(ownLines(it))), ZERO_RES);
+}
+export function capOf(items: Pick<FollowItem, 'mods'>[]): ResSet {
+  const mx = maxResOf(items.flatMap((it) => it.mods));
+  return { fire: RES_CAP + mx.fire, cold: RES_CAP + mx.cold, lightning: RES_CAP + mx.lightning, chaos: RES_CAP + mx.chaos };
+}
+export function otherSourcesOf(sheet: ResSet, gear: ResSet): { other: ResSet; odd: boolean } {
+  const other = addRes(sheet, gear, -1);
+  return { other, odd: RES_KEYS.some((k) => other[k] < -10) };
+}
