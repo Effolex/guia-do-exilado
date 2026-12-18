@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -253,6 +253,8 @@ export class MarketComponent implements OnInit {
   protected socketsOf(c: Combo<MarketResult>): number {
     return c.picks.reduce((a, p) => {
       if (p.item.sockets) return a + p.item.sockets;
+      // A corrupted item with no socket cannot get one.
+      if (p.item.row.corrupted) return a;
       const cat = this.store.rows().find((x) => x.key === p.slot)?.category ?? '';
       const cls = Object.entries(CLASSES).find(([, v]) => v === cat)?.[0] ?? '';
       return a + baseRuneSockets(cls);
@@ -265,6 +267,20 @@ export class MarketComponent implements OnInit {
     if (!fill.need.length) return null;
     const parts = fill.need.map((n) => `${n.runes}× ${RES_RUNES[n.el].name} (+${RES_RUNES[n.el].value}%)`).join(' + ');
     return { text: this.i18n.t(fill.fits ? 'market.rune.fits' : 'market.rune.short', { runes: parts, used: fill.used, sockets }), ok: fill.fits };
+  }
+
+  // "With runes": the player's sockets for resistance (up to what the mix has) placed where they lift the most.
+  protected balanced(c: Combo<MarketResult>) {
+    const want = this.prefs().runeBalance;
+    if (!want) return null;
+    const b = balanceRunes(c.total, Math.min(want, this.socketsOf(c)));
+    const where = (['fire', 'cold', 'lightning'] as const).filter((k) => b.add[k]).map((k) => `${b.add[k]}× ${RES_RUNES[k].name}`).join(' + ');
+    return { ...b, where };
+  }
+
+  protected setRuneBalance(v: string): void {
+    const n = this.numIn(v);
+    this.store.setPrefs({ runeBalance: n != null && n > 0 ? Math.min(12, Math.round(n)) : 0 });
   }
 
   protected openAll(n: number): void {

@@ -744,3 +744,17 @@ export function runeFill(total: ResSet, sockets: number): { need: { el: 'fire' |
   const used = need.reduce((a, n) => a + n.runes, 0);
   return { need, used, fits: used <= sockets };
 }
+
+// Rune balancing: up to `count` Greater runes (18%) where they raise a resistance still below 75% the most.
+export function balanceRunes(total: ResSet, count: number): { add: Record<'fire' | 'cold' | 'lightning', number>; after: ResSet; used: number } {
+  const add = { fire: 0, cold: 0, lightning: 0 };
+  const after = { ...total };
+  let used = 0;
+  for (; used < count; used++) {
+    const el = (['fire', 'cold', 'lightning'] as const).filter((k) => after[k] < RES_CAP).sort((a, b) => after[a] - after[b])[0];
+    if (!el) break;
+    add[el]++;
+    after[el] += RES_RUNES[el].value;
+  }
+  return { add, after, used };
+}

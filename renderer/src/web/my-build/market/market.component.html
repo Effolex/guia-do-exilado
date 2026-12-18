@@ -411,6 +411,10 @@
           <span class="chip">{{ slotName(slot) }} <button type="button" class="x" (click)="store.toggleCombined(slot)" [attr.aria-label]="'market.remove' | t">×</button></span>
         }
         <span class="sp"></span>
+        <label class="rb" [title]="'market.rune.balance.d' | t">
+          {{ 'market.rune.balance' | t }}
+          <input type="number" min="0" max="12" [value]="prefs().runeBalance || ''" placeholder="0" (change)="setRuneBalance($any($event.target).value)" />
+        </label>
         <button type="button" class="btn small" [disabled]="store.combining()" (click)="store.searchCombined()"><app-icon [name]="store.combining() ? 'hourglass' : 'search'" [size]="14" /> {{ 'market.combo.search' | t }}</button>
         @if (store.bis()) {
           <button type="button" class="btn small ghost" (click)="store.bis.set(null)">{{ 'market.combo.back' | t }}</button>
@@ -468,7 +472,14 @@
                   </span>
                 }
                 <span class="muted small">{{ 'market.combo.over' | t: { n: c.over } }}</span>
-                @if (runeText(c); as rt) {
+                @if (balanced(c); as b) {
+                  <span class="arrow">→</span>
+                  <span class="lb">{{ 'market.rune.with' | t }}</span>
+                  @for (k of resKeys; track k) {
+                    <span [class]="'el ' + k" [class.over]="b.after[k] > 75" [class.low]="b.after[k] < 75">{{ num(b.after[k]) }}%</span>
+                  }
+                  <span class="muted small">{{ b.where ? b.where + ' · ' : '' }}{{ 'market.rune.used' | t: { used: b.used, sockets: socketsOf(c) } }}</span>
+                } @else if (runeText(c); as rt) {
                   <span class="rune" [class.lvl-ok]="rt.ok" [class.lvl-warn]="!rt.ok">{{ rt.text }}</span>
                 }
               </div>

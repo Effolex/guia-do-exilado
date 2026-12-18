@@ -310,5 +310,12 @@ test('runas: quantas runas de 18% fecham o cap e se cabem nos encaixes', () => {
   assert.equal(q.runeFill({ fire: 80, cold: 75, lightning: 76, chaos: 0 }, 0).need.length, 0);
 });
 
+test('balanço de runas: Greater 18% onde mais falta, sem passar do cap à toa', () => {
+  const b = q.balanceRunes({ fire: 75, cold: 40, lightning: 60, chaos: 0 }, 3);
+  assert.deepEqual(b.add, { fire: 0, cold: 2, lightning: 1 });
+  assert.deepEqual(b.after, { fire: 75, cold: 76, lightning: 78, chaos: 0 });
+  assert.equal(q.balanceRunes({ fire: 80, cold: 75, lightning: 90, chaos: 0 }, 4).used, 0);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

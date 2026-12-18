@@ -121,6 +121,8 @@ function loadLast(): Record<string, SavedSearch> {
 }
 
 interface MarketPrefs {
+  // Rune sockets the player wants to use for resistance in the BIS (0 = no rune balancing).
+  runeBalance: number;
   // 'value': ranked by score + cost-benefit adjustment.
   sort: 'score' | 'value';
   // Resistances the character has now (character sheet), for the combined search; null = not typed.
@@ -140,7 +142,7 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { sort: 'score', myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { runeBalance: 0, sort: 'score', myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
@@ -150,6 +152,7 @@ function loadPrefs(): MarketPrefs {
       myRes: p.myRes && RES_KEYS.every((k) => typeof p.myRes?.[k] === 'number') ? p.myRes : null,
       myResGear: p.myResGear && RES_KEYS.every((k) => typeof p.myResGear?.[k] === 'number') ? p.myResGear : null,
       combined: Array.isArray(p.combined) ? p.combined.filter((x) => typeof x === 'string') : [],
+      runeBalance: typeof p.runeBalance === 'number' && p.runeBalance >= 0 ? Math.min(12, Math.round(p.runeBalance)) : 0,
       sort: p.sort === 'value' ? 'value' : 'score',
       ignoreRunes: p.ignoreRunes !== false,
       weightMode: p.weightMode === 'build' ? 'build' : 'range',

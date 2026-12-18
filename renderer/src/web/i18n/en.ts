@@ -2827,4 +2827,8 @@ export const EN: Record<string, string> = {
   'market.side.none': 'new',
   'market.rune.fits': 'Filled with {runes}: {used} of {sockets} sockets',
   'market.rune.short': 'Not enough sockets: {runes} needs {used}, the items have {sockets}',
+  'market.rune.balance': 'Runes for resistance',
+  'market.rune.balance.d': 'How many rune sockets you want to use for resistance. The app places Greater runes (18%) where they are missing the most up to 75%. An item with no rune can get one if not corrupted. Empty = off.',
+  'market.rune.with': 'With runes',
+  'market.rune.used': '{used} of {sockets} sockets',
 };
