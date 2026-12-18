@@ -34,6 +34,7 @@ import {
   itemRes,
   maxResOf,
   ownLines,
+  ownParts,
   capOf,
   gearResOf,
   otherSourcesOf,
@@ -65,6 +66,8 @@ export interface MarketResult {
   res?: ResSet;
   // Rune sockets of the listing.
   sockets?: number;
+  // Maximum resistance the listing changes (counts in the cap of a BIS mix).
+  maxRes?: ResSet;
   // Cost-benefit adjustment in points (priceAdjuster): shown as "90+7%".
   adj?: number;
 }
@@ -286,38 +289,47 @@ export class MarketStore {
   }
 
   setMyRes(res: ResSet): void {
-    this.setPrefs({ myRes: res, myResGear: this.gearRes() });
+    this.setPrefs({ myRes: res, myResGear: this.gearRes(undefined, true) });
+    this.bis.set(null);
   }
 
   // The gear read from poe.ninja changed since the resistances were typed: ask to type them again.
   readonly resStale = computed(() => {
     const p = this.prefs();
     if (!p.myRes || !p.myResGear || !this.equipped()) return false;
-    const now = this.gearRes();
+    const now = this.gearRes(undefined, true);
     return RES_KEYS.some((k) => Math.round(now[k]) !== Math.round(p.myResGear![k]));
   });
 
   // The typed resistances are still right (the change did not touch them).
   keepRes(): void {
-    this.setPrefs({ myResGear: this.gearRes() });
+    this.setPrefs({ myResGear: this.gearRes(undefined, true) });
+    this.bis.set(null);
   }
 
-  // Resistances of the equipped gear (poe.ninja character), all slots or only some.
-  gearRes(only?: (slot: string) => boolean): ResSet {
-    return gearResOf((this.equipped()?.items ?? []).filter((it) => !only || only(it.slot)));
+  // Resistances of the equipped gear (poe.ninja character), all slots or only some; withRunes = what the sheet counts.
+  gearRes(only?: (slot: string) => boolean, withRunes = false): ResSet {
+    return gearResOf((this.equipped()?.items ?? []).filter((it) => !only || only(it.slot)), withRunes);
+  }
+
+  // Slots of the combined search that have listings (they are swapped; the others keep the current item).
+  private swapped(): string[] {
+    return this.prefs().combined.filter((slot) => (this.rows().find((x) => x.key === slot)?.results.length ?? 0) > 0);
   }
 
   // Resistance cap per element: 75 plus the maximum resistance of the gear that stays (Brass Dome: -6%).
   capRes(): ResSet {
-    const combined = this.prefs().combined;
-    return capOf((this.equipped()?.items ?? []).filter((it) => !combined.includes(it.slot)));
+    const out = this.swapped();
+    return capOf((this.equipped()?.items ?? []).filter((it) => !out.includes(it.slot)));
   }
 
-  // What the character has besides the gear (tree, campaign, charms...): typed total minus the gear.
+  // What the character has besides the gear (tree, campaign, charms...): the sheet (runes included) minus the gear with its runes.
   otherRes(): ResSet | null {
     const mine = this.prefs().myRes;
-    return mine ? otherSourcesOf(mine, this.gearRes()).other : null;
+    return mine && this.equipped() ? otherSourcesOf(mine, this.gearRes(undefined, true)).other : null;
   }
+
+  readonly bisError = signal('');
 
   async searchCombined(): Promise<void> {
     if (this.combining()) return;
@@ -337,13 +349,20 @@ export class MarketStore {
 
   // Best mix of one listing per combined slot for the resistances, over other sources + the gear that stays.
   findResBis(): void {
-    const searched = this.prefs().combined.filter((slot) => (this.rows().find((x) => x.key === slot)?.results.length ?? 0) > 0);
+    // Without the character the sheet would count the items being replaced twice.
+    if (!this.equipped() || !this.prefs().myRes) {
+      this.bis.set(null);
+      this.bisError.set(this.i18n.t(!this.equipped() ? 'market.combo.needChar' : 'market.combo.needRes'));
+      return;
+    }
+    this.bisError.set('');
+    const searched = this.swapped();
     const other = this.otherRes() ?? ZERO_RES;
-    // A combined slot with no listings keeps its current item in the sum.
-    const base = addRes(other, this.gearRes((slot) => !searched.includes(slot)));
+    // The items that stay keep their runes; a combined slot with no listings keeps its current item.
+    const base = addRes(other, this.gearRes((slot) => !searched.includes(slot), true));
     const slots = searched.map((slot) => ({
       slot,
-      options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj })),
+      options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj, maxRes: r.maxRes })),
     }));
     this.bis.set(bestResCombos(base, slots, 10, 12, this.capRes()));
   }
@@ -389,7 +408,7 @@ export class MarketStore {
 
   // Score of any item of the slot as % of the reference (build item or the game's top rolls).
   pctOf(row: MarketRow, values: Map<string, number>): number {
-    const best = buildScore(row.stats);
+    const best = buildScore(row.stats, this.mode(), this.rangeOf(row));
     return best ? Math.round((scoreValues(values, row.stats, this.mode(), this.rangeOf(row)) / best) * 100) : 0;
   }
 
@@ -410,6 +429,9 @@ export class MarketStore {
         return;
       }
       this.equipped.set(r.data);
+      // Rows built with the old character (compare, category) are built again; saved plans and searches come back.
+      this.plans.set(new Map());
+      this.bis.set(null);
       // The log also shows party members leveling: the player's own character, read here, becomes the followed one
       // (only when none is set in Settings › Game).
       if (r.data.name && !this.cfg.config().log.character?.trim()) this.cfg.patch('log', { character: r.data.name });
@@ -438,9 +460,14 @@ export class MarketStore {
   };
 
   // Value of each stat on the equipped item of this slot.
-  equippedValues(row: MarketRow): Map<string, number> | null {
+  // Value of each stat on the equipped item without its runes; forFloor with "Ignore runes": explicit lines only,
+  // the same lines the search compares (pseudo totals split into explicit lines).
+  equippedValues(row: MarketRow, forFloor = false): Map<string, number> | null {
     const it = this.equippedItem(row.key);
-    return it ? itemValues(it, row.stats, this.hashOfLine) : null;
+    if (!it) return null;
+    const { implicit, explicit } = ownParts(it);
+    const onlyExplicit = forFloor && this.prefs().ignoreRunes;
+    return itemValues({ mods: onlyExplicit ? explicit : [...implicit, ...explicit], implicitCount: onlyExplicit ? 0 : implicit.length }, row.stats, this.hashOfLine);
   }
 
   // Equipped item as % of the build item, with the same weights.
@@ -452,7 +479,7 @@ export class MarketStore {
   // Minimum per stat: the equipped value of each enabled stat marked as floor.
   floors(row: MarketRow): Map<string, number> {
     const out = new Map<string, number>();
-    const v = row.compare ? this.equippedValues(row) : null;
+    const v = row.compare ? this.equippedValues(row, true) : null;
     if (!v) return out;
     for (const s of row.stats) {
       const n = v.get(s.id) ?? 0;
@@ -554,7 +581,11 @@ export class MarketStore {
     if (!row) return;
     try {
       const all = loadPlans();
+      delete all[`${this.planKey()}|${key}`];
       all[`${this.planKey()}|${key}`] = { stats: row.stats, resMode: row.resMode };
+      // Newest kept last; the oldest go past 80 slots.
+      const keys = Object.keys(all);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 80))) delete all[k];
       localStorage.setItem(PLAN_KEY, JSON.stringify(all));
     } catch {
       /* kept for this session only */
@@ -669,7 +700,7 @@ export class MarketStore {
   // Signature of what a search depends on: results from another one show as outdated.
   signature(row: MarketRow): string {
     const p = this.prefs();
-    return JSON.stringify([p.ignoreRunes, p.weightMode, this.league(), p.maxPrice, p.currency, p.listing, row.mode, row.category, row.stats.filter((s) => s.enabled).map((s) => s.id), [...this.mins(row)]]);
+    return JSON.stringify([p.ignoreRunes, p.weightMode, p.pages, this.league(), p.maxPrice, p.currency, p.listing, row.mode, row.category, row.stats.filter((s) => s.enabled).map((s) => [s.id, s.target, !!s.required]), [...this.mins(row)]]);
   }
 
   canSearch(row: MarketRow): boolean {
@@ -677,11 +708,26 @@ export class MarketStore {
     return !!row.category && row.stats.some((s) => s.enabled);
   }
 
+  // Slots with a search on its way (a double click or Search all plus a click send one search).
+  private readonly inFlight = new Set<string>();
+
   async search(key: string): Promise<boolean> {
+    const flightKey = `${this.planKey()}|${key}`;
+    if (this.inFlight.has(flightKey)) return false;
+    this.inFlight.add(flightKey);
+    try {
+      return await this.doSearch(key);
+    } finally {
+      this.inFlight.delete(flightKey);
+    }
+  }
+
+  private async doSearch(key: string): Promise<boolean> {
     const row = this.rows().find((r) => r.key === key);
     if (!row || row.state === 'busy' || !this.canSearch(row)) return false;
     const p = this.prefs();
     if (!(p.maxPrice > 0)) return false;
+    if (p.combined.includes(key)) this.bis.set(null);
     await Promise.all([this.loadRates(), this.loadRanges(this.categoryOf(row))]);
     const league = this.league();
     // The site's default "Exalted Orb Equivalent" also finds listings in other currencies; without rates, only listings in the chosen one.
@@ -736,7 +782,7 @@ export class MarketStore {
       // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
       const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
       const pct = this.pctOf(row, values);
-      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods)]), sockets: Array.isArray(ti.sockets) ? ti.sockets.length : 0 };
+      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods)]), maxRes: maxResOf([...explicit, ...text(ti.implicitMods)]), sockets: Array.isArray(ti.sockets) ? ti.sockets.length : 0 };
     });
     const adj = priceAdjuster(out.map((x) => ({ score: x.pct, div: x.row.div })));
     for (const x of out) x.adj = adj(x.row.div);

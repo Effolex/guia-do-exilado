@@ -277,7 +277,9 @@ test('peso: atributo fora do item da build usa a faixa do jogo também no modo i
   // armour: 2 pts × 2 (required) × 100 ÷ 100 (build value); life: 1 pt × 100 ÷ 200 (game range).
   assert.equal(w.get('explicit.armour'), 4);
   assert.equal(w.get('pseudo.pseudo_total_life'), 0.5);
-  assert.equal(q.buildScore([armour, life]), 500);
+  assert.equal(q.buildScore([armour, life], 'build', rangeOf), 500);
+  // Without a range the absent stat cannot be earned, so it leaves the 100% reference.
+  assert.equal(q.buildScore([armour, life]), 400);
 });
 
 test('BIS: outras fontes + itens que ficam + novos, contando só até 75%', () => {
@@ -382,6 +384,38 @@ test('outras fontes: ficha (entre parênteses) menos o equipamento; aviso quando
   const bad = q.otherSourcesOf({ fire: 55, cold: 110, lightning: 55, chaos: 20 }, gear);
   assert.deepEqual(bad.other, { fire: -6, cold: -5, lightning: -22, chaos: 0 });
   assert.equal(bad.odd, true);
+});
+
+test('revisão: runas somadas, linhas de par, máximo de todas as resistências, penalidade e mínimo do total', () => {
+  // Two Greater runes on one element show as one "+36%"; a real explicit roll after them stays.
+  const shield = { mods: ['Bonded: +20 to maximum Life', '+36% to Fire Resistance', '+18% to Cold Resistance', '+25% to Fire Resistance'], implicitCount: 1, sockets: 2 };
+  assert.deepEqual(q.ownLines(shield), ['+18% to Cold Resistance', '+25% to Fire Resistance']);
+  assert.deepEqual(q.ownParts({ mods: ['Runic Ward: 5', '+10% to all Elemental Resistances', '+18% to Fire Resistance', '+30% to Cold Resistance'], implicitCount: 2, sockets: 1 }), { implicit: ['+10% to all Elemental Resistances'], explicit: ['+30% to Cold Resistance'] });
+  assert.deepEqual(q.maxResOf(['+1% to all Maximum Resistances']), { fire: 1, cold: 1, lightning: 1, chaos: 1 });
+  // A pair line goes into each element's total (each mode) or the elemental total, not as its own stat.
+  const ring = { slot: 'ring1', name: '', base: '', rarity: 'rare', implicitCount: 0, mods: ['+12% to Fire and Cold Resistances'] };
+  assert.deepEqual(q.itemStats(ring, match, 'each').stats.map((s) => [s.id, s.target]), [['pseudo.pseudo_total_fire_resistance', 12], ['pseudo.pseudo_total_cold_resistance', 12]]);
+  assert.deepEqual(q.itemStats(ring, match, 'total').stats.map((s) => [s.id, s.target]), [['pseudo.pseudo_total_elemental_resistance', 24]]);
+  // A penalty: less of it scores more.
+  const pen = { id: 'p', lines: ['-5% x'], pseudo: null, target: -5, enabled: true, hashes: [] };
+  assert.equal(q.scoreValues(new Map([['p', -5]]), [pen]), 0);
+  assert.equal(q.scoreValues(new Map([['p', 0]]), [pen]), 100);
+  assert.ok(q.statWeights([pen]).get('p') > 0);
+  // A required total split per element does not copy its minimum to each element.
+  const belt = { slot: 'belt', name: '', base: '', rarity: 'rare', implicitCount: 0, mods: ['+30% to Fire Resistance', '+30% to Cold Resistance'], priority: { required: [{ id: 'pseudo.pseudo_total_resistance', text: '', value: 80 }], optional: [] } };
+  assert.ok(q.itemStats(belt, match, 'each').stats.every((s) => s.min == null));
+  assert.equal(q.itemStats(belt, match, 'total').stats[0].min, 80);
+});
+
+test('BIS: outras fontes contam as runas do equipamento (a ficha conta); itens que ficam mantêm as runas', () => {
+  const withRunes = q.gearResOf(ERIC, true);
+  // Shield fire rune 18, gloves fire rune 18, boots lightning rune 18.
+  assert.deepEqual(withRunes, { fire: 97, cold: 115, lightning: 95, chaos: 20 });
+  assert.deepEqual(q.otherSourcesOf({ fire: 97, cold: 115, lightning: 95, chaos: 20 }, withRunes), { other: { ...q.ZERO_RES }, odd: false });
+  // The listing's own max resistance changes the cap of the mix.
+  const [c] = q.bestResCombos({ fire: 70, cold: 70, lightning: 70, chaos: 0 }, [{ slot: 'body', options: [{ slot: 'body', item: 'x', res: { ...q.ZERO_RES }, pct: 1, div: 1, maxRes: { fire: -6, cold: -6, lightning: -6, chaos: 0 } }] }]);
+  assert.deepEqual(c.cap, { fire: 69, cold: 69, lightning: 69, chaos: 75 });
+  assert.equal(c.over, 3);
 });
 
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);

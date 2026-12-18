@@ -429,17 +429,20 @@
         }
         <button type="button" class="btn small primary" (click)="store.findResBis()"><app-icon name="shield" [size]="14" /> {{ 'market.combo.bis' | t }}</button>
       </header>
+      @if (store.bisError(); as e) {
+        <p class="note warn">{{ e }}</p>
+      }
       @if (store.bisSorted(); as combos) {
         <div class="bis-bar">
-          <button type="button" class="btn small ghost" (click)="openAll(combos.length)">{{ 'market.combo.openAll' | t }}</button>
-          <button type="button" class="btn small ghost" (click)="comboOpen.set([])">{{ 'market.combo.closeAll' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="openAll()">{{ 'market.combo.openAll' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="closeAll(combos)">{{ 'market.combo.closeAll' | t }}</button>
         </div>
         <ol class="bis">
           @for (c of combos; track comboKey(c); let i = $index) {
-            <li [style.animation-delay.ms]="i * 60" [class.open]="comboOpen().includes(i)">
+            <li [style.animation-delay.ms]="i * 60" [class.open]="isOpen(c)">
               <div class="bh">
-                <button type="button" class="icon-btn tg" (click)="toggleCombo(i)" [attr.aria-expanded]="comboOpen().includes(i)" [attr.aria-label]="'market.combo.toggle' | t">
-                  <app-icon [name]="comboOpen().includes(i) ? 'chevronDown' : 'chevronRight'" [size]="16" />
+                <button type="button" class="icon-btn tg" (click)="toggleCombo(c)" [attr.aria-expanded]="isOpen(c)" [attr.aria-label]="'market.combo.toggle' | t">
+                  <app-icon [name]="isOpen(c) ? 'chevronDown' : 'chevronRight'" [size]="16" />
                 </button>
                 <span class="rank">{{ i + 1 }}</span>
                 <div class="names">
@@ -465,7 +468,7 @@
                 <span class="cap" [title]="prefs().sort === 'value' ? ('market.sort.cell' | t: { pct: c.capped, adj: adjText(c.adj) }) : ('market.combo.capped.d' | t)">{{ c.capped }}@if (prefs().sort === 'value' && c.adj) {<small [class.lvl-ok]="c.adj > 0" [class.lvl-danger]="c.adj < 0">{{ adjText(c.adj) }}</small>}%</span>
                 <span class="muted small">{{ c.div != null ? num(c.div) + ' div' : '' }}</span>
               </div>
-              @if (comboOpen().includes(i)) {
+              @if (isOpen(c)) {
                 <div class="boxes">
                   @for (p of c.picks; track p.slot) {
                     <div class="bx">
@@ -498,7 +501,7 @@
                 <span class="arrow">→</span>
                 <span class="lb">{{ 'market.combo.then' | t }}</span>
                 @for (k of resKeys; track k) {
-                  <span [class]="'el ' + k" [class.over]="c.total[k] > 75" [class.low]="c.total[k] < 75">
+                  <span [class]="'el ' + k" [class.over]="c.total[k] > c.cap[k]" [class.low]="c.total[k] < c.cap[k]">
                     {{ num(c.total[k]) }}%
                     @if (currentRes(); as cur) {
                       <small [class.lvl-ok]="c.total[k] > cur[k]" [class.lvl-danger]="c.total[k] < cur[k]">{{ c.total[k] >= cur[k] ? '+' : '' }}{{ num(c.total[k] - cur[k]) }}</small>
@@ -510,7 +513,7 @@
                   <span class="arrow">→</span>
                   <span class="lb">{{ 'market.rune.with' | t }}</span>
                   @for (k of resKeys; track k) {
-                    <span [class]="'el ' + k" [class.over]="b.after[k] > 75" [class.low]="b.after[k] < 75">{{ num(b.after[k]) }}%</span>
+                    <span [class]="'el ' + k" [class.over]="b.after[k] > c.cap[k]" [class.low]="b.after[k] < c.cap[k]">{{ num(b.after[k]) }}%</span>
                   }
                   <span class="muted small">{{ b.where ? b.where + ' · ' : '' }}{{ 'market.rune.used' | t: { used: b.used, sockets: socketsOf(c) } }}</span>
                 } @else if (runeText(c); as rt) {

@@ -193,7 +193,8 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
           const kept = add(st);
           if (required) {
             kept.required = true;
-            if (e.value != null) kept.min = e.value;
+            // A total split per element does not pass its minimum to each element.
+            if (e.value != null && made.length === 1) kept.min = e.value;
           }
         }
       }
@@ -203,6 +204,15 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
   }
 
   item.mods.forEach((line, i) => {
+    // "+12% to Fire and Cold Resistances": counted in each element's total (or the elemental total), not as its own stat.
+    const pair = /^\+?\d+(?:\.\d+)?% to (Fire|Cold|Lightning|Chaos) and (Fire|Cold|Lightning|Chaos) Resistances$/i.exec(line.trim());
+    if (pair) {
+      for (const el of [pair[1], pair[2]].map((x) => x.toLowerCase() as PseudoKind)) {
+        if (resMode === 'total' && el !== 'chaos') add(pseudoStat('eleRes', item, line));
+        else add(pseudoStat(el, item, line));
+      }
+      return;
+    }
     const st = fromLine(line, i < item.implicitCount);
     if (!st) return;
     // A unique's own "has it" lines would leave only that unique: off until the player ticks them.
@@ -244,6 +254,8 @@ export function statPriority(stats: MarketStat[]): Map<string, number> {
 function spanOf(s: MarketStat, mode: WeightMode, rangeOf?: RangeOf): StatRange | null {
   const r = rangeOf?.(s);
   if (mode === 'range' && r && r.max > r.min) return r;
+  // A penalty ("-5% to all Maximum ..."): from the build's value up to none, so less of it scores more.
+  if (s.target < 0) return { min: s.target, max: 0 };
   if (s.target !== 0) return { min: 0, max: s.target };
   return r && r.max > r.min ? r : null;
 }
@@ -260,15 +272,19 @@ export function statWeights(stats: MarketStat[], mode: WeightMode = 'build', ran
 }
 
 // Score of the reference (build item or max rolls): 100 % in the results.
-export function buildScore(stats: MarketStat[]): number {
+// Only stats that can be measured (a span) count: points no listing can earn would lower every %.
+export function buildScore(stats: MarketStat[], mode: WeightMode = 'build', rangeOf?: RangeOf): number {
   let sum = 0;
-  for (const pts of statPriority(stats).values()) sum += pts * 100;
+  for (const [id, pts] of statPriority(stats)) {
+    const s = stats.find((x) => x.id === id)!;
+    if (spanOf(s, mode, rangeOf)) sum += pts * 100;
+  }
   return sum;
 }
 
 // Where a value sits in its span: 0 at the lowest roll, 1 at the highest (a bit over 1 allowed: fractured, quality, runes).
 export function rollShare(v: number, span: StatRange): number {
-  if (!v) return 0;
+  if (!v && span.min >= 0) return 0;
   return Math.max(0, Math.min(1.25, (v - span.min) / (span.max - span.min)));
 }
 
@@ -655,28 +671,57 @@ export const CAP75: ResSet = { fire: RES_CAP, cold: RES_CAP, lightning: RES_CAP,
 
 // Rune effects poe.ninja puts among the implicits (no "{rune}" tag): Bonded lines, Runic Ward and the
 // resistance runes (10/14/18/22%). Only on an item with sockets; the rest are the item's own lines.
-const RUNE_LINE = /^(Bonded:|Runic Ward)|^\+(10|14|18|22)% to (Fire|Cold|Lightning) Resistance$/;
+const RUNE_TAG = /^(Bonded:|Runic Ward)/;
+const RUNE_RES = /^\+(\d+)% to (Fire|Cold|Lightning) Resistance$/;
+const RUNE_VALUES = [10, 14, 18, 22];
+// A value runes can give with `n` sockets (two Greater runes on one element show as one "+36%").
+function runeSum(v: number, n: number): boolean {
+  if (n <= 0) return false;
+  return RUNE_VALUES.some((r) => r === v || (v > r && runeSum(v - r, n - 1)));
+}
 export function ownLines(item: Pick<FollowItem, 'mods' | 'implicitCount' | 'sockets' | 'runes'>): string[] {
   if (item.runes || !item.sockets) return item.mods;
-  // The rune lines come first: skip them while they match, among the implicits or right after them.
-  let i = 0;
-  const out = [...item.mods];
+  // The rune lines come first (among the implicits or right after them) and use up at most the item's sockets.
+  let sockets = item.sockets;
   const drop = new Set<number>();
-  for (; i < out.length; i++) {
-    if (RUNE_LINE.test(out[i])) drop.add(i);
-    else if (i >= item.implicitCount) break;
+  for (let i = 0; i < item.mods.length; i++) {
+    const line = item.mods[i];
+    const res = RUNE_RES.exec(line);
+    if (RUNE_TAG.test(line)) drop.add(i);
+    else if (res && sockets > 0 && runeSum(Number(res[1]), sockets)) {
+      drop.add(i);
+      sockets -= Math.max(1, Math.round(Number(res[1]) / 22));
+    } else if (i >= item.implicitCount) break;
   }
-  return out.filter((_l, j) => !drop.has(j));
+  return item.mods.filter((_l, j) => !drop.has(j));
+}
+
+// The item's own lines split into implicits and explicits (rune lines out).
+export function ownParts(item: Pick<FollowItem, 'mods' | 'implicitCount' | 'sockets' | 'runes'>): { implicit: string[]; explicit: string[] } {
+  const own = new Set<number>();
+  const kept = ownLines(item);
+  let k = 0;
+  item.mods.forEach((l, i) => {
+    if (k < kept.length && kept[k] === l) {
+      own.add(i);
+      k++;
+    }
+  });
+  return {
+    implicit: item.mods.filter((_l, i) => own.has(i) && i < item.implicitCount),
+    explicit: item.mods.filter((_l, i) => own.has(i) && i >= item.implicitCount),
+  };
 }
 
 // Maximum resistance changes of some lines ("-6% to all Maximum Elemental Resistances").
 export function maxResOf(lines: string[]): ResSet {
   const out = { ...ZERO_RES };
   for (const l of lines) {
-    const m = /^([+-]?\d+)% to (all Maximum Elemental|Maximum (Fire|Cold|Lightning|Chaos)) Resistances?$/i.exec(l.trim());
+    const m = /^([+-]?\d+)% to (all Maximum Elemental|all Maximum|Maximum (Fire|Cold|Lightning|Chaos)) Resistances?$/i.exec(l.trim());
     if (!m) continue;
     const n = Number(m[1]);
-    if (/all/i.test(m[2])) for (const k of ['fire', 'cold', 'lightning'] as const) out[k] += n;
+    if (/^all Maximum$/i.test(m[2])) for (const k of RES_KEYS) out[k] += n;
+    else if (/all/i.test(m[2])) for (const k of ['fire', 'cold', 'lightning'] as const) out[k] += n;
     else out[m[3].toLowerCase() as keyof ResSet] += n;
   }
   return out;
@@ -698,6 +743,8 @@ export interface ComboPick<T> {
   div: number | null;
   // The listing's own cost-benefit adjustment (same value the slot's search shows).
   adj?: number;
+  // Maximum resistance the listing changes ("-6% to all Maximum Elemental Resistances").
+  maxRes?: ResSet;
 }
 
 export interface Combo<T> {
@@ -710,6 +757,8 @@ export interface Combo<T> {
   div: number | null;
   // Cost-benefit: mean of the listings' own adjustments (the same values the slot searches show).
   adj: number;
+  // Cap of this mix (the gear that stays and the listings' own maximum resistance).
+  cap: ResSet;
 }
 
 // Cost-benefit from the search itself: the points one doubling of the price buys there (least squares of score on
@@ -741,9 +790,10 @@ export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: C
     if (i === lists.length) {
       let capped = 0;
       let over = 0;
+      const myCap = picks.reduce((c, p) => (p.maxRes ? addRes(c, p.maxRes) : c), cap);
       for (const k of RES_KEYS) {
-        capped += Math.min(total[k], cap[k]);
-        over += Math.max(0, total[k] - cap[k]);
+        capped += Math.min(total[k], myCap[k]);
+        over += Math.max(0, total[k] - myCap[k]);
       }
       const divs = picks.map((p) => p.div);
       out.push({
@@ -754,6 +804,7 @@ export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: C
         pct: Math.round(picks.reduce((a, p) => a + p.pct, 0) / picks.length),
         div: divs.every((d) => d != null) ? divs.reduce((a: number, d) => a + d!, 0) : null,
         adj: Math.round((picks.reduce((a, p) => a + (p.adj ?? 0), 0) / picks.length) * 10) / 10,
+        cap: myCap,
       });
       return;
     }
@@ -812,8 +863,11 @@ export function uniqueRange(item: Pick<FollowItem, 'rarity' | 'lineRanges'>, s: 
 
 // Resistances of the gear without its runes, the cap per element of that gear, and the "other sources"
 // (sheet number in parentheses minus the gear). odd = some element well below zero (typed capped values or old gear).
-export function gearResOf(items: Pick<FollowItem, 'slot' | 'mods' | 'implicitCount' | 'sockets' | 'runes'>[]): ResSet {
-  return items.filter((it) => !/^(flask|charm)/.test(it.slot)).reduce((t, it) => addRes(t, itemRes(ownLines(it))), ZERO_RES);
+// withRunes: what the character really gets (the sheet counts runes); without: the item's own lines.
+export function gearResOf(items: Pick<FollowItem, 'slot' | 'mods' | 'implicitCount' | 'sockets' | 'runes'>[], withRunes = false): ResSet {
+  return items
+    .filter((it) => !/^(flask|charm)/.test(it.slot))
+    .reduce((t, it) => addRes(t, itemRes(withRunes ? [...it.mods, ...(it.runes ?? [])] : ownLines(it))), ZERO_RES);
 }
 export function capOf(items: Pick<FollowItem, 'mods'>[]): ResSet {
   const mx = maxResOf(items.flatMap((it) => it.mods));

@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -43,7 +43,8 @@ export class MarketComponent implements OnInit {
   protected readonly resKeys = RES_KEYS;
   protected readonly resAskClosed = signal(false);
   // Combos shown with their item boxes (by position; all open when the list comes).
-  protected readonly comboOpen = signal<number[]>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  // Closed combos by key (a re-sort keeps each one as it was); all open by default.
+  protected readonly comboClosed = signal<ReadonlySet<string>>(new Set());
   // The combined slots as they are now: other sources + all the gear (= the typed total when the character is read).
   protected readonly currentRes = computed(() => {
     const o = this.store.otherRes();
@@ -212,8 +213,10 @@ export class MarketComponent implements OnInit {
 
   // My equipped item's value of each line of a listing (same line once numbers are taken out), for the item box.
   protected sideOf(slot: string, tip: TipItem | null | undefined): Record<string, { text: string; cls: string }> | null {
-    const mine = this.store.equippedItem(slot);
-    if (!mine || !tip) return null;
+    const it = this.store.equippedItem(slot);
+    if (!it || !tip) return null;
+    // Without the rune lines poe.ninja mixes in (they would show as lost or add to a line).
+    const mine = { ...it, mods: ownLines(it) };
     const keyOf = (t: string) => t.replace(/[+-]?\d+(?:\.\d+)?/g, '#').trim().toLowerCase();
     const valOf = (t: string) => {
       const n = [...t.matchAll(/[+-]?\d+(?:\.\d+)?/g)].map((m) => parseFloat(m[0]));
@@ -263,7 +266,7 @@ export class MarketComponent implements OnInit {
 
   protected runeText(c: Combo<MarketResult>): { text: string; ok: boolean } | null {
     const sockets = this.socketsOf(c);
-    const fill = runeFill(c.total, sockets, this.store.capRes());
+    const fill = runeFill(c.total, sockets, c.cap);
     if (!fill.need.length) return null;
     const parts = fill.need.map((n) => `${n.runes}× ${RES_RUNES[n.el].name} (+${RES_RUNES[n.el].value}%)`).join(' + ');
     return { text: this.i18n.t(fill.fits ? 'market.rune.fits' : 'market.rune.short', { runes: parts, used: fill.used, sockets }), ok: fill.fits };
@@ -273,7 +276,7 @@ export class MarketComponent implements OnInit {
   protected balanced(c: Combo<MarketResult>) {
     const want = this.prefs().runeBalance;
     if (!want) return null;
-    const b = balanceRunes(c.total, Math.min(want, this.socketsOf(c)), this.store.capRes());
+    const b = balanceRunes(c.total, Math.min(want, this.socketsOf(c)), c.cap);
     const where = (['fire', 'cold', 'lightning'] as const).filter((k) => b.add[k]).map((k) => `${b.add[k]}× ${RES_RUNES[k].name}`).join(' + ');
     return { ...b, where };
   }
@@ -283,12 +286,25 @@ export class MarketComponent implements OnInit {
     this.store.setPrefs({ runeBalance: n != null && n > 0 ? Math.min(12, Math.round(n)) : 0 });
   }
 
-  protected openAll(n: number): void {
-    this.comboOpen.set([...Array(n).keys()]);
+  protected isOpen(c: Combo<MarketResult>): boolean {
+    return !this.comboClosed().has(this.comboKey(c));
   }
 
-  protected toggleCombo(i: number): void {
-    this.comboOpen.update((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]));
+  protected openAll(): void {
+    this.comboClosed.set(new Set());
+  }
+
+  protected closeAll(list: Combo<MarketResult>[]): void {
+    this.comboClosed.set(new Set(list.map((c) => this.comboKey(c))));
+  }
+
+  protected toggleCombo(c: Combo<MarketResult>): void {
+    const k = this.comboKey(c);
+    this.comboClosed.update((s) => {
+      const n = new Set(s);
+      if (!n.delete(k)) n.add(k);
+      return n;
+    });
   }
 
   protected setMyRes(k: (typeof RES_KEYS)[number], v: string): void {

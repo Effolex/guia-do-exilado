@@ -2840,4 +2840,6 @@ export const EN: Record<string, string> = {
   'market.travel.gone': 'The hideout link lasts a few minutes and this one expired (or the listing has no whisper). Search this slot again.',
   'market.combo.cap': 'Cap',
   'market.combo.odd': 'Other sources came out negative. It can be a resistance penalty, but check that you typed the number in parentheses on the sheet (uncapped) and that the poe.ninja character is up to date (poe.ninja takes a while to see new items).',
+  'market.combo.needChar': 'Read your poe.ninja character (My character card) first: without it the app would count the resistance of the items you are replacing twice.',
+  'market.combo.needRes': 'Type your resistances (number in parentheses on the sheet) in the My character card first.',
 };

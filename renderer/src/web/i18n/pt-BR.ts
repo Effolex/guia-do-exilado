@@ -2839,4 +2839,6 @@ export const PT_BR: Record<string, string> = {
   'market.travel.gone': 'O link de ir ao esconderijo dura poucos minutos e este já expirou (ou o anúncio não tem sussurro). Clique em Buscar de novo neste espaço.',
   'market.combo.cap': 'Cap',
   'market.combo.odd': 'Outras fontes deram negativas. Pode ser penalidade de resistência, mas confira se digitou o número entre parênteses da ficha (sem o cap) e se o personagem do poe.ninja está atualizado (o poe.ninja demora a ver itens novos).',
+  'market.combo.needChar': 'Leia seu personagem do poe.ninja (card Meu personagem) antes: sem ele o app contaria duas vezes a resistência dos itens que você vai trocar.',
+  'market.combo.needRes': 'Digite sua resistência (número entre parênteses da ficha) no card Meu personagem antes.',
 };

@@ -73,7 +73,7 @@ const RE_RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
 function fillRanges(lines, rolled) {
   const left = Object.values(rolled || {}).filter((v) => typeof v === 'number');
-  return lines.map((line) =>
+  const filled = lines.map((line) =>
     line.replace(RE_RANGE, (whole, lo, hi) => {
       const [a, b] = [Number(lo), Number(hi)].sort((x, y) => x - y);
       const i = left.findIndex((v) => (v >= a && v <= b) || (Math.abs(v) >= a && Math.abs(v) <= b));
@@ -82,12 +82,12 @@ function fillRanges(lines, rolled) {
       // "reduced" stats are stored negative against a positive range; a range that allows negatives keeps the sign.
       return String(a < 0 ? v : Math.abs(v));
     }).replace(/\+-(?=\d)/g, '-'),
-  ).map((line, _i, all) => {
-    // Rolls past the listed ranges (a newer tier than the mod list): one leftover value per leftover range, in order.
-    const open = all.reduce((n, l) => n + (l.match(RE_RANGE)?.length ?? 0), 0);
-    if (!open || open !== left.length) return line;
-    return line.replace(RE_RANGE, (whole, lo) => (left.length ? String(Number(lo) < 0 ? left.shift() : Math.abs(left.shift())) : whole));
-  });
+  );
+  // Rolls past the listed ranges (a newer tier than the mod list): one leftover value per leftover range, in order
+  // (counted once over every line, so leftovers spread over two lines all get filled).
+  const open = filled.reduce((n, l) => n + (l.match(RE_RANGE)?.length ?? 0), 0);
+  if (!open || open !== left.length) return filled;
+  return filled.map((line) => line.replace(RE_RANGE, (whole, lo) => (left.length ? String(Number(lo) < 0 ? left.shift() : Math.abs(left.shift())) : whole)).replace(/\+-(?=\d)/g, '-'));
 }
 
 // Range of a line with "(lo-hi)" parts: averages of the lows and of the highs ("(1-2) to (3-4)" → 2..3).
@@ -346,4 +346,4 @@ async function importMaxroll(target, opts, deps) {
   return buildFromMaxrollPlanner(planner, { ...opts, sourceUrl });
 }
 
-Object.assign(exports, { categoryOfBase, buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });
+Object.assign(exports, { fillRanges, categoryOfBase, buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });

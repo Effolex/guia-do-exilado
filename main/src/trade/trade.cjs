@@ -390,7 +390,8 @@ class TradeClient {
   async fetchListings(ids, queryId, opts = {}) {
     if (!Array.isArray(ids) || !ids.length || ids.length > 10) throw new TradeError(tr('Lote inválido', 'Invalid batch'));
     if (!/^[A-Za-z0-9_-]+$/.test(queryId) || ids.some((i) => !/^[a-f0-9]+$/i.test(i))) throw new TradeError(tr('Consulta inválida', 'Invalid query'));
-    const key = 'fetch:' + (opts.forceAnonymous ? 'anon:' : '') + ids.join(',');
+    // The query is part of the key: a listing fetched for another search carries that search's "Sum:".
+    const key = 'fetch:' + (opts.forceAnonymous ? 'anon:' : '') + queryId + ':' + ids.join(',');
     const hit = this.cached(key, CACHE_TTL_MS);
     if (hit) return hit.map((r) => (r.listing && this.spentTokens.has(r.listing.hideout_token) ? { ...r, listing: { ...r.listing, hideout_token: undefined } } : r));
     const j = await this.httpOrAnonymous(`${GGG}/api/trade2/fetch/${ids.join(',')}?query=${queryId}&realm=poe2`, {
@@ -621,7 +622,8 @@ class TradeClient {
     return items;
   }
 
-  async _upgradeSearch(league, body, anon, isWeapon) {
+  // reduce = false: a "too complex" answer is thrown instead of cutting the weighted filters (the Market tries a lighter body).
+  async _upgradeSearch(league, body, anon, isWeapon, reduce = true) {
     let cur = structuredClone(body);
     let converted = false;
     for (let attempt = 0; attempt < UPGRADE_MAX_ATTEMPTS; attempt++) {
@@ -656,7 +658,7 @@ class TradeClient {
               continue;
             }
           }
-          const reduced = this._reduceStatFilters(cur, 6);
+          const reduced = reduce ? this._reduceStatFilters(cur, 6) : null;
           if (reduced) {
             this.log('upgrade: busca complexa, menos mods', { antes: cur?.query?.stats?.[0]?.filters?.length || 0, depois: reduced.query.stats[0].filters.length });
             cur = reduced;
@@ -750,23 +752,35 @@ class TradeClient {
   async searchMarket({ league, postBody, simplePostBody, anonymousPostBody, pages = 2, onProgress } = {}) {
     if (!postBody && !anonymousPostBody) throw new TradeError(tr('A busca veio vazia.', 'The search came out empty.'), { status: 400 });
     const maxFetch = Math.max(1, Math.min(MARKET_MAX_PAGES, Number(pages) || 2)) * 10;
-    let first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, false);
-    // The login check can say "signed out" while the saved cookie still signs requests: then the weighted
-    // search is tried signed in (full, then with the site's totals) before keeping the simple one.
-    let reason = first.useAuth ? '' : first.sessionExpired ? 'expired' : 'signed-out';
-    if (!first.useAuth && !first.sessionExpired && postBody && (await this.hasLogin())) {
-      for (const [b, what] of [[postBody, 'completa'], [simplePostBody, 'simplificada']]) {
-        if (!b) continue;
+    // Signed in (the login check, or a cookie that still signs): the full weighted search, then the lighter one
+    // (pseudo totals) without cutting filters, and only then the signed-out search. Each body is sent once.
+    const signedIn = (await tradeAuth.status().catch(() => ({ loggedIn: false }))).loggedIn || (await this.hasLogin());
+    let first = null;
+    let reason = signedIn ? '' : 'signed-out';
+    let sessionExpired = false;
+    if (signedIn && postBody) {
+      for (const b of [postBody, simplePostBody].filter(Boolean)) {
         try {
-          const { res, body } = await this._upgradeSearch(league, structuredClone(b), false, false);
-          first = { res, body, useAuth: true, usedAnonymousFallback: false, sessionExpired: false };
-          this.log('mercado: soma ponderada com login', { busca: what });
+          const { res, body } = await this._upgradeSearch(league, structuredClone(b), false, false, b === simplePostBody || !simplePostBody);
+          first = { res, body, useAuth: true };
           break;
         } catch (err) {
-          this.log('mercado: soma ponderada recusada', { busca: what, status: err?.status, msg: String(err?.message || '').slice(0, 80) });
-          reason = String(err?.message || reason).slice(0, 160);
+          reason = String(err?.message || 'error').slice(0, 160);
+          this.log('mercado: soma ponderada recusada', { status: err?.status, msg: reason.slice(0, 80) });
+          if (this._isLoginError(err)) {
+            sessionExpired = true;
+            tradeAuth.markMaybeExpired();
+            break;
+          }
+          // Limits, network and site checks stop here (the signed-out search would hit the same wall).
+          if (err?.status !== 400) throw err;
         }
       }
+    }
+    if (!first) {
+      const body = anonymousPostBody || postBody;
+      const r = await this._upgradeSearch(league, structuredClone(body), true, false);
+      first = { res: r.res, body: r.body, useAuth: false };
     }
     const anon = !first.useAuth;
     const ids = Array.isArray(first.res.result) ? first.res.result : [];
@@ -777,8 +791,8 @@ class TradeClient {
       items,
       finalQuery: first.body,
       authenticated: first.useAuth,
-      usedAnonymousFallback: first.usedAnonymousFallback,
-      sessionExpired: first.sessionExpired,
+      usedAnonymousFallback: !first.useAuth && signedIn,
+      sessionExpired,
       fallbackReason: first.useAuth ? '' : reason,
       league,
     };
