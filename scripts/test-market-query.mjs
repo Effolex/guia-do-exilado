@@ -447,5 +447,13 @@ test('abreviação clara das linhas do meu item', () => {
   assert.equal(q.shortLine('-6% to all Maximum Elemental Resistances'), '-6% all Max Elem Res');
 });
 
+const { createRequire } = await import('node:module');
+const { resistancesOf } = createRequire(import.meta.url)('../main/src/pob/pob-build-data.cjs');
+test('resistências da ficha a partir do PoB do personagem (com o que passa do cap)', () => {
+  const xml = '<PlayerStat stat="FireResist" value="69"/><PlayerStat stat="FireResistOverCap" value="14"/><PlayerStat stat="ColdResist" value="69"/><PlayerStat stat="ColdResistOverCap" value="9"/><PlayerStat stat="LightningResist" value="69"/><PlayerStat stat="LightningResistOverCap" value="8"/><PlayerStat stat="ChaosResist" value="67"/><PlayerStat stat="ChaosResistOverCap" value="0"/>';
+  assert.deepEqual(resistancesOf(xml), { fire: 83, cold: 78, lightning: 77, chaos: 67 });
+  assert.equal(resistancesOf('<PathOfBuilding2/>'), null);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

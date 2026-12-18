@@ -232,3 +232,20 @@ function parseBuildData(xml) {
 }
 
 Object.assign(exports, { parseSkillSets, parseTreeSpecs, parseBuildMeta, parseBuildData, parseItem, parseItems, parseNotes, isPobXml });
+
+// The character's resistances as PoB saved them: the number in parentheses of the sheet (capped + over the cap).
+function resistancesOf(xml) {
+  const stat = (name) => {
+    const m = new RegExp('<PlayerStat\\s+stat="' + name + '"\\s+value="(-?[\\d.]+)"').exec(String(xml || ''));
+    return m ? Number(m[1]) : null;
+  };
+  const out = {};
+  for (const [k, n] of [['fire', 'Fire'], ['cold', 'Cold'], ['lightning', 'Lightning'], ['chaos', 'Chaos']]) {
+    const v = stat(n + 'Resist');
+    if (v == null) return null;
+    out[k] = v + (stat(n + 'ResistOverCap') ?? 0);
+  }
+  return out;
+}
+
+module.exports.resistancesOf = resistancesOf;

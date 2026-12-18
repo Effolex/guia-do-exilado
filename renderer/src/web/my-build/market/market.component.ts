@@ -334,7 +334,10 @@ export class MarketComponent implements OnInit {
   // Other sources well below zero: the typed values were probably the capped ones, not the ones in parentheses.
   protected readonly otherOdd = computed(() => {
     const mine = this.prefs().myRes;
-    return !!mine && !!this.store.equipped() && otherSourcesOf(mine, this.store.gearRes()).odd;
+    const eq = this.store.equipped();
+    // Values that came from poe.ninja with the character are the sheet's: a negative rest is real (penalty, tree).
+    if (!mine || !eq || (eq.res && RES_KEYS.every((k) => eq.res![k] === mine[k]))) return false;
+    return otherSourcesOf(mine, this.store.gearRes(undefined, true)).odd;
   });
 
   protected resText(r: ResSet): string {

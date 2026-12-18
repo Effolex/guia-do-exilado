@@ -335,7 +335,9 @@ async function readCharacter(input) {
   try {
     const build = await importBuild(url);
     const stage = build.stages[0];
-    return { url, name: build.name, className: build.className, ascendancy: build.ascendancy, at: Date.now(), items: stage?.items || [] };
+    // The sheet's resistances from the PoB poe.ninja makes (the Market fills "My resistances" with them).
+    const res = require('../pob/pob-build-data.cjs').resistancesOf(pobXmlOf(build));
+    return { url, name: build.name, className: build.className, ascendancy: build.ascendancy, at: Date.now(), items: stage?.items || [], ...(res ? { res } : {}) };
   } finally {
     readingCharacter = false;
   }

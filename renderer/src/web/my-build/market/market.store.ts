@@ -440,6 +440,8 @@ export class MarketStore {
         return;
       }
       this.equipped.set(r.data);
+      // The sheet's resistances come with the character: "My resistances" follows them (still editable).
+      if (r.data.res) this.setPrefs({ myRes: r.data.res, myResGear: gearResOf(r.data.items, true) });
       // Rows built with the old character (compare, category) are built again; saved plans and searches come back.
       this.plans.set(new Map());
       this.bis.set(null);

@@ -1031,6 +1031,8 @@ export interface FollowCharacter {
   ascendancy: string;
   at: number;
   items: FollowItem[];
+  // Resistances as the sheet shows them in parentheses (capped + over the cap), from the PoB of the character.
+  res?: { fire: number; cold: number; lightning: number; chaos: number };
 }
 
 export interface ExiladoFollowApi {
