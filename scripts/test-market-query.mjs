@@ -418,5 +418,13 @@ test('BIS: outras fontes contam as runas do equipamento (a ficha conta); itens q
   assert.equal(c.over, 3);
 });
 
+test('build mudou: impressão do item muda com linha, base ou prioridade; igual para o mesmo item', () => {
+  const a = { name: 'Red Maps', base: '', rarity: 'rare', mods: ['+30% to Fire Resistance'], priority: { required: [], optional: [{ id: 'x', text: '' }] } };
+  assert.equal(q.itemSig(a), q.itemSig(structuredClone(a)));
+  assert.notEqual(q.itemSig(a), q.itemSig({ ...a, mods: ['+35% to Fire Resistance'] }));
+  assert.notEqual(q.itemSig(a), q.itemSig({ ...a, priority: { required: [{ id: 'x', text: '' }], optional: [] } }));
+  assert.notEqual(q.itemSig(a), q.itemSig({ ...a, base: 'Heavy Belt' }));
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

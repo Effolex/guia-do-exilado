@@ -2841,4 +2841,8 @@ export const PT_BR: Record<string, string> = {
   'market.combo.odd': 'Outras fontes deram negativas. Pode ser penalidade de resistência, mas confira se digitou o número entre parênteses da ficha (sem o cap) e se o personagem do poe.ninja está atualizado (o poe.ninja demora a ver itens novos).',
   'market.combo.needChar': 'Leia seu personagem do poe.ninja (card Meu personagem) antes: sem ele o app contaria duas vezes a resistência dos itens que você vai trocar.',
   'market.combo.needRes': 'Digite sua resistência (número entre parênteses da ficha) no card Meu personagem antes.',
+  'market.changed.title': 'A build mudou',
+  'market.changed.text': 'O autor mudou o item de {slot} desde que você personalizou a lista de prioridade deste espaço.',
+  'market.changed.new': 'Usar a nova ordem',
+  'market.changed.keep': 'Manter a minha',
 };

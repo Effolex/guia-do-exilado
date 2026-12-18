@@ -877,3 +877,12 @@ export function otherSourcesOf(sheet: ResSet, gear: ResSet): { other: ResSet; od
   const other = addRes(sheet, gear, -1);
   return { other, odd: RES_KEYS.some((k) => other[k] < -10) };
 }
+
+// Fingerprint of a build item (what the author can change: name, base, lines, priority): a saved plan made for
+// another fingerprint means the build changed under it.
+export function itemSig(item: Pick<FollowItem, 'name' | 'base' | 'rarity' | 'mods' | 'priority'>): string {
+  const text = JSON.stringify([item.name, item.base, item.rarity, item.mods, item.priority ?? null]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}

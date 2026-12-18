@@ -2842,4 +2842,8 @@ export const EN: Record<string, string> = {
   'market.combo.odd': 'Other sources came out negative. It can be a resistance penalty, but check that you typed the number in parentheses on the sheet (uncapped) and that the poe.ninja character is up to date (poe.ninja takes a while to see new items).',
   'market.combo.needChar': 'Read your poe.ninja character (My character card) first: without it the app would count the resistance of the items you are replacing twice.',
   'market.combo.needRes': 'Type your resistances (number in parentheses on the sheet) in the My character card first.',
+  'market.changed.title': 'The build changed',
+  'market.changed.text': 'The author changed the {slot} item since you customised the priority list of this slot.',
+  'market.changed.new': 'Use the new order',
+  'market.changed.keep': 'Keep mine',
 };

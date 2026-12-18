@@ -585,4 +585,17 @@
       </div>
     </div>
   }
+
+  @if (row()?.buildChanged) {
+    <div class="ask-pop" role="dialog" aria-modal="true">
+      <div class="card">
+        <h3>{{ 'market.changed.title' | t }}</h3>
+        <p>{{ 'market.changed.text' | t: { slot: slotName(row()!.key) } }}</p>
+        <div class="acts">
+          <button type="button" class="btn small primary" (click)="store.resetRow(row()!.key)">{{ 'market.changed.new' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="store.keepMyPlan(row()!.key)">{{ 'market.changed.keep' | t }}</button>
+        </div>
+      </div>
+    </div>
+  }
 }

@@ -47,6 +47,7 @@ import {
   canExact,
   customStat,
   itemStats,
+  itemSig,
   itemValues,
   marketBodies,
   scoreValues,
@@ -81,6 +82,8 @@ export interface MarketRow {
   unmatched: string[];
   // Listings must not lose to the equipped item on the stats marked as floor.
   compare: boolean;
+  // The player's own list was made on another version of this build item (the author changed it).
+  buildChanged?: boolean;
   resMode: ResMode;
   state: 'idle' | 'busy' | 'done' | 'error';
   error: string;
@@ -112,6 +115,8 @@ const PLAN_KEY = 'gde.market.plan.v1';
 interface SavedPlan {
   stats: MarketStat[];
   resMode: ResMode;
+  // itemSig of the build item the plan was made on (missing in plans saved before it existed).
+  sig?: string;
 }
 function loadPlans(): Record<string, SavedPlan> {
   try {
@@ -525,6 +530,7 @@ export class MarketStore {
       .map((item) => {
         // With the source's priority the build already says "total Resistance"; otherwise one stat per element.
         const own = loadPlans()[`${this.planKey()}|${item.slot}`];
+        const buildChanged = !!own?.sig && own.sig !== itemSig(item);
         const resMode: ResMode = own?.resMode ?? (item.priority ? 'total' : 'each');
         const built = itemStats(item, this.matchLine, resMode);
         const stats = own && Array.isArray(own.stats) ? own.stats : built.stats;
@@ -538,6 +544,7 @@ export class MarketStore {
           unmatched,
           compare: !!this.equippedItem(item.slot),
           resMode,
+          buildChanged,
           state: 'idle',
           error: '',
           retry: 0,
@@ -582,7 +589,7 @@ export class MarketStore {
     try {
       const all = loadPlans();
       delete all[`${this.planKey()}|${key}`];
-      all[`${this.planKey()}|${key}`] = { stats: row.stats, resMode: row.resMode };
+      all[`${this.planKey()}|${key}`] = { stats: row.stats, resMode: row.resMode, sig: row.buildChanged ? undefined : itemSig(row.item) };
       // Newest kept last; the oldest go past 80 slots.
       const keys = Object.keys(all);
       for (const k of keys.slice(0, Math.max(0, keys.length - 80))) delete all[k];
@@ -679,6 +686,11 @@ export class MarketStore {
       [stats[i], stats[j]] = [stats[j], stats[i]];
       return { ...r, stats };
     });
+  }
+
+  // The build changed: keep my list (it is now tied to the new version of the item).
+  keepMyPlan(key: string): void {
+    this.edit(key, (r) => ({ ...r, buildChanged: false }));
   }
 
   resetRow(key: string): void {
