@@ -408,15 +408,30 @@ export class MarketComponent implements OnInit {
   }
 
   // Typed in the game chat when the game is open, and always copied: Ctrl+V in the chat works when typing fails.
+  // Whisper and hideout travel ask to sign in first (the trade site only gives them to a signed-in player).
+  protected readonly loginAsk = signal(false);
+
+  private signedIn(): boolean {
+    if (this.store.auth().loggedIn) return true;
+    this.loginAsk.set(true);
+    return false;
+  }
+
+  protected async loginFromAsk(): Promise<void> {
+    await this.login();
+    if (this.store.auth().loggedIn) this.loginAsk.set(false);
+  }
+
   protected async whisper(res: MarketResult): Promise<void> {
     const text = res.row.whisper;
-    if (!text) return;
+    if (!text || !this.signedIn()) return;
     bridge.price.whisper(text);
     const copied = await bridge.clipboard.write(text).catch(() => false);
     this.travelMsg.set({ id: res.row.id, text: this.i18n.t(copied ? 'market.whisper.copied' : 'market.whisper.sent', { ign: res.row.ign || res.row.account }) });
   }
 
   protected async travel(res: MarketResult): Promise<void> {
+    if (!this.signedIn()) return;
     const r = await bridge.price.travel(res.row.hideoutToken);
     if (travelSpent(r)) this.spent.update((s) => new Set(s).add(res.row.id));
     this.travelMsg.set({ id: res.row.id, text: r.ok ? this.i18n.t('market.travel.ok') : r.error });

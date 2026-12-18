@@ -535,4 +535,17 @@
       </div>
     </div>
   }
+
+  @if (loginAsk()) {
+    <div class="ask-pop" role="dialog" aria-modal="true">
+      <div class="card">
+        <h3>{{ 'market.loginAsk.title' | t }}</h3>
+        <p>{{ 'market.loginAsk.text' | t }}</p>
+        <div class="acts">
+          <button type="button" class="btn small primary" [disabled]="authBusy()" (click)="loginFromAsk()">{{ 'market.login' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="loginAsk.set(false)">{{ 'market.add.cancel' | t }}</button>
+        </div>
+      </div>
+    </div>
+  }
 }

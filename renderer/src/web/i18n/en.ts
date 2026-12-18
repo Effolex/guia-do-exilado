@@ -2833,4 +2833,6 @@ export const EN: Record<string, string> = {
   'market.rune.used': '{used} of {sockets} sockets',
   'market.whisper.copied': 'Whisper to {ign} sent to the game chat and copied (if it did not show in game, paste it with Ctrl+V in the chat).',
   'market.whisper.sent': 'Whisper to {ign} sent to the game chat.',
+  'market.loginAsk.title': 'Sign in to trade',
+  'market.loginAsk.text': 'You are not signed in to the trade site. Whispering from the app and travelling to the seller hideout need it, and with it the search also uses the site weighted sum.',
 };

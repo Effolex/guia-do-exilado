@@ -2832,4 +2832,6 @@ export const PT_BR: Record<string, string> = {
   'market.rune.used': '{used} de {sockets} encaixes',
   'market.whisper.copied': 'Sussurro para {ign} enviado ao chat do jogo e copiado (se não apareceu no jogo, cole com Ctrl+V no chat).',
   'market.whisper.sent': 'Sussurro para {ign} enviado ao chat do jogo.',
+  'market.loginAsk.title': 'Entre no trade',
+  'market.loginAsk.text': 'Você não está logado no site de trade. Sussurrar pelo app e ir ao esconderijo do vendedor precisam do login, e com ele a busca também usa a soma ponderada do site.',
 };
