@@ -269,5 +269,38 @@ test('custo-benefício: pontos por dobra de preço tirados da busca', () => {
   assert.equal(q.priceAdjuster(pts.slice(0, 3))(5), 0);
 });
 
+test('peso: atributo fora do item da build usa a faixa do jogo também no modo item da build', () => {
+  const life = { id: 'pseudo.pseudo_total_life', lines: [], pseudo: 'life', target: 0, enabled: true, required: false, absent: true, hashes: [] };
+  const armour = { id: 'explicit.armour', lines: ['100% increased Armour'], pseudo: null, target: 100, enabled: true, required: true, hashes: ['armour'] };
+  const rangeOf = (s) => (s.pseudo === 'life' ? { min: 0, max: 200 } : { min: 10, max: 110 });
+  const w = q.statWeights([armour, life], 'build', rangeOf);
+  // armour: 2 pts × 2 (required) × 100 ÷ 100 (build value); life: 1 pt × 100 ÷ 200 (game range).
+  assert.equal(w.get('explicit.armour'), 4);
+  assert.equal(w.get('pseudo.pseudo_total_life'), 0.5);
+  assert.equal(q.buildScore([armour, life]), 500);
+});
+
+test('BIS: outras fontes + itens que ficam + novos, contando só até 75%', () => {
+  const other = { fire: 30, cold: 30, lightning: 30, chaos: 0 };
+  const helmet = { fire: 20, cold: 0, lightning: 0, chaos: 0 };
+  const base = q.addRes(other, helmet);
+  const pick = (slot, res, adj = 0) => ({ slot, item: slot, res: { ...q.ZERO_RES, ...res }, pct: 50, div: 1, adj });
+  const [best] = q.bestResCombos(base, [{ slot: 'ring', options: [pick('ring', { fire: 40 }), pick('ring', { cold: 40, lightning: 5 })] }]);
+  assert.deepEqual(best.total, { fire: 50, cold: 70, lightning: 35, chaos: 0 });
+  assert.equal(best.capped, 38.8);
+  assert.equal(best.over, 0);
+});
+
+test('BIS: custo-benefício é a média dos ajustes dos anúncios e só muda a ordem', () => {
+  const pick = (slot, id, res, adj) => ({ slot, item: id, res: { ...q.ZERO_RES, ...res }, pct: 50, div: 1, adj });
+  const combos = q.bestResCombos(q.ZERO_RES, [
+    { slot: 'a', options: [pick('a', 'a-best', { fire: 30 }, -10), pick('a', 'a-cheap', { fire: 28 }, 8)] },
+    { slot: 'b', options: [pick('b', 'b1', { cold: 10 }, 0)] },
+  ]);
+  assert.deepEqual(q.sortCombos(combos, false)[0].picks.map((p) => p.item), ['a-best', 'b1']);
+  assert.deepEqual(q.sortCombos(combos, true)[0].picks.map((p) => p.item), ['a-cheap', 'b1']);
+  assert.equal(q.sortCombos(combos, true)[0].adj, 4);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

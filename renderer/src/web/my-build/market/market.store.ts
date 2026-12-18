@@ -307,7 +307,8 @@ export class MarketStore {
     try {
       for (const slot of this.prefs().combined) {
         const row = this.rows().find((x) => x.key === slot);
-        if (row && this.canSearch(row) && row.state !== 'done') await this.search(slot);
+        // A slot already searched with the same settings is kept; changed settings search again.
+        if (row && this.canSearch(row) && !(row.state === 'done' && row.searchedWith === this.signature(row))) await this.search(slot);
       }
     } finally {
       this.combining.set(false);
@@ -316,10 +317,11 @@ export class MarketStore {
 
   // Best mix of one listing per combined slot for the resistances, over other sources + the gear that stays.
   findResBis(): void {
-    const combined = this.prefs().combined;
+    const searched = this.prefs().combined.filter((slot) => (this.rows().find((x) => x.key === slot)?.results.length ?? 0) > 0);
     const other = this.otherRes() ?? ZERO_RES;
-    const base = addRes(other, this.gearRes((slot) => !combined.includes(slot)));
-    const slots = combined.map((slot) => ({
+    // A combined slot with no listings keeps its current item in the sum.
+    const base = addRes(other, this.gearRes((slot) => !searched.includes(slot)));
+    const slots = searched.map((slot) => ({
       slot,
       options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj })),
     }));
@@ -598,7 +600,9 @@ export class MarketStore {
   setResMode(key: string, resMode: ResMode): void {
     this.edit(key, (r) => {
       const { stats, unmatched } = itemStats(r.item, this.matchLine, resMode);
-      return { ...r, resMode, stats, unmatched };
+      // Stats the player added stay (the build's own come back in the new mode).
+      const added = r.stats.filter((x) => x.custom && !stats.some((y) => y.id === x.id));
+      return { ...r, resMode, stats: [...stats, ...added], unmatched };
     });
   }
 

@@ -146,6 +146,10 @@ export class MarketComponent implements OnInit {
   });
 
   constructor() {
+    // The "items changed" window shows again the next time the gear changes.
+    effect(() => {
+      if (!this.store.resStale()) this.resAskClosed.set(false);
+    });
     // The roll ranges of the picked slot's item class (read once per class).
     effect(() => {
       const r = this.row();
