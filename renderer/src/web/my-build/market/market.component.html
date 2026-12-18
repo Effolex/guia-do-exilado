@@ -442,6 +442,17 @@
                     <span class="pk" (mouseenter)="hoverTip(p.item.row.tip, $event, p.slot)" (mouseleave)="hideTip()">
                       <small class="muted">{{ slotName(p.slot) }}</small> {{ p.item.row.tip?.title?.[0] }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }}
                     </span>
+                    <span class="act">
+                      <span class="seller"><span class="dot" [class]="p.item.row.status"></span>{{ p.item.row.ign || p.item.row.account }}</span>
+                      @if (p.item.row.hideoutToken && !spent().has(p.item.row.id)) {
+                        <button type="button" class="btn small" (click)="travel(p.item)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="12" /></button>
+                      } @else if (p.item.row.whisper) {
+                        <button type="button" class="btn small" (click)="whisper(p.item)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="12" /></button>
+                      }
+                      @if (travelMsg()?.id === p.item.row.id) {
+                        <small class="muted">{{ travelMsg()!.text }}</small>
+                      }
+                    </span>
                   }
                 </div>
                 <span class="cap" [title]="prefs().sort === 'value' ? ('market.sort.cell' | t: { pct: c.capped, adj: adjText(c.adj) }) : ('market.combo.capped.d' | t)">{{ c.capped }}@if (prefs().sort === 'value' && c.adj) {<small [class.lvl-ok]="c.adj > 0" [class.lvl-danger]="c.adj < 0">{{ adjText(c.adj) }}</small>}%</span>
@@ -452,6 +463,17 @@
                   @for (p of c.picks; track p.slot) {
                     <div class="bx">
                       <span class="lb">{{ slotName(p.slot) }} · {{ num(p.item.row.amount) }} {{ p.item.row.currencyText }} · {{ p.item.pct }}%</span>
+                      <span class="act">
+                        <span class="seller"><span class="dot" [class]="p.item.row.status"></span>{{ p.item.row.ign || p.item.row.account }}</span>
+                      @if (p.item.row.hideoutToken && !spent().has(p.item.row.id)) {
+                        <button type="button" class="btn small" (click)="travel(p.item)" [title]="'market.travel.d' | t"><app-icon name="house" [size]="12" /></button>
+                      } @else if (p.item.row.whisper) {
+                        <button type="button" class="btn small" (click)="whisper(p.item)" [title]="'market.whisper' | t"><app-icon name="chat" [size]="12" /></button>
+                      }
+                      @if (travelMsg()?.id === p.item.row.id) {
+                        <small class="muted">{{ travelMsg()!.text }}</small>
+                      }
+                      </span>
                       @if (p.item.row.tip; as tip) {
                         <app-item-box class="cmp" [tip]="tip" [side]="sideOf(p.slot, tip)" />
                       }
