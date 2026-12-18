@@ -111,7 +111,10 @@
           <label [class]="'el ' + k">{{ 'market.res.' + k | t }} <input type="number" [value]="prefs().myRes?.[k] ?? ''" (change)="setMyRes(k, $any($event.target).value)" /></label>
         }
         @if (store.otherRes(); as o) {
-          <span class="muted small">{{ 'market.combo.other' | t }}: {{ resText(o) }}</span>
+          <span class="muted small">{{ 'market.combo.other' | t }}: {{ resText(o) }} · {{ 'market.combo.cap' | t }}: {{ resText(store.capRes()) }}</span>
+          @if (otherOdd()) {
+            <span class="lvl-warn small">{{ 'market.combo.odd' | t }}</span>
+          }
         } @else {
           <span class="muted small">{{ 'market.combo.mine.d' | t }}</span>
         }

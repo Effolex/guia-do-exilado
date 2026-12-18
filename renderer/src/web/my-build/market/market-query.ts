@@ -651,6 +651,36 @@ export function itemValues(item: Pick<FollowItem, 'mods' | 'implicitCount'>, sta
 export type ResSet = { fire: number; cold: number; lightning: number; chaos: number };
 export const RES_KEYS = ['fire', 'cold', 'lightning', 'chaos'] as const;
 export const RES_CAP = 75;
+export const CAP75: ResSet = { fire: RES_CAP, cold: RES_CAP, lightning: RES_CAP, chaos: RES_CAP };
+
+// Rune effects poe.ninja puts among the implicits (no "{rune}" tag): Bonded lines, Runic Ward and the
+// resistance runes (10/14/18/22%). Only on an item with sockets; the rest are the item's own lines.
+const RUNE_LINE = /^(Bonded:|Runic Ward)|^\+(10|14|18|22)% to (Fire|Cold|Lightning) Resistance$/;
+export function ownLines(item: Pick<FollowItem, 'mods' | 'implicitCount' | 'sockets' | 'runes'>): string[] {
+  if (item.runes || !item.sockets) return item.mods;
+  // The rune lines come first: skip them while they match, among the implicits or right after them.
+  let i = 0;
+  const out = [...item.mods];
+  const drop = new Set<number>();
+  for (; i < out.length; i++) {
+    if (RUNE_LINE.test(out[i])) drop.add(i);
+    else if (i >= item.implicitCount) break;
+  }
+  return out.filter((_l, j) => !drop.has(j));
+}
+
+// Maximum resistance changes of some lines ("-6% to all Maximum Elemental Resistances").
+export function maxResOf(lines: string[]): ResSet {
+  const out = { ...ZERO_RES };
+  for (const l of lines) {
+    const m = /^([+-]?\d+)% to (all Maximum Elemental|Maximum (Fire|Cold|Lightning|Chaos)) Resistances?$/i.exec(l.trim());
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (/all/i.test(m[2])) for (const k of ['fire', 'cold', 'lightning'] as const) out[k] += n;
+    else out[m[3].toLowerCase() as keyof ResSet] += n;
+  }
+  return out;
+}
 
 // Resistances an item gives (implicit, explicit, runes: what the character really gets).
 export function itemRes(lines: string[]): ResSet {
@@ -701,7 +731,7 @@ export function priceAdjuster(points: { score: number; div: number | null }[]): 
 // Every mix of one listing per slot (best `perSlot` of each, about 5000 mixes at most) on top of `base`
 // (other sources + the gear that stays). Best first: highest capped mean, then less overcap, then better score, then cheaper.
 // Returns the best `keep` by score and the best `keep` by score + cost-benefit (sort them with sortCombos).
-export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: ComboPick<T>[] }[], perSlot = 10, keep = 12): Combo<T>[] {
+export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: ComboPick<T>[] }[], perSlot = 10, keep = 12, cap: ResSet = CAP75): Combo<T>[] {
   const used = slots.filter((s) => s.options.length);
   const n = Math.min(perSlot, Math.max(2, Math.floor(Math.pow(5000, 1 / Math.max(1, used.length)))));
   const lists = used.map((s) => s.options.slice(0, n));
@@ -712,8 +742,8 @@ export function bestResCombos<T>(base: ResSet, slots: { slot: string; options: C
       let capped = 0;
       let over = 0;
       for (const k of RES_KEYS) {
-        capped += Math.min(total[k], RES_CAP);
-        over += Math.max(0, total[k] - RES_CAP);
+        capped += Math.min(total[k], cap[k]);
+        over += Math.max(0, total[k] - cap[k]);
       }
       const divs = picks.map((p) => p.div);
       out.push({
@@ -748,21 +778,21 @@ export const RES_RUNES: Record<'fire' | 'cold' | 'lightning', { name: string; va
 };
 
 // Runes to reach the cap: what each element lacks, how many runes that takes and how many sockets the new items have.
-export function runeFill(total: ResSet, sockets: number): { need: { el: 'fire' | 'cold' | 'lightning'; runes: number; lack: number }[]; used: number; fits: boolean } {
+export function runeFill(total: ResSet, sockets: number, cap: ResSet = CAP75): { need: { el: 'fire' | 'cold' | 'lightning'; runes: number; lack: number }[]; used: number; fits: boolean } {
   const need = (['fire', 'cold', 'lightning'] as const)
-    .map((el) => ({ el, lack: Math.max(0, Math.ceil(RES_CAP - total[el])), runes: Math.ceil(Math.max(0, RES_CAP - total[el]) / RES_RUNES[el].value) }))
+    .map((el) => ({ el, lack: Math.max(0, Math.ceil(cap[el] - total[el])), runes: Math.ceil(Math.max(0, cap[el] - total[el]) / RES_RUNES[el].value) }))
     .filter((n) => n.runes > 0);
   const used = need.reduce((a, n) => a + n.runes, 0);
   return { need, used, fits: used <= sockets };
 }
 
 // Rune balancing: up to `count` Greater runes (18%) where they raise a resistance still below 75% the most.
-export function balanceRunes(total: ResSet, count: number): { add: Record<'fire' | 'cold' | 'lightning', number>; after: ResSet; used: number } {
+export function balanceRunes(total: ResSet, count: number, cap: ResSet = CAP75): { add: Record<'fire' | 'cold' | 'lightning', number>; after: ResSet; used: number } {
   const add = { fire: 0, cold: 0, lightning: 0 };
   const after = { ...total };
   let used = 0;
   for (; used < count; used++) {
-    const el = (['fire', 'cold', 'lightning'] as const).filter((k) => after[k] < RES_CAP).sort((a, b) => after[a] - after[b])[0];
+    const el = (['fire', 'cold', 'lightning'] as const).filter((k) => after[k] < cap[k]).sort((a, b) => after[a] - after[b])[0];
     if (!el) break;
     add[el]++;
     after[el] += RES_RUNES[el].value;

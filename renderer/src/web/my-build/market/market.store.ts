@@ -32,6 +32,8 @@ import {
   sortCombos,
   priceAdjuster,
   itemRes,
+  maxResOf,
+  ownLines,
   type PartsOf,
   craftRanges,
   listingValues,
@@ -300,8 +302,17 @@ export class MarketStore {
   // Resistances of the equipped gear (poe.ninja character), all slots or only some.
   gearRes(only?: (slot: string) => boolean): ResSet {
     let t = ZERO_RES;
-    for (const it of this.equipped()?.items ?? []) if (!/^(flask|charm)/.test(it.slot) && (!only || only(it.slot))) t = addRes(t, itemRes(it.mods));
+    for (const it of this.equipped()?.items ?? []) if (!/^(flask|charm)/.test(it.slot) && (!only || only(it.slot))) t = addRes(t, itemRes(ownLines(it)));
     return t;
+  }
+
+  // Resistance cap per element: 75 plus the maximum resistance of the gear that stays (Brass Dome: -6%).
+  capRes(): ResSet {
+    const combined = this.prefs().combined;
+    let lines: string[] = [];
+    for (const it of this.equipped()?.items ?? []) if (!combined.includes(it.slot)) lines = lines.concat(it.mods);
+    const mx = maxResOf(lines);
+    return { fire: 75 + mx.fire, cold: 75 + mx.cold, lightning: 75 + mx.lightning, chaos: 75 + mx.chaos };
   }
 
   // What the character has besides the gear (tree, campaign, charms...): typed total minus the gear.
@@ -336,7 +347,7 @@ export class MarketStore {
       slot,
       options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj })),
     }));
-    this.bis.set(bestResCombos(base, slots));
+    this.bis.set(bestResCombos(base, slots, 10, 12, this.capRes()));
   }
 
   // --- Roll ranges ---

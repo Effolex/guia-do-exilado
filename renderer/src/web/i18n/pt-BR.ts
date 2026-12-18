@@ -2792,7 +2792,7 @@ export const PT_BR: Record<string, string> = {
   'market.combo.title': 'Busca combinada',
   'market.combo.search': 'Buscar todos',
   'market.combo.bis': 'Achar BIS de resistência',
-  'market.combo.mine': 'Minha resistência agora',
+  'market.combo.mine': 'Minha resistência (número entre parênteses da ficha)',
   'market.combo.mine.d': 'Digite as resistências da sua ficha para o app calcular as outras fontes (árvore, campanha…).',
   'market.combo.other': 'Outras fontes',
   'market.combo.capped.d': 'Média das 4 resistências contando só até 75%.',
@@ -2837,4 +2837,6 @@ export const PT_BR: Record<string, string> = {
   'market.fallback': 'busca simples (sem soma ponderada)',
   'market.fallback.d': 'O site não aceitou a soma ponderada nesta busca: você está sem login (ou o login expirou). Entre no trade e busque de novo; o link "Abrir no site" abre a mesma busca simples.',
   'market.travel.gone': 'O link de ir ao esconderijo dura poucos minutos e este já expirou (ou o anúncio não tem sussurro). Clique em Buscar de novo neste espaço.',
+  'market.combo.cap': 'Cap',
+  'market.combo.odd': 'Outras fontes deram negativas. Pode ser penalidade de resistência, mas confira se digitou o número entre parênteses da ficha (sem o cap) e se o personagem do poe.ninja está atualizado (o poe.ninja demora a ver itens novos).',
 };

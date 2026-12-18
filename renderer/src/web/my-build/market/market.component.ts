@@ -263,7 +263,7 @@ export class MarketComponent implements OnInit {
 
   protected runeText(c: Combo<MarketResult>): { text: string; ok: boolean } | null {
     const sockets = this.socketsOf(c);
-    const fill = runeFill(c.total, sockets);
+    const fill = runeFill(c.total, sockets, this.store.capRes());
     if (!fill.need.length) return null;
     const parts = fill.need.map((n) => `${n.runes}× ${RES_RUNES[n.el].name} (+${RES_RUNES[n.el].value}%)`).join(' + ');
     return { text: this.i18n.t(fill.fits ? 'market.rune.fits' : 'market.rune.short', { runes: parts, used: fill.used, sockets }), ok: fill.fits };
@@ -273,7 +273,7 @@ export class MarketComponent implements OnInit {
   protected balanced(c: Combo<MarketResult>) {
     const want = this.prefs().runeBalance;
     if (!want) return null;
-    const b = balanceRunes(c.total, Math.min(want, this.socketsOf(c)));
+    const b = balanceRunes(c.total, Math.min(want, this.socketsOf(c)), this.store.capRes());
     const where = (['fire', 'cold', 'lightning'] as const).filter((k) => b.add[k]).map((k) => `${b.add[k]}× ${RES_RUNES[k].name}`).join(' + ');
     return { ...b, where };
   }
@@ -296,6 +296,12 @@ export class MarketComponent implements OnInit {
     const cur = this.prefs().myRes ?? { fire: 0, cold: 0, lightning: 0, chaos: 0 };
     this.store.setMyRes({ ...cur, [k]: n ?? 0 });
   }
+
+  // Other sources well below zero: the typed values were probably the capped ones, not the ones in parentheses.
+  protected readonly otherOdd = computed(() => {
+    const o = this.store.otherRes();
+    return !!o && RES_KEYS.some((k) => o[k] < -10);
+  });
 
   protected resText(r: ResSet): string {
     return RES_KEYS.map((k) => `${this.i18n.t('market.res.' + k + '.s')} ${this.num(r[k])}`).join(' · ');

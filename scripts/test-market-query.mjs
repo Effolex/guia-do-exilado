@@ -339,5 +339,16 @@ test('faixas: total pelo máximo de 3 sufixos, ilvl e faixa própria do único',
   assert.equal(q.uniqueRange({ rarity: 'rare', lineRanges: brass.lineRanges }, armour), null);
 });
 
+test('runas do poe.ninja (sem tag) e cap pelo máximo de resistência', () => {
+  const gloves = { mods: ['Runic Ward: 28', 'Bonded: +20 to maximum Life', 'Bonded: +20 to maximum Mana', '+18% to Fire Resistance', 'Adds 18 to 31 Cold damage to Attacks', '+27% to Cold Resistance', '+18% to Fire Resistance'], implicitCount: 3, sockets: 1 };
+  assert.deepEqual(q.ownLines(gloves), ['Adds 18 to 31 Cold damage to Attacks', '+27% to Cold Resistance', '+18% to Fire Resistance']);
+  assert.deepEqual(q.ownLines({ ...gloves, sockets: 0 }), gloves.mods);
+  assert.deepEqual(q.maxResOf(['-6% to all Maximum Elemental Resistances', '+2% to Maximum Cold Resistance']), { fire: -6, cold: -4, lightning: -6, chaos: 0 });
+  const cap = { fire: 69, cold: 69, lightning: 69, chaos: 75 };
+  const [c] = q.bestResCombos({ fire: 80, cold: 60, lightning: 69, chaos: 0 }, [{ slot: 'a', options: [{ slot: 'a', item: 'x', res: { ...q.ZERO_RES }, pct: 1, div: 1 }] }], 10, 12, cap);
+  assert.equal(c.over, 11);
+  assert.deepEqual(q.runeFill(c.total, 1, cap).need.map((n) => [n.el, n.runes]), [['cold', 1]]);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

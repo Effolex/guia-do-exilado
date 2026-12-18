@@ -2793,7 +2793,7 @@ export const EN: Record<string, string> = {
   'market.combo.title': 'Combined search',
   'market.combo.search': 'Search all',
   'market.combo.bis': 'Find resistance BIS',
-  'market.combo.mine': 'My resistances now',
+  'market.combo.mine': 'My resistances (number in parentheses on the sheet)',
   'market.combo.mine.d': 'Type the resistances on your character sheet so the app works out the other sources (tree, campaign…).',
   'market.combo.other': 'Other sources',
   'market.combo.capped.d': 'Mean of the 4 resistances counting only up to 75%.',
@@ -2838,4 +2838,6 @@ export const EN: Record<string, string> = {
   'market.fallback': 'simple search (no weighted sum)',
   'market.fallback.d': 'The site did not take the weighted sum for this search: you are signed out (or the login expired). Sign in to trade and search again; "Open on the site" opens the same simple search.',
   'market.travel.gone': 'The hideout link lasts a few minutes and this one expired (or the listing has no whisper). Search this slot again.',
+  'market.combo.cap': 'Cap',
+  'market.combo.odd': 'Other sources came out negative. It can be a resistance penalty, but check that you typed the number in parentheses on the sheet (uncapped) and that the poe.ninja character is up to date (poe.ninja takes a while to see new items).',
 };
