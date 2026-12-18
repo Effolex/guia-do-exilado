@@ -727,7 +727,7 @@ export interface ExiladoPriceApi {
   travel(token: string): Promise<PriceReply<{ success: boolean }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
   // Minha build › Mercado: weighted search (signed in) or the anonymous body, then up to `pages` × 10 listings.
-  market(league: string, opts: { postBody: unknown; anonymousPostBody: unknown; pages?: number }): Promise<PriceReply<MarketSearchResult>>;
+  market(league: string, opts: { postBody: unknown; simplePostBody?: unknown; anonymousPostBody: unknown; pages?: number }): Promise<PriceReply<MarketSearchResult>>;
   // Memory only; `force` downloads now; `at` = download time.
   ninja(
     league: string,

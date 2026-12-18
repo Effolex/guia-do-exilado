@@ -56,7 +56,7 @@ function registerTradeIpc() {
     priceCall((league, opts) => {
       const o = opts && typeof opts === 'object' ? opts : {};
       const body = (b) => (b && typeof b === 'object' && b.query && typeof b.query === 'object' ? b : null);
-      return shared.trade.searchMarket({ league: String(league), postBody: body(o.postBody), anonymousPostBody: body(o.anonymousPostBody), pages: Number(o.pages) || 2 });
+      return shared.trade.searchMarket({ league: String(league), postBody: body(o.postBody), simplePostBody: body(o.simplePostBody), anonymousPostBody: body(o.anonymousPostBody), pages: Number(o.pages) || 2 });
     }),
   );
   ipcMain.handle('price:exchange', priceCall((league, query) => shared.trade.exchange(String(league), query)));

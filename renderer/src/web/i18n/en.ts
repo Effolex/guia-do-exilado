@@ -2835,4 +2835,6 @@ export const EN: Record<string, string> = {
   'market.whisper.sent': 'Whisper to {ign} sent to the game chat.',
   'market.loginAsk.title': 'Sign in to trade',
   'market.loginAsk.text': 'You are not signed in to the trade site. Whispering from the app and travelling to the seller hideout need it, and with it the search also uses the site weighted sum.',
+  'market.fallback': 'simple search (no weighted sum)',
+  'market.fallback.d': 'The site did not take the weighted sum for this search: you are signed out (or the login expired). Sign in to trade and search again; "Open on the site" opens the same simple search.',
 };

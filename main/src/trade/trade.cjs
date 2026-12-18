@@ -745,10 +745,21 @@ class TradeClient {
 
   // Minha build › Mercado: one search ranked by the site's weighted sum (signed in) or a count of the top mods (signed out),
   // then up to `pages` listing pages. Same rate gates and long wait as the Upgrader; a 400 is adjusted like there.
-  async searchMarket({ league, postBody, anonymousPostBody, pages = 2, onProgress } = {}) {
+  // `simplePostBody`: the same weighted search with fewer filters (pseudo totals kept whole), tried signed in
+  // before falling back to the signed-out search when the full one is "too complex".
+  async searchMarket({ league, postBody, simplePostBody, anonymousPostBody, pages = 2, onProgress } = {}) {
     if (!postBody && !anonymousPostBody) throw new TradeError(tr('A busca veio vazia.', 'The search came out empty.'), { status: 400 });
     const maxFetch = Math.max(1, Math.min(MARKET_MAX_PAGES, Number(pages) || 2)) * 10;
-    const first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, false);
+    let first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, false);
+    if (first.usedAnonymousFallback && !first.sessionExpired && simplePostBody) {
+      try {
+        const { res, body } = await this._upgradeSearch(league, structuredClone(simplePostBody), false, false);
+        first = { res, body, useAuth: true, usedAnonymousFallback: false, sessionExpired: false };
+        this.log('mercado: busca completa complexa, usada a simplificada com login', {});
+      } catch {
+        /* keeps the signed-out result */
+      }
+    }
     const anon = !first.useAuth;
     const ids = Array.isArray(first.res.result) ? first.res.result : [];
     const items = ids.length ? await this._fetchBatches(ids, first.res.id, maxFetch, anon, onProgress) : [];

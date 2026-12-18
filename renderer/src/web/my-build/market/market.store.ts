@@ -82,6 +82,8 @@ export interface MarketRow {
   siteUrl: string;
   // What the results came from (to tell when they are stale).
   searchedWith: string;
+  // Signed in but the site took only the simple search (login expired or refused): shown as a warning.
+  fallback?: boolean;
   searchedAt: number;
 }
 
@@ -675,7 +677,9 @@ export class MarketStore {
     const sig = this.signature(row);
     const pk = this.planKey();
     this.update(key, (r) => ({ ...r, state: 'busy', error: '', retry: 0 }), pk);
-    const r = await bridge.price.market(league, { postBody, anonymousPostBody, pages: p.pages });
+    // Without runes the weights split into many explicit lines: if the site finds that too complex, the plain pseudo search (signed in) comes next.
+    const simplePostBody = p.ignoreRunes ? marketBodies({ ...row, weights: this.weights(row) }, price, p.listing, this.mins(row)).postBody : undefined;
+    const r = await bridge.price.market(league, { postBody, simplePostBody, anonymousPostBody, pages: p.pages });
     if (!r.ok) {
       if (r.code === 'login' || r.status === 401) void this.refreshAuth(true);
       this.update(key, (x) => ({ ...x, state: 'error', error: r.error, retry: r.retry ?? 0 }), pk);
@@ -693,7 +697,8 @@ export class MarketStore {
       searchedWith: sig,
       searchedAt: Date.now(),
     };
-    this.update(key, (x) => ({ ...x, state: 'done', ...saved }), pk);
+    this.update(key, (x) => ({ ...x, state: 'done', ...saved, fallback: !d.authenticated }), pk);
+    if (d.sessionExpired || !d.authenticated) void this.refreshAuth(true);
     this.saveLast(pk, key, saved);
     return true;
   }
