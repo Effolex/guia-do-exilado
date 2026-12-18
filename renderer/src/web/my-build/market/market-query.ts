@@ -886,3 +886,19 @@ export function itemSig(item: Pick<FollowItem, 'name' | 'base' | 'rarity' | 'mod
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
+
+// Totals under an item box, like the trade site's: sum of the weights, the resistances and attributes, and each
+// priority stat's value. `label` turns a stat into its name; zero values are left out.
+export function itemSummary(
+  stats: MarketStat[],
+  values: Record<string, number>,
+  lines: string[],
+  label: (s: MarketStat) => string,
+): { res: number; attrs: { str: number; dex: number; int: number }; stats: { label: string; value: number }[] } {
+  const res = pseudoValue('allRes', lines);
+  const attrs = { str: pseudoValue('str', lines), dex: pseudoValue('dex', lines), int: pseudoValue('int', lines) };
+  const out = stats
+    .filter((s) => s.enabled && !s.flag && (values[s.id] ?? 0) !== 0)
+    .map((s) => ({ label: label(s), value: Math.round(values[s.id] * 10) / 10 }));
+  return { res, attrs, stats: out };
+}

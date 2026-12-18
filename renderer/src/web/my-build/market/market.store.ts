@@ -69,6 +69,10 @@ export interface MarketResult {
   sockets?: number;
   // Maximum resistance the listing changes (counts in the cap of a BIS mix).
   maxRes?: ResSet;
+  // Value of each stat of the slot's list on this listing, the site's weighted "Sum:" and the lines the totals read.
+  vals?: Record<string, number>;
+  sum?: number | null;
+  lines?: string[];
   // Cost-benefit adjustment in points (priceAdjuster): shown as "90+7%".
   adj?: number;
 }
@@ -794,7 +798,7 @@ export class MarketStore {
       // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
       const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
       const pct = this.pctOf(row, values);
-      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods)]), maxRes: maxResOf([...explicit, ...text(ti.implicitMods)]), sockets: Array.isArray(ti.sockets) ? ti.sockets.length : 0 };
+      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, vals: Object.fromEntries(values), sum: siteSum(ti.pseudoMods), lines: [...explicit, ...text(ti.implicitMods), ...text(ti.runeMods)], res: itemRes([...explicit, ...text(ti.implicitMods)]), maxRes: maxResOf([...explicit, ...text(ti.implicitMods)]), sockets: Array.isArray(ti.sockets) ? ti.sockets.length : 0 };
     });
     const adj = priceAdjuster(out.map((x) => ({ score: x.pct, div: x.row.div })));
     for (const x of out) x.adj = adj(x.row.div);

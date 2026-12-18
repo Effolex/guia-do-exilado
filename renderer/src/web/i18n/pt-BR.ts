@@ -2845,4 +2845,10 @@ export const PT_BR: Record<string, string> = {
   'market.changed.text': 'O autor mudou o item de {slot} desde que você personalizou a lista de prioridade deste espaço.',
   'market.changed.new': 'Usar a nova ordem',
   'market.changed.keep': 'Manter a minha',
+  'market.foot.sum': 'Soma: {n} · nota {pct}%',
+  'market.foot.score': 'Nota {pct}%',
+  'market.foot.res': '+{n}% resistência total',
+  'market.foot.str': '+{n} total de Força',
+  'market.foot.dex': '+{n} total de Destreza',
+  'market.foot.int': '+{n} total de Inteligência',
 };

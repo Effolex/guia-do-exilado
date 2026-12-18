@@ -426,5 +426,18 @@ test('build mudou: impressão do item muda com linha, base ou prioridade; igual 
   assert.notEqual(q.itemSig(a), q.itemSig({ ...a, base: 'Heavy Belt' }));
 });
 
+test('totais da caixa do item: resistência total, atributos e valores da prioridade', () => {
+  const lines = ['+36% to Fire Resistance', '+27 to Intelligence', '+10% to all Elemental Resistances', '+5 to all Attributes'];
+  const stats = [
+    { id: 'pseudo.pseudo_total_resistance', pseudo: 'allRes', lines: [], enabled: true, target: 60 },
+    { id: 'explicit.es', pseudo: null, lines: ['135% increased Energy Shield'], enabled: true, target: 135 },
+    { id: 'explicit.flag', pseudo: null, lines: ['Has it'], enabled: true, flag: true, target: 0 },
+  ];
+  const s = q.itemSummary(stats, { 'pseudo.pseudo_total_resistance': 66, 'explicit.es': 135, 'explicit.flag': 1 }, lines, (x) => x.id);
+  assert.equal(s.res, 66);
+  assert.deepEqual(s.attrs, { str: 5, dex: 5, int: 32 });
+  assert.deepEqual(s.stats, [{ label: 'pseudo.pseudo_total_resistance', value: 66 }, { label: 'explicit.es', value: 135 }]);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

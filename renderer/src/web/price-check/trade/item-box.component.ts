@@ -40,6 +40,14 @@ import type { TipItem } from './price-tip';
             <hr />
           }
         }
+      @if (footer()?.length) {
+          <hr />
+          <div class="sec foot">
+            @for (f of footer(); track $index) {
+              <div class="ln k-foot">{{ f }}</div>
+            }
+          </div>
+        }
       </div>
     </div>
   `,
@@ -53,6 +61,15 @@ import type { TipItem } from './price-tip';
       font-family: var(--font-body);
       font-size: var(--fs-sm);
       overflow: hidden;
+    }
+    .foot .ln,
+    :host(.with-side) .foot .ln {
+      display: block;
+      color: #9d9384;
+      text-align: center;
+    }
+    .foot .ln:first-child {
+      color: #d6cdbf;
     }
     // With the player's own values: a left column beside every line (the icon makes room).
     :host(.with-side) .icon {
@@ -200,4 +217,6 @@ export class ItemBoxComponent {
   readonly tip = input.required<TipItem>();
   // Minha build › Mercado: per line text, the player's own item value shown on the left of that line.
   readonly side = input<Record<string, { text: string; cls: string }> | null>(null);
+  // Totals under the lines (Minha build › Mercado), like the trade site's "Sum:" and pseudo lines.
+  readonly footer = input<string[] | null>(null);
 }

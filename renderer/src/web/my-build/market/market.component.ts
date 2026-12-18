@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, itemSummary, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -70,7 +70,7 @@ export class MarketComponent implements OnInit {
     });
   });
   // The item box next to the name under the mouse, like the gear grid.
-  protected readonly hover = signal<{ tip: TipItem; left: number; top: number; slot?: string } | null>(null);
+  protected readonly hover = signal<{ tip: TipItem; left: number; top: number; slot?: string; foot?: string[] | null } | null>(null);
 
   protected readonly prefs = this.store.prefs;
   protected readonly row = this.store.current;
@@ -243,6 +243,25 @@ export class MarketComponent implements OnInit {
     return out;
   }
 
+  // Under a listing's box: the weighted sum, the score, total resistance and attributes, and each priority stat.
+  protected footerOf(slot: string, res: MarketResult): string[] | null {
+    const row = this.store.rows().find((x) => x.key === slot);
+    if (!row || !res.vals) return null;
+    const sum = itemSummary(row.stats, res.vals, res.lines ?? [], (s) => this.statName(s));
+    const out = [res.sum != null ? this.i18n.t('market.foot.sum', { n: this.num(res.sum), pct: res.pct }) : this.i18n.t('market.foot.score', { pct: res.pct })];
+    if (sum.res) out.push(this.i18n.t('market.foot.res', { n: this.num(sum.res) }));
+    for (const [k, v] of Object.entries(sum.attrs)) if (v) out.push(this.i18n.t('market.foot.' + k, { n: this.num(v) }));
+    // The total resistance is already the line above.
+    for (const st of sum.stats) if (st.label !== this.i18n.t('market.pseudo.allRes')) out.push(`${st.label}: ${this.num(st.value)}`);
+    return out;
+  }
+
+  // A stat by name only ("Total life", "% increased Armour"), for the totals under a box.
+  private statName(s: MarketRow['stats'][number]): string {
+    if (s.pseudo) return this.i18n.t('market.pseudo.' + s.pseudo);
+    return (s.label || s.lines[0] || s.id).replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/^\+?#%? ?(to )?/i, '').trim();
+  }
+
   protected adjText(adj: number | undefined): string {
     const a = Math.round(adj ?? 0);
     return a > 0 ? `+${a}` : a < 0 ? `${a}` : '±0';
@@ -373,14 +392,14 @@ export class MarketComponent implements OnInit {
     return r.state === 'done' && r.searchedWith !== this.store.signature(r);
   }
 
-  protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent, slot?: string): void {
+  protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent, slot?: string, res?: MarketResult): void {
     if (!tip) return;
     const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     const width = slot ? 480 : 400;
     const roomRight = window.innerWidth - rect.right - 12;
     const left = roomRight >= width ? rect.right + 10 : Math.max(8, rect.left - width - 10);
     const top = Math.max(8, Math.min(rect.top, window.innerHeight - 420));
-    this.hover.set({ tip, left, top, slot });
+    this.hover.set({ tip, left, top, slot, foot: slot && res ? this.footerOf(slot, res) : null });
   }
 
   protected hideTip(): void {

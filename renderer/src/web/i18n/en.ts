@@ -2846,4 +2846,10 @@ export const EN: Record<string, string> = {
   'market.changed.text': 'The author changed the {slot} item since you customised the priority list of this slot.',
   'market.changed.new': 'Use the new order',
   'market.changed.keep': 'Keep mine',
+  'market.foot.sum': 'Sum: {n} · score {pct}%',
+  'market.foot.score': 'Score {pct}%',
+  'market.foot.res': '+{n}% total Resistance',
+  'market.foot.str': '+{n} total to Strength',
+  'market.foot.dex': '+{n} total to Dexterity',
+  'market.foot.int': '+{n} total to Intelligence',
 };
