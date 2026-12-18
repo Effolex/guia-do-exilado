@@ -36,6 +36,7 @@ import {
   craftRanges,
   listingValues,
   statRange,
+  uniqueRange,
   buildScore,
   canExact,
   customStat,
@@ -366,7 +367,8 @@ export class MarketStore {
 
   rangeOf(row: MarketRow): (s: MarketStat) => StatRange | null {
     const map = this.ranges().get(this.categoryOf(row));
-    return (s) => (map ? statRange(s, map) : null);
+    // A unique keeps its own ranges (the class ranges are for rares).
+    return (s) => uniqueRange(row.item, s) ?? (map ? statRange(s, map) : null);
   }
 
   private mode(): WeightMode {

@@ -73,11 +73,19 @@ function cleanItem(i) {
     rarity: str(i.rarity),
     mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
+    ...(cleanRanges(i.lineRanges) ? { lineRanges: cleanRanges(i.lineRanges) } : {}),
     ...(Array.isArray(i.runes) ? { runes: list(i.runes, 8).filter((m) => typeof m === 'string').map((m) => str(m)) } : {}),
     ...(int(i.sockets) > 0 ? { sockets: Math.min(6, int(i.sockets)) } : {}),
     ...(/^(weapon|armour|accessory)\.[a-z]+$/.test(str(i.category)) ? { category: str(i.category) } : {}),
     ...(cleanPriority(i.priority) ? { priority: cleanPriority(i.priority) } : {}),
   };
+}
+
+function cleanRanges(v) {
+  if (!isObj(v)) return null;
+  const out = {};
+  for (const [k, r] of Object.entries(v).slice(0, 24)) if (isObj(r) && Number.isFinite(r.min) && Number.isFinite(r.max)) out[str(k)] = { min: r.min, max: r.max };
+  return Object.keys(out).length ? out : null;
 }
 
 // Stat priority from the source (Maxroll): ids and item lines only.

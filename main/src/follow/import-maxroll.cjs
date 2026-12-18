@@ -90,11 +90,33 @@ function fillRanges(lines, rolled) {
   });
 }
 
-function modTexts(group) {
+// Range of a line with "(lo-hi)" parts: averages of the lows and of the highs ("(1-2) to (3-4)" → 2..3).
+function lineRange(template) {
+  const lows = [];
+  const highs = [];
+  for (const m of String(template).matchAll(RE_RANGE)) {
+    const [a, b] = [Number(m[1]), Number(m[2])].sort((x, y) => x - y);
+    lows.push(a);
+    highs.push(b);
+  }
+  if (!lows.length) return null;
+  const avg = (v) => v.reduce((x, y) => x + y, 0) / v.length;
+  return { min: avg(lows), max: avg(highs) };
+}
+
+function modTexts(group, ranges) {
   const out = [];
   for (const [modId, rolled] of Object.entries(group || {})) {
     const lines = common.modLinesById(modId);
-    if (lines) out.push(...fillRanges(lines, rolled));
+    if (!lines) continue;
+    const filled = fillRanges(lines, rolled);
+    if (ranges)
+      filled.forEach((line, i) => {
+        const r = lineRange(lines[i]);
+        // A roll stored negative ("-5% to all Maximum ...") against a positive list range: the range goes negative too.
+        if (r) ranges[line] = r.min >= 0 && /(^|\s)-\d/.test(line) ? { min: -r.max, max: -r.min } : r;
+      });
+    out.push(...filled);
   }
   return out;
 }
@@ -145,8 +167,9 @@ function categoryOfBase(baseId) {
 function itemOf(it) {
   const unique = it?.unique ? common.uniqueById(it.unique) : null;
   const name = it?.name && it.name !== PLACEHOLDER_ITEM_NAME ? String(it.name) : unique?.name || '';
-  const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit)];
-  const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
+  const lineRanges = {};
+  const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit, lineRanges)];
+  const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g], lineRanges));
   return {
     name,
     base: unique?.base || '',
@@ -154,6 +177,7 @@ function itemOf(it) {
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
     ...(categoryOfBase(it?.base) ? { category: categoryOfBase(it?.base) } : {}),
+    ...(unique && Object.keys(lineRanges).length ? { lineRanges } : {}),
   };
 }
 

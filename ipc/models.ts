@@ -99,6 +99,8 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Roll range of each rolled line (Maxroll: the mod list's "(30-34)"), by line text; for uniques' 100%.
+  lineRanges?: Record<string, { min: number; max: number }>;
   // Rune lines (PoB "{rune}"), kept out of `mods`: runes are swapped freely.
   runes?: string[];
   // Rune sockets the item has.

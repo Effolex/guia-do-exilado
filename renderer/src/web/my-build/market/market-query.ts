@@ -307,10 +307,12 @@ export function craftLineRange(text: string): { key: string; min: number; max: n
 }
 
 // Lowest and highest roll per line key over every tier of the class (prefixes and suffixes only).
-export function craftRanges(mods: { en?: string; gen?: number }[]): Map<string, StatRange> {
+// Tiers above `ilvl` (an item level the market sells; 82 is the top of rare drops) are left out.
+export function craftRanges(mods: { en?: string; gen?: number; lvl?: number }[], ilvl = 82): Map<string, StatRange> {
   const out = new Map<string, StatRange>();
   for (const m of mods) {
     if ((m.gen !== 1 && m.gen !== 2) || typeof m.en !== 'string') continue;
+    if (typeof m.lvl === 'number' && m.lvl > ilvl) continue;
     for (const line of m.en.split(/\n/)) {
       const r = craftLineRange(line);
       if (!r) continue;
@@ -325,14 +327,23 @@ const PSEUDO_KEY: Partial<Record<PseudoKind, string>> = Object.fromEntries(Objec
 const lineKey = (line: string) => tradeKeyOf(line.replace(/[+-]?\d+(?:\.\d+)?/g, '#'));
 
 // A stat's range on this class: its own line, or for a pseudo total the mods that add to it (up to three suffixes of resistance).
+// Highest pseudo total a rare of the class can roll: its explicit lines that add to it, at most 3 suffixes
+// (resistances and attributes are suffixes), "all" mods counting once per element they give.
+function pseudoMax(kind: PseudoKind, ranges: Map<string, StatRange>): number {
+  const top = (key: string) => ranges.get(key)?.max ?? 0;
+  const parts = PSEUDO_PARTS[kind].map(([key, mult]) => top(key) * mult).filter((v) => v > 0);
+  if (!parts.length) return 0;
+  // One mod per line kind, the three biggest (a rare has 3 suffixes; life, mana and speed are a single mod).
+  return parts
+    .sort((a, b) => b - a)
+    .slice(0, kind === 'life' || kind === 'mana' || kind === 'move' ? 1 : 3)
+    .reduce((a, b) => a + b, 0);
+}
+
 export function statRange(s: MarketStat, ranges: Map<string, StatRange>): StatRange | null {
-  if (s.pseudo === 'eleRes' || s.pseudo === 'allRes') {
-    const best = Math.max(...['fire', 'cold', 'lightning', ...(s.pseudo === 'allRes' ? ['chaos'] : [])].map((k) => ranges.get(PSEUDO_KEY[k as PseudoKind] ?? '')?.max ?? 0));
-    return best > 0 ? { min: 0, max: best * 3 } : null;
-  }
   if (s.pseudo) {
-    const r = ranges.get(PSEUDO_KEY[s.pseudo] ?? '');
-    return r ? { min: 0, max: r.max } : null;
+    const max = pseudoMax(s.pseudo, ranges);
+    return max > 0 ? { min: 0, max } : null;
   }
   for (const line of s.lines) {
     const r = ranges.get(lineKey(line));
@@ -757,4 +768,14 @@ export function balanceRunes(total: ResSet, count: number): { add: Record<'fire'
     after[el] += RES_RUNES[el].value;
   }
   return { add, after, used };
+}
+
+// A unique's own roll range of a stat (the source's "(30-34)" before it was rolled), when the source gives it.
+export function uniqueRange(item: Pick<FollowItem, 'rarity' | 'lineRanges'>, s: MarketStat): StatRange | null {
+  if (item.rarity !== 'unique' || !item.lineRanges) return null;
+  for (const line of s.lines) {
+    const r = item.lineRanges[line];
+    if (r && r.max > r.min) return r;
+  }
+  return null;
 }

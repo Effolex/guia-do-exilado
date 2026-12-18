@@ -196,12 +196,12 @@ test('faixa do jogo: ranges do poe2db, peso pela faixa e curva perto do máximo'
   const life = { id: 'pseudo.pseudo_total_life', lines: [], pseudo: 'life', target: 100, enabled: true, required: false, hashes: [] };
   const res = { id: 'pseudo.pseudo_total_resistance', lines: [], pseudo: 'allRes', target: 60, enabled: true, required: false, hashes: [] };
   assert.deepEqual(q.statRange(life, ranges), { min: 0, max: 174 });
-  assert.deepEqual(q.statRange(res, ranges), { min: 0, max: 135 });
+  assert.deepEqual(q.statRange(res, ranges), { min: 0, max: 55 });
   const stats = [life, res];
   const rangeOf = (s) => q.statRange(s, ranges);
   const w = q.statWeights(stats, 'range', rangeOf);
   assert.equal(w.get('pseudo.pseudo_total_life'), Math.round((200 / 174) * 1000) / 1000);
-  const top = q.scoreValues(new Map([['pseudo.pseudo_total_life', 174], ['pseudo.pseudo_total_resistance', 135]]), stats, 'range', rangeOf);
+  const top = q.scoreValues(new Map([['pseudo.pseudo_total_life', 174], ['pseudo.pseudo_total_resistance', 55]]), stats, 'range', rangeOf);
   assert.equal(top, q.buildScore(stats));
   const half = q.scoreValues(new Map([['pseudo.pseudo_total_life', 87]]), stats, 'range', rangeOf);
   assert.equal(half, 200 * 0.375);
@@ -315,6 +315,28 @@ test('balanço de runas: Greater 18% onde mais falta, sem passar do cap à toa',
   assert.deepEqual(b.add, { fire: 0, cold: 2, lightning: 1 });
   assert.deepEqual(b.after, { fire: 75, cold: 76, lightning: 78, chaos: 0 });
   assert.equal(q.balanceRunes({ fire: 80, cold: 75, lightning: 90, chaos: 0 }, 4).used, 0);
+});
+
+test('faixas: total pelo máximo de 3 sufixos, ilvl e faixa própria do único', () => {
+  const ranges = q.craftRanges([
+    { gen: 2, lvl: 1, en: '+(6—10)% to Fire Resistance' },
+    { gen: 2, lvl: 70, en: '+(41—45)% to Fire Resistance' },
+    { gen: 2, lvl: 70, en: '+(41—45)% to Cold Resistance' },
+    { gen: 2, lvl: 70, en: '+(41—45)% to Lightning Resistance' },
+    { gen: 2, lvl: 60, en: '+(23—27)% to Chaos Resistance' },
+    { gen: 2, lvl: 80, en: '+(10—15)% to all Elemental Resistances' },
+    { gen: 1, lvl: 83, en: '+(175—199) to maximum Life' },
+    { gen: 1, lvl: 75, en: '+(150—174) to maximum Life' },
+  ]);
+  assert.deepEqual(ranges.get('# to maximum life'), { min: 150, max: 174 });
+  const st = (pseudo) => ({ id: pseudo, lines: [], pseudo, target: 1, enabled: true, hashes: [] });
+  assert.deepEqual(q.statRange(st('fire'), ranges), { min: 0, max: 60 });
+  assert.deepEqual(q.statRange(st('allRes'), ranges), { min: 0, max: 135 });
+  assert.deepEqual(q.statRange(st('life'), ranges), { min: 0, max: 174 });
+  const brass = { rarity: 'unique', lineRanges: { '550% increased Armour': { min: 450, max: 550 } } };
+  const armour = { id: 'x', lines: ['550% increased Armour'], pseudo: null, target: 550, enabled: true, hashes: [] };
+  assert.deepEqual(q.uniqueRange(brass, armour), { min: 450, max: 550 });
+  assert.equal(q.uniqueRange({ rarity: 'rare', lineRanges: brass.lineRanges }, armour), null);
 });
 
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
