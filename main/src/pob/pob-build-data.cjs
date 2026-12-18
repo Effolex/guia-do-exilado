@@ -159,14 +159,22 @@ function parseItem(body) {
   const twoLines = (rarity === 'rare' || rarity === 'unique') && lines[i] && !ITEM_META.test(lines[i]) && !ITEM_FLAGS.test(lines[i]);
   const base = twoLines ? lines[i++] : name;
   let implicitCount = 0;
-  const mods = [];
+  let sockets = 0;
+  const raw = [];
   for (; i < lines.length; i++) {
     const l = lines[i];
     const imp = /^Implicits:\s*(\d+)/i.exec(l);
+    const sk = /^Sockets:\s*(.*)$/i.exec(l);
+    if (sk) sockets = (sk[1].match(/S/gi) || []).length;
     if (imp) implicitCount = Number(imp[1]);
-    else if (!ITEM_META.test(l) && !ITEM_FLAGS.test(l)) mods.push(stripModTags(l));
+    else if (!ITEM_META.test(l) && !ITEM_FLAGS.test(l)) raw.push({ text: stripModTags(l), rune: /^\{[^}]*\brune\b[^}]*\}/i.test(l) });
   }
-  return { name, base, rarity, mods: mods.filter(Boolean), implicitCount: Math.min(implicitCount, mods.length) };
+  // Rune lines apart: the player swaps runes freely, so they are not part of the item's own lines.
+  const kept = raw.filter((m) => m.text);
+  const mods = kept.filter((m) => !m.rune).map((m) => m.text);
+  const runes = kept.filter((m) => m.rune).map((m) => m.text);
+  const implicits = kept.slice(0, Math.min(implicitCount, kept.length)).filter((m) => !m.rune).length;
+  return { name, base, rarity, mods, implicitCount: implicits, ...(runes.length ? { runes } : {}), ...(sockets ? { sockets } : {}) };
 }
 
 function parseItems(xml) {

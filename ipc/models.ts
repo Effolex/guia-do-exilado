@@ -99,6 +99,10 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Rune lines (PoB "{rune}"), kept out of `mods`: runes are swapped freely.
+  runes?: string[];
+  // Rune sockets the item has.
+  sockets?: number;
   // Trade category ("armour.shield") when the source names the item class but not the base (Maxroll rares).
   category?: string;
   // Stat priority the source gives (Maxroll "Required" / "Optional"), in order.

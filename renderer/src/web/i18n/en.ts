@@ -2825,4 +2825,6 @@ export const EN: Record<string, string> = {
   'market.sort.cell': 'Score {pct}% · value {adj} (cheaper or dearer than usual for this score in this search)',
   'market.side.mine': 'mine {v}',
   'market.side.none': 'new',
+  'market.rune.fits': 'Filled with {runes}: {used} of {sockets} sockets',
+  'market.rune.short': 'Not enough sockets: {runes} needs {used}, the items have {sockets}',
 };

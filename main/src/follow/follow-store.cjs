@@ -73,6 +73,8 @@ function cleanItem(i) {
     rarity: str(i.rarity),
     mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
+    ...(Array.isArray(i.runes) ? { runes: list(i.runes, 8).filter((m) => typeof m === 'string').map((m) => str(m)) } : {}),
+    ...(int(i.sockets) > 0 ? { sockets: Math.min(6, int(i.sockets)) } : {}),
     ...(/^(weapon|armour|accessory)\.[a-z]+$/.test(str(i.category)) ? { category: str(i.category) } : {}),
     ...(cleanPriority(i.priority) ? { priority: cleanPriority(i.priority) } : {}),
   };

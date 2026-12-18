@@ -736,3 +736,8 @@ app-item-box.cmp {
 .hover-tip:has(app-item-box.cmp) {
   width: 480px;
 }
+
+.combo .bis .rune {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+}

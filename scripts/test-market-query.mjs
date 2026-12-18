@@ -302,5 +302,13 @@ test('BIS: custo-benefício é a média dos ajustes dos anúncios e só muda a o
   assert.equal(q.sortCombos(combos, true)[0].adj, 4);
 });
 
+test('runas: quantas runas de 18% fecham o cap e se cabem nos encaixes', () => {
+  const f = q.runeFill({ fire: 75, cold: 50, lightning: 70, chaos: 0 }, 2);
+  assert.deepEqual(f.need.map((n) => [n.el, n.runes]), [['cold', 2], ['lightning', 1]]);
+  assert.equal(f.used, 3);
+  assert.equal(f.fits, false);
+  assert.equal(q.runeFill({ fire: 80, cold: 75, lightning: 76, chaos: 0 }, 0).need.length, 0);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

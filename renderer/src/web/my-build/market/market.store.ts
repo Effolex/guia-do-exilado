@@ -55,8 +55,10 @@ export interface MarketResult {
   score: number;
   pct: number;
   fromSite: boolean;
-  // Resistances the listing gives (runes included: what the character would get).
+  // Resistances the listing gives without its runes (runes are swapped freely; see the rune hint of the BIS).
   res?: ResSet;
+  // Rune sockets of the listing.
+  sockets?: number;
   // Cost-benefit adjustment in points (priceAdjuster): shown as "90+7%".
   adj?: number;
 }
@@ -712,7 +714,7 @@ export class MarketStore {
       // The site's sum picks and orders what comes; the app's score (curve near the top roll) ranks it.
       const values = listingValues({ all, explicit }, row.stats, this.hashOfLine);
       const pct = this.pctOf(row, values);
-      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods), ...text(ti.runeMods)]) };
+      return { row: listing[i], score: pct, pct, fromSite: siteSum(ti.pseudoMods) != null, res: itemRes([...explicit, ...text(ti.implicitMods)]), sockets: Array.isArray(ti.sockets) ? ti.sockets.length : 0 };
     });
     const adj = priceAdjuster(out.map((x) => ({ score: x.pct, div: x.row.div })));
     for (const x of out) x.adj = adj(x.row.div);

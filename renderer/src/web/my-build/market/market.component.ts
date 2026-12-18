@@ -14,7 +14,8 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, statPriority, RES_KEYS, RES_RUNES, runeFill, type Combo, type ResSet } from './market-query';
+import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
 // One trade category per option (Shields, Tower Shields... are the same category).
@@ -246,6 +247,24 @@ export class MarketComponent implements OnInit {
   protected adjText(adj: number | undefined): string {
     const a = Math.round(adj ?? 0);
     return a > 0 ? `+${a}` : a < 0 ? `${a}` : '±0';
+  }
+
+  // Rune sockets of the mix: the listing's own, or what its kind of item usually has when it has none.
+  protected socketsOf(c: Combo<MarketResult>): number {
+    return c.picks.reduce((a, p) => {
+      if (p.item.sockets) return a + p.item.sockets;
+      const cat = this.store.rows().find((x) => x.key === p.slot)?.category ?? '';
+      const cls = Object.entries(CLASSES).find(([, v]) => v === cat)?.[0] ?? '';
+      return a + baseRuneSockets(cls);
+    }, 0);
+  }
+
+  protected runeText(c: Combo<MarketResult>): { text: string; ok: boolean } | null {
+    const sockets = this.socketsOf(c);
+    const fill = runeFill(c.total, sockets);
+    if (!fill.need.length) return null;
+    const parts = fill.need.map((n) => `${n.runes}× ${RES_RUNES[n.el].name} (+${RES_RUNES[n.el].value}%)`).join(' + ');
+    return { text: this.i18n.t(fill.fits ? 'market.rune.fits' : 'market.rune.short', { runes: parts, used: fill.used, sockets }), ok: fill.fits };
   }
 
   protected openAll(n: number): void {

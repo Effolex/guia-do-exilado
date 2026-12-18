@@ -2824,4 +2824,6 @@ export const PT_BR: Record<string, string> = {
   'market.sort.cell': 'Nota {pct}% · custo-benefício {adj} (mais barato ou mais caro que o normal para essa nota nesta busca)',
   'market.side.mine': 'meu {v}',
   'market.side.none': 'novo',
+  'market.rune.fits': 'Completa com {runes}: {used} de {sockets} encaixes',
+  'market.rune.short': 'Faltam encaixes: {runes} pede {used}, os itens têm {sockets}',
 };

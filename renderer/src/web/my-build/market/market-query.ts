@@ -728,3 +728,19 @@ export function sortCombos<T>(list: Combo<T>[], value: boolean): Combo<T>[] {
   const key = (c: Combo<T>) => c.capped + (value ? c.adj : 0);
   return [...list].sort((a, b) => key(b) - key(a) || a.over - b.over || b.pct - a.pct || (a.div ?? Infinity) - (b.div ?? Infinity));
 }
+
+// Resistance runes (data/augments.json, armour): the best one per element closes what the mix lacks up to 75%.
+export const RES_RUNES: Record<'fire' | 'cold' | 'lightning', { name: string; value: number }> = {
+  fire: { name: 'Greater Desert Rune', value: 18 },
+  cold: { name: 'Greater Glacial Rune', value: 18 },
+  lightning: { name: 'Greater Storm Rune', value: 18 },
+};
+
+// Runes to reach the cap: what each element lacks, how many runes that takes and how many sockets the new items have.
+export function runeFill(total: ResSet, sockets: number): { need: { el: 'fire' | 'cold' | 'lightning'; runes: number; lack: number }[]; used: number; fits: boolean } {
+  const need = (['fire', 'cold', 'lightning'] as const)
+    .map((el) => ({ el, lack: Math.max(0, Math.ceil(RES_CAP - total[el])), runes: Math.ceil(Math.max(0, RES_CAP - total[el]) / RES_RUNES[el].value) }))
+    .filter((n) => n.runes > 0);
+  const used = need.reduce((a, n) => a + n.runes, 0);
+  return { need, used, fits: used <= sockets };
+}

@@ -468,6 +468,9 @@
                   </span>
                 }
                 <span class="muted small">{{ 'market.combo.over' | t: { n: c.over } }}</span>
+                @if (runeText(c); as rt) {
+                  <span class="rune" [class.lvl-ok]="rt.ok" [class.lvl-warn]="!rt.ok">{{ rt.text }}</span>
+                }
               </div>
             </li>
           } @empty {
