@@ -321,7 +321,7 @@
                 }
                 · {{ (r.authenticated ? 'market.rank.site' : 'market.rank.app') | t }}
                 @if (r.fallback) {
-                  · <span class="lvl-warn" [title]="'market.fallback.d' | t">{{ 'market.fallback' | t }}</span>
+                  · <span class="lvl-warn" [title]="('market.fallback.d' | t) + (r.fallbackReason ? ' (' + r.fallbackReason + ')' : '')">{{ 'market.fallback' | t }}</span>
                 }
                 @if (stale(r)) {
                   · <span class="lvl-warn">{{ 'market.stale' | t }}</span>

@@ -63,6 +63,8 @@ export interface MarketSearchResult {
   authenticated: boolean;
   usedAnonymousFallback: boolean;
   sessionExpired: boolean;
+  // Why the weighted search was not used: 'signed-out', 'expired' or the site's message.
+  fallbackReason?: string;
   league: string;
 }
 

@@ -751,13 +751,21 @@ class TradeClient {
     if (!postBody && !anonymousPostBody) throw new TradeError(tr('A busca veio vazia.', 'The search came out empty.'), { status: 400 });
     const maxFetch = Math.max(1, Math.min(MARKET_MAX_PAGES, Number(pages) || 2)) * 10;
     let first = await this._firstUpgradeSearch(league, postBody, anonymousPostBody, false);
-    if (first.usedAnonymousFallback && !first.sessionExpired && simplePostBody) {
-      try {
-        const { res, body } = await this._upgradeSearch(league, structuredClone(simplePostBody), false, false);
-        first = { res, body, useAuth: true, usedAnonymousFallback: false, sessionExpired: false };
-        this.log('mercado: busca completa complexa, usada a simplificada com login', {});
-      } catch {
-        /* keeps the signed-out result */
+    // The login check can say "signed out" while the saved cookie still signs requests: then the weighted
+    // search is tried signed in (full, then with the site's totals) before keeping the simple one.
+    let reason = first.useAuth ? '' : first.sessionExpired ? 'expired' : 'signed-out';
+    if (!first.useAuth && !first.sessionExpired && postBody && (await this.hasLogin())) {
+      for (const [b, what] of [[postBody, 'completa'], [simplePostBody, 'simplificada']]) {
+        if (!b) continue;
+        try {
+          const { res, body } = await this._upgradeSearch(league, structuredClone(b), false, false);
+          first = { res, body, useAuth: true, usedAnonymousFallback: false, sessionExpired: false };
+          this.log('mercado: soma ponderada com login', { busca: what });
+          break;
+        } catch (err) {
+          this.log('mercado: soma ponderada recusada', { busca: what, status: err?.status, msg: String(err?.message || '').slice(0, 80) });
+          reason = String(err?.message || reason).slice(0, 160);
+        }
       }
     }
     const anon = !first.useAuth;
@@ -771,6 +779,7 @@ class TradeClient {
       authenticated: first.useAuth,
       usedAnonymousFallback: first.usedAnonymousFallback,
       sessionExpired: first.sessionExpired,
+      fallbackReason: first.useAuth ? '' : reason,
       league,
     };
   }

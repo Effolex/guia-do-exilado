@@ -85,6 +85,7 @@ export interface MarketRow {
   searchedWith: string;
   // Signed in but the site took only the simple search (login expired or refused): shown as a warning.
   fallback?: boolean;
+  fallbackReason?: string;
   searchedAt: number;
 }
 
@@ -701,7 +702,7 @@ export class MarketStore {
       searchedWith: sig,
       searchedAt: Date.now(),
     };
-    this.update(key, (x) => ({ ...x, state: 'done', ...saved, fallback: !d.authenticated }), pk);
+    this.update(key, (x) => ({ ...x, state: 'done', ...saved, fallback: !d.authenticated, fallbackReason: d.fallbackReason ?? '' }), pk);
     if (d.sessionExpired || !d.authenticated) void this.refreshAuth(true);
     this.saveLast(pk, key, saved);
     return true;
