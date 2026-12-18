@@ -407,8 +407,13 @@ export class MarketComponent implements OnInit {
     if (r.siteUrl) void bridge.files.openExternal(tradeSiteUrl(r.siteUrl, this.data.namesMode()));
   }
 
-  protected whisper(res: MarketResult): void {
-    if (res.row.whisper) bridge.price.whisper(res.row.whisper);
+  // Typed in the game chat when the game is open, and always copied: Ctrl+V in the chat works when typing fails.
+  protected async whisper(res: MarketResult): Promise<void> {
+    const text = res.row.whisper;
+    if (!text) return;
+    bridge.price.whisper(text);
+    const copied = await bridge.clipboard.write(text).catch(() => false);
+    this.travelMsg.set({ id: res.row.id, text: this.i18n.t(copied ? 'market.whisper.copied' : 'market.whisper.sent', { ign: res.row.ign || res.row.account }) });
   }
 
   protected async travel(res: MarketResult): Promise<void> {

@@ -2831,4 +2831,6 @@ export const EN: Record<string, string> = {
   'market.rune.balance.d': 'How many rune sockets you want to use for resistance. The app places Greater runes (18%) where they are missing the most up to 75%. An item with no rune can get one if not corrupted. Empty = off.',
   'market.rune.with': 'With runes',
   'market.rune.used': '{used} of {sockets} sockets',
+  'market.whisper.copied': 'Whisper to {ign} sent to the game chat and copied (if it did not show in game, paste it with Ctrl+V in the chat).',
+  'market.whisper.sent': 'Whisper to {ign} sent to the game chat.',
 };

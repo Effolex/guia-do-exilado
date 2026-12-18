@@ -2830,4 +2830,6 @@ export const PT_BR: Record<string, string> = {
   'market.rune.balance.d': 'Quantos encaixes de runa você quer usar em resistência. O app coloca runas Greater (18%) onde mais faltam até 75%. Item sem runa pode receber se não estiver corrompido. Vazio = desligado.',
   'market.rune.with': 'Com runas',
   'market.rune.used': '{used} de {sockets} encaixes',
+  'market.whisper.copied': 'Sussurro para {ign} enviado ao chat do jogo e copiado (se não apareceu no jogo, cole com Ctrl+V no chat).',
+  'market.whisper.sent': 'Sussurro para {ign} enviado ao chat do jogo.',
 };
