@@ -78,7 +78,7 @@ import type { TipItem } from './price-tip';
     // Only the mod lines get the left column; properties, requirements and the like stay centred across the box.
     :host(.with-side) .ln {
       display: grid;
-      grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
       gap: 10px;
       align-items: baseline;
     }

@@ -902,3 +902,33 @@ export function itemSummary(
     .map((s) => ({ label: label(s), value: Math.round(values[s.id] * 10) / 10 }));
   return { res, attrs, stats: out };
 }
+
+// Short form of a mod line for the narrow "my item" column; still readable ("+12% all Elem Res", "10% inc MS").
+const SHORT: [RegExp, string][] = [
+  [/all Elemental Resistances/gi, 'all Elem Res'],
+  [/Elemental Resistances?/gi, 'Elem Res'],
+  [/ Resistances?/gi, ' Res'],
+  [/Maximum Elemental/gi, 'Max Elem'],
+  [/Maximum/gi, 'Max'],
+  [/maximum/g, 'max'],
+  [/Movement Speed/gi, 'MS'],
+  [/Critical Hit Chance/gi, 'Crit'],
+  [/Critical Hits?/gi, 'Crits'],
+  [/Critical Damage Bonus/gi, 'Crit Dmg'],
+  [/Attack Speed/gi, 'Atk Speed'],
+  [/Energy Shield/gi, 'ES'],
+  [/Evasion Rating/gi, 'Evasion'],
+  [/ and /g, ' & '],
+  [/increased/g, 'inc'],
+  [/reduced/g, 'red'],
+  [/Damage/g, 'Dmg'],
+  [/Physical/g, 'Phys'],
+  [/Lightning/g, 'Light'],
+  [/Intelligence/g, 'Int'],
+  [/Dexterity/g, 'Dex'],
+  [/Strength/g, 'Str'],
+  [/ to (?=[A-Za-z])/g, ' '],
+];
+export function shortLine(line: string): string {
+  return SHORT.reduce((t, [re, to]) => t.replace(re, to), line).replace(/\s+/g, ' ').trim();
+}

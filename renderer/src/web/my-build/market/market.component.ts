@@ -14,7 +14,7 @@ import type { TipItem } from '../../price-check/trade/price-tip';
 import { timeAgo } from '../../price-check/trade/listing-rows';
 import { IconComponent } from '../../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../../ui/select.component';
-import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, itemSummary, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
+import { MARKET_CURRENCIES, MARKET_LISTINGS, type MarketCurrency, type MarketListing, canExact, customStat, hasEleRes, itemSummary, shortLine, statPriority, RES_KEYS, RES_RUNES, balanceRunes, otherSourcesOf, ownLines, runeFill, type Combo, type ResSet } from './market-query';
 import { CLASS_TO_CATEGORY as CLASSES, baseRuneSockets } from '../../price-check/filters/item-classes';
 import { type MarketResult, type MarketRow, MarketStore } from './market.store';
 
@@ -238,7 +238,7 @@ export class MarketComponent implements OnInit {
     }
     free.forEach((t, i) => {
       const mineLines = i === free.length - 1 ? lost.slice(i) : lost.slice(i, i + 1);
-      if (mineLines.length) out[t] = { text: mineLines.join(' · '), cls: 'lost' };
+      if (mineLines.length) out[t] = { text: mineLines.map(shortLine).join(' · '), cls: 'lost' };
     });
     return out;
   }
@@ -405,7 +405,7 @@ export class MarketComponent implements OnInit {
   protected hoverTip(tip: TipItem | null | undefined, ev: MouseEvent, slot?: string, res?: MarketResult): void {
     if (!tip) return;
     const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = slot ? 480 : 400;
+    const width = slot ? 560 : 400;
     const roomRight = window.innerWidth - rect.right - 12;
     const left = roomRight >= width ? rect.right + 10 : Math.max(8, rect.left - width - 10);
     const top = Math.max(8, Math.min(rect.top, window.innerHeight - 420));

@@ -414,6 +414,10 @@
   app-item-box {
     max-width: 420px;
     margin: 0 auto;
+    // With my item beside each line, the box takes the free width.
+    &.cmp {
+      max-width: 620px;
+    }
   }
 }
 
@@ -734,7 +738,7 @@ app-item-box.cmp {
   }
 }
 .hover-tip:has(app-item-box.cmp) {
-  width: 480px;
+  width: 560px;
 }
 
 .combo .bis .rune {

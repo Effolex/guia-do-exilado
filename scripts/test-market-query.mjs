@@ -439,5 +439,13 @@ test('totais da caixa do item: resistência total, atributos e valores da priori
   assert.deepEqual(s.stats, [{ label: 'pseudo.pseudo_total_resistance', value: 66 }, { label: 'explicit.es', value: 135 }]);
 });
 
+test('abreviação clara das linhas do meu item', () => {
+  assert.equal(q.shortLine('+12% to all Elemental Resistances'), '+12% all Elem Res');
+  assert.equal(q.shortLine('10% increased Movement Speed'), '10% inc MS');
+  assert.equal(q.shortLine('114% increased Armour and Evasion'), '114% inc Armour & Evasion');
+  assert.equal(q.shortLine('+13% to Chaos Resistance'), '+13% Chaos Res');
+  assert.equal(q.shortLine('-6% to all Maximum Elemental Resistances'), '-6% all Max Elem Res');
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);
