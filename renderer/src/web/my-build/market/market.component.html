@@ -130,6 +130,11 @@
         <article class="card panel">
           <header class="rh">
             <span class="slot">{{ slotName(r.key) }}</span>
+            @if (store.isOverridden(r.key)) {
+              <span class="chip ov">{{ 'market.paste.on' | t }} <button type="button" class="x" [title]="'market.paste.off.d' | t" (click)="store.setOverride(r.key, null)">{{ 'market.paste.off' | t }}</button></span>
+            } @else {
+              <button type="button" class="btn small ghost" [title]="'market.paste.d' | t" (click)="pasteOpen.set(true); pasteError.set(false)"><app-icon name="paste" [size]="14" /> {{ 'market.paste' | t }}</button>
+            }
             <label class="switch cmb" [title]="'market.combo.add.d' | t">
               <input type="checkbox" [checked]="prefs().combined.includes(r.key)" (change)="store.toggleCombined(r.key)" />
               <span>{{ 'market.combo.add' | t }}</span>
@@ -594,6 +599,23 @@
         <div class="acts">
           <button type="button" class="btn small primary" (click)="store.resetRow(row()!.key)">{{ 'market.changed.new' | t }}</button>
           <button type="button" class="btn small ghost" (click)="store.keepMyPlan(row()!.key)">{{ 'market.changed.keep' | t }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pasteOpen() && row(); as r) {
+    <div class="ask-pop" role="dialog" aria-modal="true">
+      <div class="card paste">
+        <h3>{{ 'market.paste.title' | t: { slot: slotName(r.key) } }}</h3>
+        <p class="muted small">{{ 'market.paste.help' | t }}</p>
+        <textarea rows="12" [value]="pasteText()" (input)="pasteText.set($any($event.target).value)" [placeholder]="'market.paste.ph' | t"></textarea>
+        @if (pasteError()) {
+          <p class="note err">{{ 'market.paste.bad' | t }}</p>
+        }
+        <div class="acts">
+          <button type="button" class="btn small primary" [disabled]="!pasteText().trim()" (click)="applyPaste(r.key)">{{ 'market.paste.use' | t }}</button>
+          <button type="button" class="btn small ghost" (click)="pasteOpen.set(false)">{{ 'market.add.cancel' | t }}</button>
         </div>
       </div>
     </div>

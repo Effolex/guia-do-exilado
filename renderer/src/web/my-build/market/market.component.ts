@@ -453,6 +453,19 @@ export class MarketComponent implements OnInit {
   // Typed in the game chat when the game is open, and always copied: Ctrl+V in the chat works when typing fails.
   // Whisper and hideout travel ask to sign in first (the trade site only gives them to a signed-in player).
   protected readonly loginAsk = signal(false);
+  // Paste an item copied in game as the slot's reference.
+  protected readonly pasteOpen = signal(false);
+  protected readonly pasteText = signal('');
+  protected readonly pasteError = signal(false);
+
+  protected applyPaste(slot: string): void {
+    const ok = this.store.setOverride(slot, this.pasteText());
+    this.pasteError.set(!ok);
+    if (ok) {
+      this.pasteOpen.set(false);
+      this.pasteText.set('');
+    }
+  }
 
   private signedIn(): boolean {
     if (this.store.auth().loggedIn) return true;

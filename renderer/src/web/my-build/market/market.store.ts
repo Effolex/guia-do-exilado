@@ -47,6 +47,7 @@ import {
   canExact,
   customStat,
   itemStats,
+  parsePastedItem,
   itemSig,
   itemValues,
   marketBodies,
@@ -116,6 +117,16 @@ interface SavedSearch {
   searchedAt: number;
 }
 const LAST_KEY = 'gde.market.last.v1';
+// Items the player pasted (copied in game) as a slot's reference, per build, variant and slot.
+const OVERRIDE_KEY = 'gde.market.override.v1';
+function loadOverrides(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || 'null') as Record<string, string> | null;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
 // The player's own priority list of a slot (added, removed, moved, ticked), per build, variant and slot.
 const PLAN_KEY = 'gde.market.plan.v1';
 interface SavedPlan {
@@ -531,7 +542,13 @@ export class MarketStore {
 
   private newPlan(stage: FollowStage | null): MarketRow[] {
     if (!stage) return [];
+    const overrides = loadOverrides();
     return stage.items
+      // A pasted item replaces the build's one in its slot.
+      .map((it) => {
+        const text = overrides[`${this.planKey()}|${it.slot}`];
+        return (text && parsePastedItem(text, it.slot)) || it;
+      })
       .filter((it) => it.mods.length || it.base || it.name)
       // A unique the source gives by name only: its base from the trade site's list (so "Exact item" works).
       .map((it) => (it.rarity === 'unique' && it.name && !it.base ? { ...it, base: this.priceData.uniqueBase(it.name) } : it))
@@ -694,6 +711,38 @@ export class MarketStore {
       [stats[i], stats[j]] = [stats[j], stats[i]];
       return { ...r, stats };
     });
+  }
+
+  isOverridden(slot: string): boolean {
+    return !!loadOverrides()[`${this.planKey()}|${slot}`];
+  }
+
+  // Use a pasted item as the slot's reference (false when the text is not an item); null goes back to the build's item.
+  setOverride(slot: string, text: string | null): boolean {
+    if (text != null && !parsePastedItem(text, slot)) return false;
+    const key = `${this.planKey()}|${slot}`;
+    try {
+      const all = loadOverrides();
+      if (text == null) delete all[key];
+      else all[key] = text.slice(0, 8000);
+      localStorage.setItem(OVERRIDE_KEY, JSON.stringify(all));
+      // The slot's own list and last search were for the other item.
+      const plans = loadPlans();
+      delete plans[key];
+      localStorage.setItem(PLAN_KEY, JSON.stringify(plans));
+      const last = loadLast();
+      delete last[key];
+      localStorage.setItem(LAST_KEY, JSON.stringify(last));
+    } catch {
+      return false;
+    }
+    const pk = this.planKey();
+    this.plans.update((m) => {
+      const n = new Map(m);
+      n.delete(pk);
+      return n;
+    });
+    return true;
   }
 
   // The build changed: keep my list (it is now tied to the new version of the item).

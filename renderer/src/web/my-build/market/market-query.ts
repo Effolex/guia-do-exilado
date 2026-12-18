@@ -932,3 +932,79 @@ const SHORT: [RegExp, string][] = [
 export function shortLine(line: string): string {
   return SHORT.reduce((t, [re, to]) => t.replace(re, to), line).replace(/\s+/g, ' ').trim();
 }
+
+// An item copied in game (Ctrl+C or Ctrl+Alt+C) as the slot's reference instead of the build's item.
+// Ranges "521(500-600)%" give the value and, for a unique, its roll range; "(rune)" lines are runes.
+export function parsePastedItem(text: string, slot: string): FollowItem | null {
+  const sections = String(text || '')
+    .replace(/\r/g, '')
+    .split(/^-{4,}$/m)
+    .map((sec) => sec.split('\n').map((l) => l.trim()).filter(Boolean));
+  const head = sections[0] ?? [];
+  const rarityLine = head.find((l) => /^Rarity:/i.test(l));
+  if (!rarityLine) return null;
+  const rarity = rarityLine.replace(/^Rarity:\s*/i, '').trim().toLowerCase();
+  const names = head.filter((l) => !/^(Item Class|Rarity):/i.test(l));
+  const name = names[0] ?? '';
+  const base = names.length > 1 ? names[1] : rarity === 'unique' ? '' : name;
+  const implicit: string[] = [];
+  const explicit: string[] = [];
+  const runes: string[] = [];
+  const lineRanges: Record<string, { min: number; max: number }> = {};
+  let sockets = 0;
+  const last = sections.length - 1;
+  sections.slice(1).forEach((sec, i) => {
+    const props = sec.every((l) => /^[^:{]+:\s/.test(l) || /^(Corrupted|Mirrored|Unidentified|Sanctified)$/i.test(l));
+    if (props) {
+      for (const l of sec) {
+        const m = /^Sockets:\s*(.*)$/i.exec(l);
+        if (m) sockets = (m[1].match(/S/gi) || []).length;
+      }
+      return;
+    }
+    let kind: 'implicit' | 'explicit' = 'explicit';
+    const hasHeaders = sec.some((l) => /^\{.*\}$/.test(l));
+    // Unique flavour text: the last block, no numbers and no modifier header.
+    if (!hasHeaders && i + 1 === last && rarity === 'unique' && !sec.some((l) => /\d/.test(l))) return;
+    for (const raw of sec) {
+      const h = /^\{\s*(.*?)\s*\}$/.exec(raw);
+      if (h) {
+        kind = /implicit/i.test(h[1]) ? 'implicit' : 'explicit';
+        continue;
+      }
+      let line = raw.replace(/\s+—\s+Unscalable Value$/i, '').replace(/\s*\((augmented|crafted|fractured|desecrated|enchant)\)$/i, '');
+      const isRune = /\(rune\)$/i.test(line);
+      const isImplicit = /\(implicit\)$/i.test(line);
+      line = line.replace(/\s*\((rune|implicit)\)$/i, '');
+      // "521(500-600)%": the value is the roll, the parentheses its range.
+      let lo: number[] = [];
+      let hi: number[] = [];
+      line = line.replace(/([+-]?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, (_m, v: string, a: string, b: string) => {
+        const [x, y] = [parseFloat(a), parseFloat(b)].sort((p, q) => p - q);
+        lo.push(x);
+        hi.push(y);
+        return v;
+      });
+      if (lo.length) {
+        const avg = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length;
+        lineRanges[line] = { min: avg(lo), max: avg(hi) };
+        lo = [];
+        hi = [];
+      }
+      if (isRune) runes.push(line);
+      else if (kind === 'implicit' || isImplicit) implicit.push(line);
+      else explicit.push(line);
+    }
+  });
+  return {
+    slot: slot as FollowItem['slot'],
+    name,
+    base,
+    rarity,
+    mods: [...implicit, ...explicit],
+    implicitCount: implicit.length,
+    ...(runes.length ? { runes } : {}),
+    ...(sockets ? { sockets } : {}),
+    ...(Object.keys(lineRanges).length ? { lineRanges } : {}),
+  };
+}

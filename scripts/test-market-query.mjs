@@ -455,5 +455,56 @@ test('resistências da ficha a partir do PoB do personagem (com o que passa do c
   assert.equal(resistancesOf('<PathOfBuilding2/>'), null);
 });
 
+const BRASS = `Item Class: Body Armours
+Rarity: Unique
+The Brass Dome
+Champion Cuirass
+--------
+Quality: +20% (augmented)
+Armour: 3516 (augmented)
+--------
+Requires: Level 58, 92 Str
+--------
+Sockets: S S 
+--------
+Item Level: 73
+--------
+36% increased Armour, Evasion and Energy Shield (rune)
+--------
+{ Implicit Modifier }
+Grants 10(10-15)% of this item's Armour to Allies in your Presence
+--------
+{ Unique Modifier — Armour }
+521(500-600)% increased Armour
+{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }
+-6(-10--5)% to all Maximum Elemental Resistances
+{ Unique Modifier }
++243(200-300) to Stun Threshold
+{ Unique Modifier — Critical }
+Take no Extra Damage from Critical Hits — Unscalable Value
+--------
+The turtle's shell one day becomes its tomb.`;
+
+test('item colado do jogo (Ctrl+Alt+C): nome, base, implícito, mods, runa, encaixes e faixas do único', () => {
+  const it = q.parsePastedItem(BRASS, 'body');
+  assert.equal(it.name, 'The Brass Dome');
+  assert.equal(it.base, 'Champion Cuirass');
+  assert.equal(it.rarity, 'unique');
+  assert.equal(it.sockets, 2);
+  assert.deepEqual(it.runes, ['36% increased Armour, Evasion and Energy Shield']);
+  assert.equal(it.implicitCount, 1);
+  assert.deepEqual(it.mods, ["Grants 10% of this item's Armour to Allies in your Presence", '521% increased Armour', '-6% to all Maximum Elemental Resistances', '+243 to Stun Threshold', 'Take no Extra Damage from Critical Hits']);
+  assert.deepEqual(it.lineRanges['521% increased Armour'], { min: 500, max: 600 });
+  assert.deepEqual(it.lineRanges['-6% to all Maximum Elemental Resistances'], { min: -10, max: -5 });
+  assert.equal(q.parsePastedItem('qualquer coisa', 'body'), null);
+});
+
+test('item colado sem os cabeçalhos (Ctrl+C simples): raro com implícito marcado', () => {
+  const t = 'Item Class: Rings\nRarity: Rare\nVortex Loop\nAmethyst Ring\n--------\nItem Level: 80\n--------\n+9% to Chaos Resistance (implicit)\n--------\n+30% to Fire Resistance\n+60 to maximum Life';
+  const it = q.parsePastedItem(t, 'ring1');
+  assert.deepEqual([it.name, it.base, it.implicitCount], ['Vortex Loop', 'Amethyst Ring', 1]);
+  assert.deepEqual(it.mods, ['+9% to Chaos Resistance', '+30% to Fire Resistance', '+60 to maximum Life']);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

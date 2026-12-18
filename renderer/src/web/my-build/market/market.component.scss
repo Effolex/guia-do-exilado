@@ -783,3 +783,26 @@ app-item-box.cmp {
 .combo .bis .names {
   align-items: center;
 }
+
+.rh .ov {
+  font-size: var(--fs-xs);
+  color: var(--copper-2);
+  .x {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+  }
+}
+.ask-pop .paste {
+  width: min(560px, 92vw);
+  max-width: none;
+  textarea {
+    width: 100%;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: var(--fs-xs);
+    resize: vertical;
+  }
+}
