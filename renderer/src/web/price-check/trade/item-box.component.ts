@@ -22,7 +22,7 @@ import type { TipItem } from './price-tip';
             @for (l of sec; track $index) {
               <div class="ln" [class]="'k-' + l.kind">
                 @if (side(); as sd) {
-                  <span class="side" [class]="'side ' + (sd[l.text]?.cls ?? '')">{{ sd[l.text]?.text ?? '' }}</span>
+                  <span class="side" [class]="'side ' + (sd[l.text]?.cls ?? '')" [title]="sd[l.text]?.text ?? ''">{{ sd[l.text]?.text ?? '' }}</span>
                 }
                 <span class="txt">
                   @if (l.label) {
@@ -75,17 +75,40 @@ import type { TipItem } from './price-tip';
     :host(.with-side) .icon {
       display: none;
     }
+    // Only the mod lines get the left column; properties, requirements and the like stay centred across the box.
     :host(.with-side) .ln {
       display: grid;
-      grid-template-columns: 38% 1fr;
+      grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
       gap: 10px;
       align-items: baseline;
     }
+    :host(.with-side) .ln.k-prop,
+    :host(.with-side) .ln.k-req,
+    :host(.with-side) .ln.k-socket,
+    :host(.with-side) .ln.k-desc,
+    :host(.with-side) .ln.k-flavour,
+    :host(.with-side) .ln.k-state {
+      display: block;
+    }
+    :host(.with-side) .ln.k-prop .side,
+    :host(.with-side) .ln.k-req .side,
+    :host(.with-side) .ln.k-socket .side,
+    :host(.with-side) .ln.k-desc .side,
+    :host(.with-side) .ln.k-flavour .side,
+    :host(.with-side) .ln.k-state .side {
+      display: none;
+    }
+    :host(.with-side) .txt {
+      text-align: left;
+    }
+    // One line per row: long text is cut with "…" and shown whole on hover.
     .side {
       text-align: right;
       font-size: 0.85em;
       color: #8a8174;
-      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .side.up {
       color: #7fd18b;

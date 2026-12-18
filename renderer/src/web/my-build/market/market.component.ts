@@ -247,19 +247,29 @@ export class MarketComponent implements OnInit {
   protected footerOf(slot: string, res: MarketResult): string[] | null {
     const row = this.store.rows().find((x) => x.key === slot);
     if (!row || !res.vals) return null;
-    const sum = itemSummary(row.stats, res.vals, res.lines ?? [], (s) => this.statName(s));
+    const sum = itemSummary(row.stats, res.vals, res.lines ?? [], (s) => s.id);
     const out = [res.sum != null ? this.i18n.t('market.foot.sum', { n: this.num(res.sum), pct: res.pct }) : this.i18n.t('market.foot.score', { pct: res.pct })];
     if (sum.res) out.push(this.i18n.t('market.foot.res', { n: this.num(sum.res) }));
     for (const [k, v] of Object.entries(sum.attrs)) if (v) out.push(this.i18n.t('market.foot.' + k, { n: this.num(v) }));
     // The total resistance is already the line above.
-    for (const st of sum.stats) if (st.label !== this.i18n.t('market.pseudo.allRes')) out.push(`${st.label}: ${this.num(st.value)}`);
+    for (const st of sum.stats) {
+      const s = row.stats.find((x) => x.id === st.label)!;
+      if (s.pseudo === 'allRes') continue;
+      // Pseudo totals by name ("Total life: 224"); other stats as their line with the listing's value ("34% increased Critical Hit Chance").
+      out.push(s.pseudo ? `${this.i18n.t('market.pseudo.' + s.pseudo)}: ${this.num(st.value)}` : this.lineWith(s, st.value));
+    }
     return out;
   }
 
-  // A stat by name only ("Total life", "% increased Armour"), for the totals under a box.
-  private statName(s: MarketRow['stats'][number]): string {
-    if (s.pseudo) return this.i18n.t('market.pseudo.' + s.pseudo);
-    return (s.label || s.lines[0] || s.id).replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/^\+?#%? ?(to )?/i, '').trim();
+  // The stat's line with a value in place of its number(s).
+  private lineWith(s: MarketRow['stats'][number], v: number): string {
+    const base = s.lines[0] || s.label || s.id;
+    let done = false;
+    return base.replace(/[+-]?\d+(?:\.\d+)?( to [+-]?\d+(?:\.\d+)?)?/, (m) => {
+      if (done) return m;
+      done = true;
+      return (m.startsWith('+') ? '+' : '') + this.num(v);
+    });
   }
 
   protected adjText(adj: number | undefined): string {
