@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import type { FollowItem, FollowStage } from '../../../../../ipc/models';
 import { NgTemplateOutlet } from '@angular/common';
 import { TPipe } from '../../i18n/i18n';
@@ -52,6 +52,10 @@ const AREA: Record<string, string> = {
   belt: 'belt',
 };
 
+// Second weapon set: shown in place of the first only when `swap` is on.
+const SWAP_OF: Record<string, string> = { weapon: 'weaponSwap', offhand: 'offhandSwap' };
+const SWAP_SLOTS = new Set(Object.values(SWAP_OF));
+
 const SLOT_ICON: Record<string, string> = {
   weapon: 'swords',
   offhand: 'shield',
@@ -64,6 +68,8 @@ const SLOT_ICON: Record<string, string> = {
   ring2: 'ringIc',
   ring3: 'ringIc',
   belt: 'belt',
+  weaponSwap: 'swords',
+  offhandSwap: 'shield',
   flask: 'drop',
   charm: 'diamond',
 };
@@ -108,6 +114,14 @@ export class FollowDollComponent {
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
   readonly title = input('');
+  // Minha build › Mercado: a click picks the slot (shown with `selected`); the item box still shows on hover.
+  readonly selectable = input(false);
+  readonly selected = input('');
+  // Slots that already have results (a small mark on the slot).
+  readonly marked = input<readonly string[]>([]);
+  readonly pick = output<string>();
+  // Minha build › Mercado: the second weapon set takes the weapon slots of the doll.
+  readonly swap = input(false);
   // Like the game: the item box shows while the mouse (or keyboard focus) is on the slot.
   protected readonly tip = signal<TipView | null>(null);
   // Drawn by the same box as the price check eye.
@@ -126,9 +140,9 @@ export class FollowDollComponent {
       const shown = followRarity(item);
       return {
         slot: item.slot,
-        area: AREA[item.slot] ?? '',
+        area: this.areaOf(item.slot),
         label: labelOf(kind),
-        icon: this.art.itemIcon(item.name, item.base),
+        icon: this.art.itemIcon(item.name, item.base, item.category),
         fallback: this.fallbackIcon(item, kind),
         item,
         rarity: shown,
@@ -140,13 +154,15 @@ export class FollowDollComponent {
 
   // Every equipment slot keeps its place, like the game inventory; missing ones show empty.
   protected readonly doll = computed<DollSlot[]>(() => {
-    const bySlot = new Map(this.views().map((v) => [v.slot, v]));
-    return Object.entries(AREA).map(([slot, area]): DollSlot => {
-      const view = bySlot.get(slot);
+    const bySlot = new Map(this.views().map((v) => [v.area ? v.area : v.slot, v]));
+    return Object.entries(AREA).map(([key, area]): DollSlot => {
+      const slot = this.swap() ? (SWAP_OF[key] ?? key) : key;
+      const view = bySlot.get(area);
       return view ? { empty: false, view } : { empty: true, slot, area, label: labelOf(slot) };
     });
   });
-  protected readonly extras = computed(() => this.views().filter((v) => !v.area));
+  // The set not shown on the doll stays out of the extras too.
+  protected readonly extras = computed(() => this.views().filter((v) => !v.area && !SWAP_SLOTS.has(v.slot) && !SWAP_OF[v.slot]));
   protected readonly newCount = computed(() => this.views().filter((v) => v.isNew).length);
 
   constructor() {
@@ -176,8 +192,14 @@ export class FollowDollComponent {
     this.tip.set(null);
   }
 
+  private areaOf(slot: string): string {
+    if (SWAP_SLOTS.has(slot)) return this.swap() ? AREA[slot.replace('Swap', '')] : '';
+    if (this.swap() && SWAP_OF[slot]) return '';
+    return AREA[slot] ?? '';
+  }
+
   private fallbackIcon(item: FollowItem, kind: string): string {
-    if (kind === 'weapon' || kind === 'offhand') {
+    if (kind === 'weapon' || kind === 'offhand' || kind === 'weaponSwap' || kind === 'offhandSwap') {
       const hit = BASE_ICON.find(([re]) => re.test(item.base) || re.test(item.name));
       if (hit) return hit[1];
     }

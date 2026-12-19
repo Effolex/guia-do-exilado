@@ -20,6 +20,7 @@
     "test:trade": "node --no-warnings scripts/test-waystone-trade.mjs",
     "test:tablets": "node --no-warnings scripts/test-tablet-trade.mjs",
     "test:upgrade": "node --no-warnings scripts/test-upgrade-search.mjs",
+    "test:market": "node --no-warnings scripts/test-market-query.mjs",
     "test:rate-gate": "node --no-warnings scripts/test-rate-gate.mjs",
     "test:travel": "node --no-warnings scripts/test-hideout-travel.mjs",
     "test:live": "node --no-warnings scripts/test-live-search.mjs",

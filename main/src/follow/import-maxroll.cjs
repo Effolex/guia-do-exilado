@@ -12,13 +12,13 @@ const RE_GUIDE_PROFILE = /data-poe2-profile=["']([A-Za-z0-9_-]{1,80})["']/;
 // item links in the text can carry another variant's profile and come first.
 const RE_GUIDE_TAG = /<[a-z][^>]*\bdata-poe2-profile=["']([A-Za-z0-9_-]{1,80})["'][^>]*>/gi;
 const RE_PLANNER_EMBED = /\bdata-poe2-id=["']planner["']/i;
-// Maxroll slot names that slotOf does not read; the second weapon set is left out like in PoB.
+// Maxroll slot names that slotOf does not read; the second weapon set goes to the swap slots, like PoB's "Weapon 1 Swap".
 const SLOT_NAMES = {
   BodyArmour: 'Body Armour',
   Helm: 'Helmet',
   Offhand: 'Offhand',
-  Weapon2: null,
-  Offhand2: null,
+  Weapon2: 'Weapon 1 Swap',
+  Offhand2: 'Weapon 2 Swap',
 };
 const PLACEHOLDER_ITEM_NAME = 'New Item';
 
@@ -73,7 +73,7 @@ const RE_RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
 function fillRanges(lines, rolled) {
   const left = Object.values(rolled || {}).filter((v) => typeof v === 'number');
-  return lines.map((line) =>
+  const filled = lines.map((line) =>
     line.replace(RE_RANGE, (whole, lo, hi) => {
       const [a, b] = [Number(lo), Number(hi)].sort((x, y) => x - y);
       const i = left.findIndex((v) => (v >= a && v <= b) || (Math.abs(v) >= a && Math.abs(v) <= b));
@@ -83,30 +83,158 @@ function fillRanges(lines, rolled) {
       return String(a < 0 ? v : Math.abs(v));
     }).replace(/\+-(?=\d)/g, '-'),
   );
+  // Rolls past the listed ranges (a newer tier than the mod list): one leftover value per leftover range, in order
+  // (counted once over every line, so leftovers spread over two lines all get filled).
+  const open = filled.reduce((n, l) => n + (l.match(RE_RANGE)?.length ?? 0), 0);
+  if (!open || open !== left.length) return filled;
+  return filled.map((line) => line.replace(RE_RANGE, (whole, lo) => (left.length ? String(Number(lo) < 0 ? left.shift() : Math.abs(left.shift())) : whole)).replace(/\+-(?=\d)/g, '-'));
 }
 
-function modTexts(group) {
+// Range of a line with "(lo-hi)" parts: averages of the lows and of the highs ("(1-2) to (3-4)" → 2..3).
+function lineRange(template) {
+  const lows = [];
+  const highs = [];
+  for (const m of String(template).matchAll(RE_RANGE)) {
+    const [a, b] = [Number(m[1]), Number(m[2])].sort((x, y) => x - y);
+    lows.push(a);
+    highs.push(b);
+  }
+  if (!lows.length) return null;
+  const avg = (v) => v.reduce((x, y) => x + y, 0) / v.length;
+  return { min: avg(lows), max: avg(highs) };
+}
+
+function modTexts(group, ranges) {
   const out = [];
   for (const [modId, rolled] of Object.entries(group || {})) {
     const lines = common.modLinesById(modId);
-    if (lines) out.push(...fillRanges(lines, rolled));
+    if (!lines) continue;
+    const filled = fillRanges(lines, rolled);
+    if (ranges)
+      filled.forEach((line, i) => {
+        const r = lineRange(lines[i]);
+        // A roll stored negative ("-5% to all Maximum ...") against a positive list range: the range goes negative too.
+        if (r) ranges[line] = r.min >= 0 && /(^|\s)-\d/.test(line) ? { min: -r.max, max: -r.min } : r;
+      });
+    out.push(...filled);
   }
   return out;
 }
 
 // Rares in the planner are often unnamed and their bases are internal ids; uniques come by game id.
+// Trade category from the game base id ("Metadata/Items/Armours/Shields/FourShieldStr10..."): rares in the planner have no base name.
+// Checked in order: two-hand before one-hand words, "Crossbow" before "Bow", "Warstaff" before "Staff".
+const BASE_PATH_CATEGORY = [
+  [/OneHandMace/i, 'weapon.onemace'],
+  [/TwoHandMace/i, 'weapon.twomace'],
+  [/OneHandSword/i, 'weapon.onesword'],
+  [/TwoHandSword/i, 'weapon.twosword'],
+  [/OneHandAxe/i, 'weapon.oneaxe'],
+  [/TwoHandAxe/i, 'weapon.twoaxe'],
+  [/Claw/i, 'weapon.claw'],
+  [/Dagger/i, 'weapon.dagger'],
+  [/Wand/i, 'weapon.wand'],
+  [/Sceptre/i, 'weapon.sceptre'],
+  [/Spear/i, 'weapon.spear'],
+  [/Flail/i, 'weapon.flail'],
+  [/Crossbow/i, 'weapon.crossbow'],
+  [/Bow/i, 'weapon.bow'],
+  [/Warstaff|Quarterstaff/i, 'weapon.warstaff'],
+  [/Staff|Staves/i, 'weapon.staff'],
+  [/Talisman/i, 'weapon.talisman'],
+  [/Trap/i, 'weapon.trap'],
+  [/Helmet/i, 'armour.helmet'],
+  [/BodyArmour/i, 'armour.chest'],
+  [/Glove/i, 'armour.gloves'],
+  [/Boot/i, 'armour.boots'],
+  [/Buckler/i, 'armour.buckler'],
+  [/Shield/i, 'armour.shield'],
+  [/Foc/i, 'armour.focus'],
+  [/Quiver/i, 'armour.quiver'],
+  [/Belt/i, 'accessory.belt'],
+  [/Amulet/i, 'accessory.amulet'],
+  [/Ring/i, 'accessory.ring'],
+];
+
+function categoryOfBase(baseId) {
+  const parts = String(baseId || '').split('/');
+  if (parts[0] !== 'Metadata' || parts.length < 4) return '';
+  // The folders say the class ("Weapons/OneHandWeapons/OneHandMaces"); the file name only the art.
+  const path = parts.slice(2, -1).join('/');
+  return BASE_PATH_CATEGORY.find(([re]) => re.test(path))?.[1] || '';
+}
+
 function itemOf(it) {
   const unique = it?.unique ? common.uniqueById(it.unique) : null;
   const name = it?.name && it.name !== PLACEHOLDER_ITEM_NAME ? String(it.name) : unique?.name || '';
-  const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit)];
-  const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g]));
+  const lineRanges = {};
+  const implicits = [...modTexts(it?.mods?.enchant), ...modTexts(it?.mods?.implicit, lineRanges)];
+  const explicits = ['fractured', 'explicit', 'crafted'].flatMap((g) => modTexts(it?.mods?.[g], lineRanges));
   return {
     name,
     base: unique?.base || '',
     rarity: String(it?.rarity || ''),
     mods: [...implicits, ...explicits],
     implicitCount: implicits.length,
+    ...(categoryOfBase(it?.base) ? { category: categoryOfBase(it?.base) } : {}),
+    ...(unique && Object.keys(lineRanges).length ? { lineRanges } : {}),
   };
+}
+
+// The item line of one stat: the mod that rolls it, filled with its values ("151 to 220 Physical Thorns damage").
+function statLine(it, statId) {
+  for (const g of ['explicit', 'fractured', 'crafted', 'implicit', 'enchant']) {
+    for (const [modId, rolled] of Object.entries(it?.mods?.[g] || {})) {
+      if (!rolled || typeof rolled !== 'object' || !Object.hasOwn(rolled, statId)) continue;
+      const lines = fillRanges(common.modLinesById(modId) || [], rolled);
+      if (!lines.length) return '';
+      // A hybrid mod: one line per stat, in the same order.
+      const keys = Object.keys(rolled);
+      const line = lines.length === keys.length ? lines[keys.indexOf(statId)] : lines[0];
+      // The planner can roll past the mod list's range (a newer tier): the rolled value still fills it.
+      const v = rolled[statId];
+      return typeof v === 'number' ? line.replace(RE_RANGE, () => String(Math.abs(v))).replace(/\+-(?=\d)/g, '-') : line;
+    }
+  }
+  return '';
+}
+
+// Planner stats seen as priority with no item rolling them anywhere: the game line with a stand-in number.
+const KNOWN_LINES = {
+  'non_skill_base_all_damage_%_to_gain_as_physical': 'Gain 1% of Damage as Extra Physical Damage',
+  'armour_break_physical_damage_%_dealt_as_armour_break': 'Break Armour equal to 1% of Physical Damage dealt',
+  'damage_+%_while_in_presence_of_companion': '1% increased Damage while your Companion is in your Presence',
+  'companion_damage_+%': 'Companions deal 1% increased Damage',
+  'critical_strike_chance_+%': '1% increased Critical Hit Chance',
+  'base_maximum_life': '+1 to maximum Life',
+  'base_item_found_rarity_+%': '1% increased Rarity of Items found',
+};
+
+// The line of a stat on any item of the planner, for a priority the slot's own item does not roll (absent).
+function lineElsewhere(items, statId) {
+  for (const other of Object.values(items || {})) {
+    const line = statLine(other, statId);
+    if (line) return line;
+  }
+  return KNOWN_LINES[statId] || '';
+}
+
+// The planner's stat priority of the slot ("Required" then "Optional"): trade pseudo ids as they are, game stats as the item line.
+function priorityOf(prio, it, items) {
+  if (!prio || typeof prio !== 'object') return undefined;
+  const entry = (e) => {
+    if (e.id.startsWith('pseudo.')) return { id: e.id, text: '' };
+    const own = statLine(it, e.id);
+    if (own) return { id: e.id, text: own };
+    const other = lineElsewhere(items, e.id);
+    return other ? { id: e.id, text: other, absent: true } : { id: e.id, text: '' };
+  };
+  const entries = (list) =>
+    arr(list)
+      .filter((e) => e && typeof e.id === 'string' && e.id)
+      .map((e) => ({ ...entry(e), ...(typeof e.value === 'number' ? { value: e.value } : {}) }));
+  const out = { required: entries(prio.required), optional: entries(prio.optional) };
+  return out.required.length || out.optional.length ? out : undefined;
 }
 
 function itemsOf(variant, items) {
@@ -117,7 +245,8 @@ function itemsOf(variant, items) {
     const it = items && Object.hasOwn(items, itemId) ? items[itemId] : null;
     if (!slot || !it) continue;
     const item = itemOf(it);
-    if (item.name || item.mods.length) out.push({ slot, ...item });
+    const priority = priorityOf(variant?.priority?.[rawSlot], it, items);
+    if (item.name || item.mods.length) out.push({ slot, ...item, ...(priority ? { priority } : {}) });
   }
   return out;
 }
@@ -217,4 +346,4 @@ async function importMaxroll(target, opts, deps) {
   return buildFromMaxrollPlanner(planner, { ...opts, sourceUrl });
 }
 
-Object.assign(exports, { buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });
+Object.assign(exports, { fillRanges, categoryOfBase, buildFromMaxrollPlanner, plannerIdFromGuide, importMaxroll });

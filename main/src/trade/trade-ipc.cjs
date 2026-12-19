@@ -50,6 +50,15 @@ function registerTradeIpc() {
   ipcMain.handle('price:search', priceCall((league, query) => shared.trade.search(String(league), query)));
   ipcMain.handle('price:fetch', priceCall((ids, queryId) => shared.trade.fetchListings(ids, String(queryId))));
   ipcMain.handle('price:travel', priceCall((token) => shared.trade.travelToHideout(token)));
+  // Minha build › Mercado. Only the two query bodies and the page count come from the page.
+  ipcMain.handle(
+    'price:market',
+    priceCall((league, opts) => {
+      const o = opts && typeof opts === 'object' ? opts : {};
+      const body = (b) => (b && typeof b === 'object' && b.query && typeof b.query === 'object' ? b : null);
+      return shared.trade.searchMarket({ league: String(league), postBody: body(o.postBody), simplePostBody: body(o.simplePostBody), anonymousPostBody: body(o.anonymousPostBody), pages: Number(o.pages) || 2 });
+    }),
+  );
   ipcMain.handle('price:exchange', priceCall((league, query) => shared.trade.exchange(String(league), query)));
   ipcMain.handle('trade:auth-status', priceCall((force) => tradeAuth.status(force === true)));
   ipcMain.handle('trade:auth-login', priceCall(() => tradeAuth.login()));

@@ -15,7 +15,7 @@ const RE_ID = /^[a-z0-9-]{1,64}$/;
 const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics', 'poevault']);
 const LEVEL_FROM = new Set(['source', 'title']);
 const RE_SLOT =
-  /^(?:weapon|offhand|helmet|body|gloves|boots|amulet|ring[123]|belt|flask\d|charm\d)$/;
+  /^(?:weapon|offhand|weaponSwap|offhandSwap|helmet|body|gloves|boots|amulet|ring[123]|belt|flask\d|charm\d)$/;
 
 let dir = '';
 
@@ -73,7 +73,30 @@ function cleanItem(i) {
     rarity: str(i.rarity),
     mods,
     implicitCount: Math.max(0, int(i.implicitCount) ?? 0),
+    ...(cleanRanges(i.lineRanges) ? { lineRanges: cleanRanges(i.lineRanges) } : {}),
+    ...(Array.isArray(i.runes) ? { runes: list(i.runes, 8).filter((m) => typeof m === 'string').map((m) => str(m)) } : {}),
+    ...(int(i.sockets) > 0 ? { sockets: Math.min(6, int(i.sockets)) } : {}),
+    ...(/^(weapon|armour|accessory)\.[a-z]+$/.test(str(i.category)) ? { category: str(i.category) } : {}),
+    ...(cleanPriority(i.priority) ? { priority: cleanPriority(i.priority) } : {}),
   };
+}
+
+function cleanRanges(v) {
+  if (!isObj(v)) return null;
+  const out = {};
+  for (const [k, r] of Object.entries(v).slice(0, 24)) if (isObj(r) && Number.isFinite(r.min) && Number.isFinite(r.max)) out[str(k)] = { min: r.min, max: r.max };
+  return Object.keys(out).length ? out : null;
+}
+
+// Stat priority from the source (Maxroll): ids and item lines only.
+function cleanPriority(p) {
+  if (!isObj(p)) return null;
+  const entries = (l) =>
+    list(l, 12)
+      .filter((e) => isObj(e) && typeof e.id === 'string' && e.id && e.id.length <= 120)
+      .map((e) => ({ id: str(e.id), text: str(e.text), ...(e.absent === true ? { absent: true } : {}), ...(typeof e.value === 'number' && Number.isFinite(e.value) ? { value: e.value } : {}) }));
+  const out = { required: entries(p.required), optional: entries(p.optional) };
+  return out.required.length || out.optional.length ? out : null;
 }
 
 function cleanStage(s) {

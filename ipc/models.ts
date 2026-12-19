@@ -89,7 +89,7 @@ export interface FollowGroup {
   gems: FollowGem[];
 }
 
-export type FollowSlot = 'weapon' | 'offhand' | 'helmet' | 'body' | 'gloves' | 'boots' | 'amulet' | 'ring1' | 'ring2' | 'ring3' | 'belt' | `flask${number}` | `charm${number}`;
+export type FollowSlot = 'weapon' | 'offhand' | 'weaponSwap' | 'offhandSwap' | 'helmet' | 'body' | 'gloves' | 'boots' | 'amulet' | 'ring1' | 'ring2' | 'ring3' | 'belt' | `flask${number}` | `charm${number}`;
 
 export interface FollowItem {
   slot: FollowSlot;
@@ -99,6 +99,27 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Roll range of each rolled line (Maxroll: the mod list's "(30-34)"), by line text; for uniques' 100%.
+  lineRanges?: Record<string, { min: number; max: number }>;
+  // Rune lines (PoB "{rune}"), kept out of `mods`: runes are swapped freely.
+  runes?: string[];
+  // Rune sockets the item has.
+  sockets?: number;
+  // Trade category ("armour.shield") when the source names the item class but not the base (Maxroll rares).
+  category?: string;
+  // Stat priority the source gives (Maxroll "Required" / "Optional"), in order.
+  priority?: { required: FollowPriorityStat[]; optional: FollowPriorityStat[] };
+}
+
+export interface FollowPriorityStat {
+  // Game stat id ("base_maximum_life") or a trade pseudo id ("pseudo.pseudo_total_resistance").
+  id: string;
+  // The item line of that stat ('' for pseudo ids or a stat the item does not have).
+  text: string;
+  // Minimum the source asks for.
+  value?: number;
+  // The slot's item does not roll it: `text` comes from another item of the build (its numbers are not this item's).
+  absent?: boolean;
 }
 
 export interface FollowTree {
@@ -246,7 +267,7 @@ export interface AppConfig {
   pob: PobConfig;
   macros: { items: ChatMacro[] };
   updates: { autoCheck: boolean };
-  ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; };
+  ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Light mode: no continuous animations, the windows only repaint when something changes. */ lite?: boolean };
   window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
   itemInfo: { enabled: boolean; omnikey: boolean };

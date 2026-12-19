@@ -55,6 +55,24 @@
     border-color: var(--copper-2);
     background: rgba(201, 138, 82, 0.14);
   }
+  &.picked {
+    border-color: var(--ember);
+    background: rgba(255, 155, 74, 0.16);
+    box-shadow: 0 0 0 1px var(--ember), 0 0 14px rgba(255, 155, 74, 0.25);
+  }
+  &.marked {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+  }
 }
 
 .art {

@@ -31,9 +31,9 @@ export class FollowItemTips {
     const base = it.base && it.name && it.base !== it.name ? this.data.gameName(it.base, 'bases') : '';
     const lines = (kind: TipKind, mods: string[]): TipLine[] => mods.map((text) => ({ kind, text }));
     const cut = Math.max(0, it.implicitCount);
-    const sections = [lines('implicit', it.mods.slice(0, cut)), lines('explicit', it.mods.slice(cut))].filter((s) => s.length);
+    const sections = [lines('rune', it.runes ?? []), lines('implicit', it.mods.slice(0, cut)), lines('explicit', it.mods.slice(cut))].filter((s) => s.length);
     return {
-      icon: this.art.itemIcon(it.name, it.base),
+      icon: this.art.itemIcon(it.name, it.base, it.category),
       title: base ? [this.name(it), base] : [this.name(it)],
       rarity: followRarity(it),
       sections: sections.length ? sections : [[{ kind: 'req', text: this.i18n.t('follow.items.noMods') }]],

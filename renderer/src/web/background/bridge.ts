@@ -217,6 +217,7 @@ function browserFallback(): ExiladoBridge {
           return { ok: true as const, data: build };
         },
         active: async () => ({ ok: true as const, data: build }),
+        character: async () => ({ ok: false as const, code: 'unsupported' as const, error: 'browser' }),
         refresh: async () => {
           await new Promise((r) => setTimeout(r, IMPORT_DELAY_MS));
           if (!build) return { ok: false as const, code: 'not-found' as const, error: 'browser' };
@@ -329,6 +330,7 @@ function browserFallback(): ExiladoBridge {
       search: async () => ({ ok: false, error: appOnly() }),
       fetch: async () => ({ ok: false, error: appOnly() }),
       exchange: async () => ({ ok: false, error: appOnly() }),
+      market: async () => ({ ok: false, error: appOnly() }),
       ninja: async () => ({ ok: false, error: appOnly() }),
       authStatus: async () => ({ ok: true, data: { loggedIn: false, account: '' } }),
       login: async () => ({ ok: false, error: appOnly() }),

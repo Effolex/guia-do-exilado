@@ -131,8 +131,20 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-decoration: none;
+  position: relative;
   box-shadow: 0 0 10px rgba(232, 211, 106, 0.4);
-  animation: help-glow 2.4s ease-in-out infinite;
+  // The pulse fades a stronger shadow in and out (opacity runs on the compositor;
+  // animating box-shadow repainted the whole top bar every monitor frame).
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    box-shadow: 0 0 18px rgba(232, 211, 106, 0.75);
+    opacity: 0;
+    pointer-events: none;
+    animation: help-glow 2.4s ease-in-out infinite;
+  }
   &:hover,
   &.active {
     border-color: var(--edge);
@@ -142,11 +154,11 @@
 }
 @keyframes help-glow {
   50% {
-    box-shadow: 0 0 18px rgba(232, 211, 106, 0.75);
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tool.help-btn {
+  .tool.help-btn::after {
     animation: none;
   }
 }

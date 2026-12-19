@@ -59,6 +59,9 @@ const SLOT_ALIASES = {
   ring2: ['ring 2', 'rightring', 'right ring', 'ring2'],
   ring3: ['ring 3', 'extraring', 'extra ring', 'ring3'],
   belt: ['belt'],
+  // Second weapon set (PoB "Weapon 1 Swap" / "Weapon 2 Swap").
+  weaponSwap: ['weapon 1 swap', 'weapon swap', 'weapon1swap'],
+  offhandSwap: ['weapon 2 swap', 'offhand swap', 'weapon2swap'],
 };
 
 const SLOT_ORDER = ['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring1', 'ring2', 'ring3', 'belt'];

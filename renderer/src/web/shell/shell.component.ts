@@ -44,6 +44,12 @@ export class ShellComponent {
     return '';
   });
 
+  private readonly cfg = inject(ConfigService);
+  protected readonly lite = computed(() => this.cfg.config().ui.lite === true);
+  protected toggleLite(): void {
+    this.cfg.patch('ui', { lite: !this.lite() });
+  }
+
   protected openProblem(): void {
     void this.router.navigateByUrl('/ajuda?tab=inicio');
   }

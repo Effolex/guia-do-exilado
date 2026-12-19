@@ -325,6 +325,24 @@ function stop() {
   changed(null);
 }
 
+// Minha build › Mercado: a poe.ninja character read only for its gear; nothing saved and the followed build stays.
+let readingCharacter = false;
+async function readCharacter(input) {
+  const url = String(input || '').trim();
+  if (classifyInput(url).kind !== 'ninja' || !/\/character\//i.test(url)) fail('unsupported');
+  if (readingCharacter) fail('busy');
+  readingCharacter = true;
+  try {
+    const build = await importBuild(url);
+    const stage = build.stages[0];
+    // The sheet's resistances from the PoB poe.ninja makes (the Market fills "My resistances" with them).
+    const res = require('../pob/pob-build-data.cjs').resistancesOf(pobXmlOf(build));
+    return { url, name: build.name, className: build.className, ascendancy: build.ascendancy, at: Date.now(), items: stage?.items || [], ...(res ? { res } : {}) };
+  } finally {
+    readingCharacter = false;
+  }
+}
+
 function registerFollowIpc() {
   store.initFollowStore(path.join(app.getPath('userData'), 'follow'));
   pobDir = path.join(app.getPath('userData'), 'pob-builds');
@@ -332,6 +350,7 @@ function registerFollowIpc() {
   ipcMain.handle('follow:import', (e, input) =>
     fromMain(e) ? reply(() => importAndFollow(input)) : reply(() => fail('invalid')),
   );
+  ipcMain.handle('follow:character', (e, input) => (fromMain(e) ? reply(() => readCharacter(input)) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:refresh', (e) => (fromMain(e) ? reply(refreshActive) : reply(() => fail('invalid'))));
   ipcMain.handle('follow:active', () => reply(async () => activeBuild()));
   ipcMain.handle('follow:stage-skip', (e, stageId, skipped) =>

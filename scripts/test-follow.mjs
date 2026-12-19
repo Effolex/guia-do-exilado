@@ -47,7 +47,7 @@ for (const [t, want] of Object.entries(hints)) same(model.levelHints(t), want, `
 same(model.cleanTitle('  Act 1 {1} '), 'Act 1', 'tira a marca {n} do título');
 
 // --- equipment slots from every source ---
-const slots = { 'Weapon 1': 'weapon', 'Weapon 2': 'offhand', 'Body Armour': 'body', 'Ring 2': 'ring2', mainHand: 'weapon', offHand: 'offhand', leftRing: 'ring1', rightRing: 'ring2', extraRing: 'ring3', 'Flask 1': 'flask1', charm2: 'charm2', 'Weapon 1 Swap': null, 'Arm 1': null };
+const slots = { 'Weapon 1': 'weapon', 'Weapon 2': 'offhand', 'Body Armour': 'body', 'Ring 2': 'ring2', mainHand: 'weapon', offHand: 'offhand', leftRing: 'ring1', rightRing: 'ring2', extraRing: 'ring3', 'Flask 1': 'flask1', charm2: 'charm2', 'Weapon 1 Swap': 'weaponSwap', 'Weapon 2 Swap': 'offhandSwap', 'Arm 1': null };
 for (const [name, want] of Object.entries(slots)) same(model.slotOf(name), want, `espaço "${name}"`);
 
 // --- makeStage / makeBuild ---
