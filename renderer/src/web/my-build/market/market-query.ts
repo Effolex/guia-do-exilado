@@ -74,7 +74,8 @@ export interface MarketStat {
 export function customStat(entry: { id: string; text: string; local?: string }, slot: string): MarketStat {
   const kind = PSEUDO_BY_ID[entry.id] ?? null;
   const flag = !entry.text.includes('#');
-  const useLocal = !!entry.local && (slot === 'weapon' || (LOCAL_SLOTS.has(slot) && LOCAL_DEFENCE.test(entry.text)));
+  const at = baseSlot(slot);
+  const useLocal = !!entry.local && (at === 'weapon' || (LOCAL_SLOTS.has(at) && LOCAL_DEFENCE.test(entry.text)));
   return {
     id: kind ? entry.id : useLocal ? entry.local! : entry.id,
     label: entry.text,
@@ -103,6 +104,15 @@ export interface LineMatch {
 export type LineMatcher = (text: string, implicit: boolean) => LineMatch | null;
 
 const LOCAL_SLOTS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots']);
+
+// Second weapon set: 'weaponSwap' / 'offhandSwap' search like 'weapon' / 'offhand'.
+export const baseSlot = (slot: string) => slot.replace(/Swap$/, '');
+export const isSwapSlot = (slot: string) => /Swap$/.test(slot);
+
+// Gear of one weapon set: the other set's weapons are left out (only the set in hand counts on the sheet).
+export function activeSet<T extends { slot: string }>(items: T[], swap: boolean): T[] {
+  return items.filter((it) => (swap ? !/^(weapon|offhand)$/.test(it.slot) : !isSwapSlot(it.slot)));
+}
 const LOCAL_DEFENCE = /armour|evasion|energy shield|block|ward/i;
 
 export const tradeKeyOf = (t: string): string => t.replace(/\+#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -133,7 +143,7 @@ function pseudoStat(kind: PseudoKind, item: Pick<FollowItem, 'mods'>, label: str
 export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode = 'each'): { stats: MarketStat[]; unmatched: string[] } {
   const stats: MarketStat[] = [];
   const unmatched: string[] = [];
-  const local = LOCAL_SLOTS.has(item.slot);
+  const local = LOCAL_SLOTS.has(baseSlot(item.slot));
   const add = (s: MarketStat): MarketStat => {
     const prev = stats.find((x) => x.id === s.id);
     if (!prev) {
@@ -163,7 +173,7 @@ export function itemStats(item: FollowItem, match: LineMatcher, resMode: ResMode
     // A pseudo total reads the whole build item, so a stat given twice is not counted twice.
     if (pseudo) return newStat(pseudo.id, line, m, pseudo.kind, pseudoValue(pseudo.kind, item.mods));
     // Local version: any stat on a weapon; on armour only its defences (crit or attack speed there are global).
-    const useLocal = !!m.local && (item.slot === 'weapon' || (local && LOCAL_DEFENCE.test(m.text)));
+    const useLocal = !!m.local && (baseSlot(item.slot) === 'weapon' || (local && LOCAL_DEFENCE.test(m.text)));
     return newStat(useLocal ? m.local! : m.id, line, m, null, mean(m.values));
   };
 
@@ -433,7 +443,7 @@ const BASE_CATEGORY: readonly [RegExp, string][] = [
 
 // Trade category of the slot; weapons and off hands by their base name ('' when unknown).
 export function slotCategory(slot: string, base: string): string {
-  if (SLOT_CATEGORY[slot]) return SLOT_CATEGORY[slot];
+  if (SLOT_CATEGORY[baseSlot(slot)]) return SLOT_CATEGORY[baseSlot(slot)];
   if (/^charm/.test(slot)) return 'flask.charm';
   if (/^flask/.test(slot)) return /mana/i.test(base) ? 'flask.mana' : 'flask.life';
   return BASE_CATEGORY.find(([re]) => re.test(base))?.[1] ?? '';

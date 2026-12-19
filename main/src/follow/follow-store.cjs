@@ -15,7 +15,7 @@ const RE_ID = /^[a-z0-9-]{1,64}$/;
 const SOURCE_KINDS = new Set(['pob', 'pobbin', 'paste', 'ninja', 'maxroll', 'mobalytics', 'poevault']);
 const LEVEL_FROM = new Set(['source', 'title']);
 const RE_SLOT =
-  /^(?:weapon|offhand|helmet|body|gloves|boots|amulet|ring[123]|belt|flask\d|charm\d)$/;
+  /^(?:weapon|offhand|weaponSwap|offhandSwap|helmet|body|gloves|boots|amulet|ring[123]|belt|flask\d|charm\d)$/;
 
 let dir = '';
 

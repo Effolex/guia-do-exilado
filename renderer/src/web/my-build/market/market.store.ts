@@ -54,6 +54,8 @@ import {
   scoreValues,
   siteSum,
   slotCategory,
+  activeSet,
+  isSwapSlot,
   statWeights,
   toExaltedMax,
 } from './market-query';
@@ -165,6 +167,8 @@ interface MarketPrefs {
   myResGear: ResSet | null;
   // Slots in the combined search.
   combined: string[];
+  // Weapon set searched and compared: the first one or the second (swap) one.
+  weaponSet: 'primary' | 'swap';
   // Runes on a listing do not count in its score (they are swapped freely); the listing still comes.
   ignoreRunes: boolean;
   weightMode: WeightMode;
@@ -176,7 +180,7 @@ interface MarketPrefs {
 
 const PREFS_KEY = 'gde.market.v1';
 const EQUIPPED_KEY = 'gde.market.equipped.v1';
-const DEFAULT_PREFS: MarketPrefs = { runeBalance: 0, sort: 'score', myRes: null, myResGear: null, combined: [], ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
+const DEFAULT_PREFS: MarketPrefs = { runeBalance: 0, sort: 'score', myRes: null, myResGear: null, combined: [], weaponSet: 'primary', ignoreRunes: true, weightMode: 'range', maxPrice: 1, currency: 'divine', listing: 'securable', pages: 2 };
 
 function loadPrefs(): MarketPrefs {
   try {
@@ -186,6 +190,7 @@ function loadPrefs(): MarketPrefs {
       myRes: p.myRes && RES_KEYS.every((k) => typeof p.myRes?.[k] === 'number') ? p.myRes : null,
       myResGear: p.myResGear && RES_KEYS.every((k) => typeof p.myResGear?.[k] === 'number') ? p.myResGear : null,
       combined: Array.isArray(p.combined) ? p.combined.filter((x) => typeof x === 'string') : [],
+      weaponSet: p.weaponSet === 'swap' ? 'swap' : 'primary',
       runeBalance: typeof p.runeBalance === 'number' && p.runeBalance >= 0 ? Math.min(12, Math.round(p.runeBalance)) : 0,
       sort: p.sort === 'value' ? 'value' : 'score',
       ignoreRunes: p.ignoreRunes !== false,
@@ -240,10 +245,16 @@ export class MarketStore {
   readonly stage = computed<FollowStage | null>(() => this.follow.build()?.stages[Math.max(0, this.follow.viewed())] ?? null);
   private readonly planKey = computed(() => `${this.follow.build()?.id ?? ''}|${this.stage()?.id ?? ''}`);
 
-  readonly rows = computed<MarketRow[]>(() => {
+  // Every slot of the variant, both weapon sets.
+  private readonly allRows = computed<MarketRow[]>(() => {
     if (!this.priceData.loaded()) return [];
     return this.plans().get(this.planKey()) ?? this.newPlan(this.stage());
   });
+  // The slots shown: the weapon set picked replaces the other one.
+  readonly rows = computed<MarketRow[]>(() => activeSet(this.allRows().map((r) => ({ slot: r.key, r })), this.swapSet()).map((x) => x.r));
+  readonly swapSet = computed(() => this.prefs().weaponSet === 'swap');
+  // The variant has a second weapon set (Maxroll "Weapon 2" / PoB "Weapon 1 Swap").
+  readonly hasSwap = computed(() => this.allRows().some((r) => isSwapSlot(r.key)));
 
   // The slot picked on the gear grid (the first gear slot until the player picks one).
   readonly current = computed<MarketRow | null>(() => {
@@ -271,6 +282,15 @@ export class MarketStore {
     this.values = new Map(Object.entries(r.data.lines).map(([id, l]) => [id, l.value]));
     this.values.set(r.data.primary || 'divine', 1);
     this.rates.set(r.data.rates);
+  }
+
+  // The picked slot follows to the same slot of the other set; the combined result was made with the old set.
+  setWeaponSet(set: 'primary' | 'swap'): void {
+    if (set === this.prefs().weaponSet) return;
+    const sel = this.selected();
+    if (/^(weapon|offhand)(Swap)?$/.test(sel)) this.selected.set(set === 'swap' ? sel.replace(/(Swap)?$/, 'Swap') : sel.replace(/Swap$/, ''));
+    this.setPrefs({ weaponSet: set });
+    this.bis.set(null);
   }
 
   setPrefs(p: Partial<MarketPrefs>): void {
@@ -330,8 +350,9 @@ export class MarketStore {
   }
 
   // Resistances of the equipped gear (poe.ninja character), all slots or only some; withRunes = what the sheet counts.
-  gearRes(only?: (slot: string) => boolean, withRunes = false): ResSet {
-    return gearResOf((this.equipped()?.items ?? []).filter((it) => !only || only(it.slot)), withRunes);
+  // The sheet is read with the first weapon set in hand; picked = the weapon set picked in the market.
+  gearRes(only?: (slot: string) => boolean, withRunes = false, picked = false): ResSet {
+    return gearResOf(activeSet(this.equipped()?.items ?? [], picked && this.swapSet()).filter((it) => !only || only(it.slot)), withRunes);
   }
 
   // Slots of the combined search that have listings (they are swapped; the others keep the current item).
@@ -342,7 +363,7 @@ export class MarketStore {
   // Resistance cap per element: 75 plus the maximum resistance of the gear that stays (Brass Dome: -6%).
   capRes(): ResSet {
     const out = this.swapped();
-    return capOf((this.equipped()?.items ?? []).filter((it) => !out.includes(it.slot)));
+    return capOf(activeSet(this.equipped()?.items ?? [], this.swapSet()).filter((it) => !out.includes(it.slot)));
   }
 
   // What the character has besides the gear (tree, campaign, charms...): the sheet (runes included) minus the gear with its runes.
@@ -381,7 +402,7 @@ export class MarketStore {
     const searched = this.swapped();
     const other = this.otherRes() ?? ZERO_RES;
     // The items that stay keep their runes; a combined slot with no listings keeps its current item.
-    const base = addRes(other, this.gearRes((slot) => !searched.includes(slot), true));
+    const base = addRes(other, this.gearRes((slot) => !searched.includes(slot), true, true));
     const slots = searched.map((slot) => ({
       slot,
       options: this.sorted(this.rows().find((x) => x.key === slot)?.results ?? []).map((r): ComboPick<MarketResult> => ({ slot, item: r, res: r.res ?? ZERO_RES, pct: r.pct, div: r.row.div, adj: r.adj, maxRes: r.maxRes })),
@@ -667,7 +688,7 @@ export class MarketStore {
   }
 
   update(key: string, fn: (r: MarketRow) => MarketRow, pk = this.planKey()): void {
-    const base = this.plans().get(pk) ?? (pk === this.planKey() ? this.rows() : null);
+    const base = this.plans().get(pk) ?? (pk === this.planKey() ? this.allRows() : null);
     if (!base) return;
     const rows = base.map((r) => (r.key === key ? fn(r) : r));
     this.plans.update((m) => new Map(m).set(pk, rows));

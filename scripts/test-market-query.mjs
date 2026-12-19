@@ -506,5 +506,20 @@ test('item colado sem os cabeçalhos (Ctrl+C simples): raro com implícito marca
   assert.deepEqual(it.mods, ['+9% to Chaos Resistance', '+30% to Fire Resistance', '+60 to maximum Life']);
 });
 
+test('2º set de armas: busca como arma, só um set conta na resistência', () => {
+  assert.equal(q.slotCategory('weaponSwap', 'Gemini Bow'), q.slotCategory('weapon', 'Gemini Bow'));
+  assert.equal(q.customStat({ id: 'explicit.x', text: '#% increased Physical Damage', local: 'explicit.y' }, 'weaponSwap').id, 'explicit.y');
+  const gear = [
+    { slot: 'weapon', mods: ['+20% to Fire Resistance'] },
+    { slot: 'weaponSwap', mods: ['+30% to Cold Resistance'] },
+    { slot: 'offhandSwap', mods: [] },
+    { slot: 'helmet', mods: ['+10% to Fire Resistance'] },
+  ];
+  assert.deepEqual(q.activeSet(gear, false).map((i) => i.slot), ['weapon', 'helmet']);
+  assert.deepEqual(q.activeSet(gear, true).map((i) => i.slot), ['weaponSwap', 'offhandSwap', 'helmet']);
+  const r = q.gearResOf(q.activeSet(gear, false));
+  assert.deepEqual([r.fire, r.cold], [30, 0]);
+});
+
 console.log(errors ? `${errors} de ${checked} testes falharam` : `${checked} testes ok`);
 process.exit(errors ? 1 : 0);

@@ -525,8 +525,9 @@ same(
     ['charm3', 'Nascent Hope', 'unique'],
     ['offhand', 'Gale Song', 'rare'],
     ['charm1', 'The Fall of the Axe', 'unique'],
+    ['offhandSwap', 'Gale Song', 'rare'],
   ],
-  'Maxroll: só itens com nome; 2º conjunto de armas fora',
+  'Maxroll: só itens com nome; 2º conjunto de armas no espaço de troca',
 );
 ok(
   grim.stages[0].notes.startsWith('Nota de exemplo maxroll') && !grim.stages[1].notes,

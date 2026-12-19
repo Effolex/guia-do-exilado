@@ -41,6 +41,15 @@
         <button type="button" role="radio" [attr.aria-checked]="prefs().weightMode === 'build'" [class.on]="prefs().weightMode === 'build'" [title]="'market.base.build.d' | t" (click)="store.setPrefs({ weightMode: 'build' })">{{ 'market.base.build' | t }}</button>
       </div>
     </div>
+    @if (store.hasSwap()) {
+      <div class="fld">
+        <span class="lb">{{ 'market.weaponSet' | t }}</span>
+        <div class="seg" role="radiogroup" [attr.aria-label]="'market.weaponSet' | t">
+          <button type="button" role="radio" [attr.aria-checked]="!store.swapSet()" [class.on]="!store.swapSet()" (click)="store.setWeaponSet('primary')">{{ 'market.weaponSet.primary' | t }}</button>
+          <button type="button" role="radio" [attr.aria-checked]="store.swapSet()" [class.on]="store.swapSet()" [title]="'market.weaponSet.swap.d' | t" (click)="store.setWeaponSet('swap')">{{ 'market.weaponSet.swap' | t }}</button>
+        </div>
+      </div>
+    }
     <div class="fld">
       <span class="lb">{{ 'market.runes' | t }}</span>
       <label class="switch" [title]="'market.runes.d' | t">
@@ -79,7 +88,7 @@
     <aside class="left">
       @if (stage(); as s) {
         @if (s.items.length) {
-          <app-follow-doll [stage]="s" [title]="stageTitle()" [selectable]="true" [selected]="row()?.key ?? ''" [marked]="marked()" (pick)="pickSlot($event)" />
+          <app-follow-doll [stage]="s" [title]="stageTitle()" [selectable]="true" [swap]="store.swapSet()" [selected]="row()?.key ?? ''" [marked]="marked()" (pick)="pickSlot($event)" />
         } @else {
           <p class="muted empty">{{ 'market.empty' | t }}</p>
         }

@@ -12,13 +12,13 @@ const RE_GUIDE_PROFILE = /data-poe2-profile=["']([A-Za-z0-9_-]{1,80})["']/;
 // item links in the text can carry another variant's profile and come first.
 const RE_GUIDE_TAG = /<[a-z][^>]*\bdata-poe2-profile=["']([A-Za-z0-9_-]{1,80})["'][^>]*>/gi;
 const RE_PLANNER_EMBED = /\bdata-poe2-id=["']planner["']/i;
-// Maxroll slot names that slotOf does not read; the second weapon set is left out like in PoB.
+// Maxroll slot names that slotOf does not read; the second weapon set goes to the swap slots, like PoB's "Weapon 1 Swap".
 const SLOT_NAMES = {
   BodyArmour: 'Body Armour',
   Helm: 'Helmet',
   Offhand: 'Offhand',
-  Weapon2: null,
-  Offhand2: null,
+  Weapon2: 'Weapon 1 Swap',
+  Offhand2: 'Weapon 2 Swap',
 };
 const PLACEHOLDER_ITEM_NAME = 'New Item';
 

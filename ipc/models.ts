@@ -89,7 +89,7 @@ export interface FollowGroup {
   gems: FollowGem[];
 }
 
-export type FollowSlot = 'weapon' | 'offhand' | 'helmet' | 'body' | 'gloves' | 'boots' | 'amulet' | 'ring1' | 'ring2' | 'ring3' | 'belt' | `flask${number}` | `charm${number}`;
+export type FollowSlot = 'weapon' | 'offhand' | 'weaponSwap' | 'offhandSwap' | 'helmet' | 'body' | 'gloves' | 'boots' | 'amulet' | 'ring1' | 'ring2' | 'ring3' | 'belt' | `flask${number}` | `charm${number}`;
 
 export interface FollowItem {
   slot: FollowSlot;
