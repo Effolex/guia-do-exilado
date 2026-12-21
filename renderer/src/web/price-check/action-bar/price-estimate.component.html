@@ -16,6 +16,12 @@
     @if (est.basis !== 'price') {
       <div class="ei">{{ 'price.likeness' | t: { better: est.better, similar: est.similar, worse: est.worse } }}</div>
     }
+    @if (est.other) {
+      <div class="ei">{{ 'price.otherVariant' | t: { n: est.other } }}</div>
+    }
+    @if (est.farAbove) {
+      <div class="ei bad">{{ 'price.farAbove' | t }}</div>
+    }
     <div class="ei">{{ 'price.interval' | t }}: {{ svc.format(est.low) }} – {{ svc.format(est.high) }} · {{ 'price.median' | t }} {{ svc.format(est.mid) }}</div>
     @if (ninjaRef(); as ref) {
       <div class="ei">{{ 'price.ninjaRef' | t: { v: svc.format(ref) } }}</div>
@@ -27,7 +33,7 @@
       <div class="ei">{{ 'price.skippedStale' | t: { n: est.stale } }}</div>
     }
     @if (state.auto(); as a) {
-      <div class="ei">{{ 'price.autoUsed' | t: { used: a.used, of: a.of, total: svc.total() } }}{{ a.rest ? (' ' + ('price.autoRest' | t: { n: a.rest })) : '' }}{{ a.relaxed ? (' · ' + ('price.autoRelaxed' | t)) : '' }}</div>
+      <div class="ei">{{ (est.unique ? 'price.autoUsedUnique' : 'price.autoUsed') | t: { used: a.used, of: a.of, total: svc.total() } }}{{ a.rest ? (' ' + ('price.autoRest' | t: { n: a.rest })) : '' }}{{ a.relaxed ? (' · ' + ('price.autoRelaxed' | t)) : '' }}</div>
     }
     <ng-container *ngTemplateOutlet="research" />
   </div>

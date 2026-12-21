@@ -16,8 +16,6 @@ export const AUTO_RELAX_PCT = 15;
 const OWN_PRESET = /^(flask\.|sanctum\.|map\.)/;
 const CANDIDATE_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'desecrated', 'crafted', 'sanctum']);
 const DPS_PROPS = new Set(['dps', 'pdps', 'edps']);
-// A unique's roll below this share of its range barely moves the price: not worth a filter.
-const UNIQUE_MIN_ROLL = 0.25;
 
 /** Learned weights: how rare each modifier is on the market (log10 of base listings / listings with it). */
 export type LearnedWeights = Record<string, number>;
@@ -39,15 +37,22 @@ export function autoKind(plan: PricePlan): AutoKind {
 
 // Filters the tuning may turn on or off. Rare/magic: the item's own modifiers (not runes, implicits or anything hidden),
 // the totals the plan already checks (resistances, life, movement speed) and the checked properties (DPS, defences, spirit).
-// Unique: the modifiers with a roll range, unless the roll is low.
+// Unique: the modifiers with a roll range. They are never dropped, only loosened down to "any roll" (see planWithTop):
+// some uniques roll their modifiers from a pool (Morior Invictus), and a search without one of them compares other variants.
 export function isCandidate(s: StatFilter, kind: AutoKind): boolean {
   if (s.hidden) return false;
-  if (kind === 'unique') return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && s.tag !== 'rune' && s.tag !== 'skill' && s.origin !== 'corrupted' && (s.roll ?? 1) >= UNIQUE_MIN_ROLL;
+  if (kind === 'unique') return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && isUniqueOwnMod(s);
   if (kind === 'preset') return s.enabled && s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && s.origin !== 'corrupted';
   if (s.kind === 'prop') return s.enabled && s.value !== null;
   if (s.kind !== 'stat' || !s.tradeId || s.value === null || s.option !== undefined) return false;
   if (s.tag === 'pseudo') return s.enabled;
   return CANDIDATE_TAGS.has(s.tag) && s.origin !== 'corrupted';
+}
+
+// A unique's own modifier (not the base implicit, runes, the granted skill or a corruption enhancement).
+const UNIQUE_OWN_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'desecrated', 'crafted', 'sanctum']);
+function isUniqueOwnMod(s: StatFilter): boolean {
+  return !s.hidden && s.kind === 'stat' && !!s.tradeId && UNIQUE_OWN_TAGS.has(s.tag) && s.origin !== 'corrupted';
 }
 
 // Higher = sets the price more. Tier 1 is the best tier of a modifier; the roll (0..1) breaks ties inside the tier.
@@ -75,12 +80,22 @@ export function rankCandidates(plan: PricePlan, learned?: LearnedWeights): numbe
 }
 
 // The plan with only the first `k` ranked filters checked (and, with `rest`, at least that many of the others in a
-// "count" group); filters outside the ranking keep their state. A unique's variant ("Legacy of ...") always counts.
+// "count" group); filters outside the ranking keep their state.
+// Unique: every own modifier stays checked, so only the same variant is compared; the first `k` at the item's value,
+// the others at any roll (the worst of the range).
 export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 0): PricePlan {
   const on = new Set(order.slice(0, k));
   const ranked = new Set(order);
+  if (plan.unique) {
+    const stats = plan.stats.map((s, i) => {
+      if (on.has(i)) return { ...s, enabled: true };
+      if (ranked.has(i)) return { ...s, enabled: true, min: s.lo ?? null, max: null };
+      return isUniqueOwnMod(s) && s.option === undefined ? { ...s, enabled: true } : s;
+    });
+    return { ...plan, stats, countGroup: undefined };
+  }
   const others = order.slice(k).filter((i) => plan.stats[i].kind === 'stat');
-  const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s.variant ? { ...s, enabled: true } : s));
+  const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
   const countGroup = rest > 0 && others.length >= rest ? { min: rest, keys: others.map((i) => plan.stats[i].key) } : undefined;
   return { ...plan, stats, countGroup };
 }
@@ -103,6 +118,11 @@ export interface AutoResult {
   // "At least N of the others" added.
   rest: number;
   compare: CompareKey[];
+}
+
+// Unique: the keys of all its own modifiers. A listing with a modifier outside them is another variant of the unique.
+export function variantKeys(plan: PricePlan): string[] | undefined {
+  return plan.unique ? plan.stats.filter(isUniqueOwnMod).map((s) => s.key) : undefined;
 }
 
 export function compareKeys(plan: PricePlan, learned?: LearnedWeights): CompareKey[] {
@@ -170,7 +190,7 @@ export async function autoTune(
   }
   // 4. Closer comparables: the best k plus "at least half of the others" (rounded up), when that still reaches the target.
   const left = n - best;
-  if (left >= 2) {
+  if (left >= 2 && !plan.unique) {
     const rest = Math.ceil(left / 2);
     const withRest = planWithTop(relaxedPlan, order, best, rest);
     if (withRest.countGroup) {
@@ -192,7 +212,8 @@ const RATIO_CAP = 1.5;
 
 /** 1 = same as the item, above = better, below = worse; null without anything to compare. */
 export function likenessScore(keys: CompareKey[], values: Record<string, number> | undefined): number | null {
-  if (!values || !keys.length) return null;
+  // Nothing read from the listing (its text did not match the site's list): not comparable, never "worse".
+  if (!values || !keys.length || !Object.keys(values).length) return null;
   let sum = 0;
   let wsum = 0;
   for (const k of keys) {
@@ -217,6 +238,8 @@ export interface PriceRow {
   // ms since 1970; 0 = unknown.
   indexedAt?: number;
   status?: 'online' | 'afk' | 'offline';
+  // Instant buyout: anyone can buy it at once, so a low price is real and never bait.
+  instant?: boolean;
   values?: Record<string, number>;
 }
 
@@ -229,11 +252,13 @@ export interface PriceSuggestion {
   n: number;
   // Listings left out for being far below the others (price fixers or mistakes).
   skipped: number;
-  // How the price was found: from similar listings, under the cheapest better one, above the worse ones, or only by price.
-  basis: 'similar' | 'between' | 'ceiling' | 'floor' | 'price';
+  // How the price was found: from similar listings, under the cheapest better one, from the closest worse ones, or only by price.
+  basis: 'similar' | 'ceiling' | 'closest' | 'price';
   better: number;
   similar: number;
   worse: number;
+  // Other variants of the unique (a modifier the item does not have): not compared.
+  other: number;
   // Listings older than STALE_DAYS that were set aside (enough recent ones).
   stale: number;
 }
@@ -251,12 +276,23 @@ const MIN_RECENT = 3;
 // A listing under this share of the next ones is bait; an old one already under this larger share.
 const FIXER_SHARE = 0.5;
 const FIXER_SHARE_STALE = 0.65;
-// Price from the worse listings: a little above the dearest of them; from the better ones: a little under the cheapest.
-const FLOOR_UP = 1.1;
-const CEILING_DOWN = 0.85;
+// The item never sells above a better one: a little under the cheapest better listing.
+const UNDER_BETTER = 0.9;
+// From worse listings only: the closest ones, raised by how much better the item is, at most this much.
+const MAX_PREMIUM = 1.25;
+const CLOSEST = 3;
 
-export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], now = Date.now()): PriceSuggestion | null {
+const isPseudoOrProp = (key: string): boolean => key.startsWith('pseudo.') || key.startsWith('prop:');
+
+export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], opts: { now?: number; variant?: string[] } = {}): PriceSuggestion | null {
+  const now = opts.now ?? Date.now();
   let list = rows.filter((r) => !r.mine && !r.gone && r.div !== null && r.div > 0).sort((a, b) => a.div! - b.div!);
+  // Another variant of the unique says nothing about this one.
+  const known = opts.variant ? new Set(opts.variant) : null;
+  const isOther = (r: PriceRow) => !!known && !!r.values && Object.keys(r.values).some((k) => !isPseudoOrProp(k) && !known.has(k));
+  const sameVariant = list.filter((r) => !isOther(r));
+  const other = list.length - sameVariant.length;
+  list = sameVariant;
   // Offline sellers rarely answer: left out when there are enough sellers online.
   const online = list.filter((r) => r.status !== 'offline');
   if (online.length >= MIN_RECENT) list = online;
@@ -265,7 +301,7 @@ export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], now = Da
   const isStale = (r: PriceRow) => !!r.indexedAt && now - r.indexedAt > STALE_DAYS * DAY;
   let start = 0;
   const maxSkip = Math.floor(list.length / 3);
-  while (start < maxSkip) {
+  while (start < maxSkip && !list[start].instant) {
     const next = list.slice(start + 1, start + 6).map((r) => r.div!);
     const share = isStale(list[start]) ? FIXER_SHARE_STALE : FIXER_SHARE;
     if (next.length < 3 || list[start].div! >= median(next) * share) break;
@@ -277,20 +313,26 @@ export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], now = Da
   if (stale) real = recent;
   const divs = real.map((r) => r.div!);
   const firstTen = divs.slice(0, 10);
-  const base = { low: divs[0], mid: median(firstTen), high: firstTen[firstTen.length - 1], n: real.length, skipped: start, stale };
-  const scored = real.map((r) => ({ div: r.div!, like: likeness(likenessScore(keys, r.values)) }));
+  const base = { low: divs[0], mid: median(firstTen), high: firstTen[firstTen.length - 1], n: real.length, skipped: start, stale, other };
+  const scored = real.map((r) => {
+    const score = likenessScore(keys, r.values);
+    return { div: r.div!, score, like: likeness(score) };
+  });
   const better = scored.filter((r) => r.like === 'better');
   const similar = scored.filter((r) => r.like === 'similar');
   const worse = scored.filter((r) => r.like === 'worse');
   const counts = { better: better.length, similar: similar.length, worse: worse.length };
   if (!keys.length || !scored.some((r) => r.like)) return { ...base, ...counts, price: divs[0], basis: 'price' };
+  // Nobody pays more for this item than a better one costs.
+  const cap = better.length ? better[0].div * UNDER_BETTER : Infinity;
   // Similar listings: the cheapest one is the market price for this item.
-  if (similar.length) return { ...base, ...counts, price: similar[0].div, basis: 'similar' };
-  const ceiling = better.length ? better[0].div : null;
-  // Only the worse listings under the cheapest better one say something about the floor.
-  const floors = worse.filter((r) => ceiling === null || r.div <= ceiling).map((r) => r.div);
-  const floor = floors.length ? Math.max(...floors.slice(0, 5)) : null;
-  if (ceiling !== null && floor !== null) return { ...base, ...counts, price: Math.sqrt(ceiling * floor), basis: 'between' };
-  if (ceiling !== null) return { ...base, ...counts, price: ceiling * CEILING_DOWN, basis: 'ceiling' };
-  return { ...base, ...counts, price: floor! * FLOOR_UP, basis: 'floor' };
+  if (similar.length) return { ...base, ...counts, price: Math.min(similar[0].div, cap), basis: similar[0].div <= cap ? 'similar' : 'ceiling' };
+  if (!worse.length) return { ...base, ...counts, price: cap, basis: 'ceiling' };
+  // Only worse ones: the cheapest of the closest to the item, raised by how much better the item is (asking prices
+  // of worse items are no floor: the dearest of them just did not sell).
+  const closest = [...worse].sort((a, b) => b.score! - a.score!).slice(0, CLOSEST);
+  const pick = closest.reduce((a, b) => (b.div < a.div ? b : a));
+  const premium = Math.min(MAX_PREMIUM, 1 / Math.max(pick.score!, 0.01));
+  const price = pick.div * premium;
+  return { ...base, ...counts, price: Math.min(price, cap), basis: price <= cap ? 'closest' : 'ceiling' };
 }

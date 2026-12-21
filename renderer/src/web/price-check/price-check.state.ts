@@ -6,7 +6,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
-import { AUTO_RELAX_PCT, autoEligible, autoTune, compareKeys, planWithTop, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
+import { AUTO_RELAX_PCT, autoEligible, autoTune, compareKeys, planWithTop, variantKeys, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
 import { loadWeights, rarityWeight, saveWeights, weightScope } from './filters/learned-weights';
 import { CLASS_TO_CATEGORY, canonicalClass } from './filters/item-classes';
 import { buildSearchQuery } from './trade/pathofexile-trade';
@@ -69,6 +69,8 @@ export class PriceCheckState {
   readonly autoWait = signal(0);
   // What each listing is compared on (the item's ranked filters), kept while the item is on screen.
   readonly compare = signal<CompareKey[]>([]);
+  // Unique: the keys of its own modifiers, to tell another variant apart.
+  readonly variant = signal<string[] | undefined>(undefined);
   // The plan before the automatic search changed it: the weight research and a new tuning start from it.
   private autoBase: PricePlan | null = null;
   // Weight research progress; `learned` = weights in use for this item came from research.
@@ -206,6 +208,7 @@ export class PriceCheckState {
     this.autoBusy.set(false);
     this.autoWait.set(0);
     this.compare.set([]);
+    this.variant.set(undefined);
     this.autoBase = null;
     this.canAuto.set(false);
     this.research.set(null);
@@ -264,6 +267,7 @@ export class PriceCheckState {
       const learned = loadWeights(weightScope(plan, parsed.itemClass));
       this.learned.set(!!learned);
       this.compare.set(compareKeys(plan, learned));
+      this.variant.set(variantKeys(plan));
       if (plan.unique) void this.loadUniqueRef(plan, parsed.itemClass, check);
       if (this.cfg.config().price.auto !== false) {
         await this.autoSearch(plan, check, learned);

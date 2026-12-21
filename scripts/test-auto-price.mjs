@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import './item-fixtures.mjs'; // registers the hook that resolves the app's extensionless TypeScript imports
 
-const { autoEligible, autoKind, autoTune, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
+const { autoEligible, autoKind, autoTune, compareKeys, variantKeys, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
 const { rarityWeight, weightScope } = await import('../renderer/src/web/price-check/filters/learned-weights.ts');
 const { listingValues } = await import('../renderer/src/web/price-check/trade/listing-values.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
@@ -156,22 +156,53 @@ await test('pesos pesquisados mudam a ordem', () => {
   assert.equal(keys[0], 'low');
 });
 
-await test('único: só mods com faixa e roll bom, ordenados pelo roll; variante sempre ligada', () => {
-  const u = plan(
+const NOW = Date.UTC(2026, 11, 21);
+const DAY = 86400000;
+
+const morior = () =>
+  plan(
     [
-      stat({ key: 'hi', ranged: true, roll: 0.9 }),
-      stat({ key: 'mid', ranged: true, roll: 0.5 }),
-      stat({ key: 'lowroll', ranged: true, roll: 0.1 }),
+      stat({ key: 'def', ranged: true, roll: 0.61, value: 361, min: 361, lo: 300, hi: 400 }),
+      stat({ key: 'glob', ranged: true, roll: 1, value: 12, min: 12, lo: 9, hi: 12 }),
+      stat({ key: 'res', ranged: true, roll: 1, value: 10, min: 10, lo: 8, hi: 10 }),
+      stat({ key: 'mana', ranged: true, roll: 0.6, value: 56, min: 56, lo: 50, hi: 60 }),
       stat({ key: 'fixed' }),
-      stat({ key: 'legacy', variant: true, value: null }),
+      stat({ key: 'rune', tag: 'rune' }),
     ],
-    { rarity: 'Unique', unique: { name: 'X', type: 'Y' } },
+    { rarity: 'Unique', unique: { name: 'Morior Invictus', type: 'Grand Regalia' } },
   );
+
+await test('único: nenhum mod sai da busca; os fora do topo ficam em qualquer roll (mesma variação)', () => {
+  const u = morior();
   assert.equal(autoKind({ ...u, category: 'flask.life' }), 'unique', 'frasco único também');
-  const keys = rankCandidates(u).map((i) => u.stats[i].key);
-  assert.deepEqual(keys, ['hi', 'mid']);
-  const q = planWithTop(u, rankCandidates(u), 1);
-  assert.deepEqual(q.stats.filter((s) => s.enabled).map((s) => s.key), ['hi', 'legacy']);
+  const order = rankCandidates(u);
+  assert.deepEqual(order.map((i) => u.stats[i].key), ['glob', 'res', 'def', 'mana']);
+  const q = planWithTop(u, order, 3);
+  const by = Object.fromEntries(q.stats.map((x) => [x.key, x]));
+  assert.ok(by.mana.enabled, 'mana continua na busca');
+  assert.equal(by.mana.min, 50, 'no pior roll');
+  assert.equal(by.def.min, 361);
+  assert.ok(by.fixed.enabled, 'mod fixo também identifica a variação');
+  assert.ok(!by.rune.enabled);
+  assert.equal(q.countGroup, undefined);
+  const none = planWithTop(u, order, 0);
+  assert.ok(none.stats.filter((x) => x.key !== 'rune').every((x) => x.enabled));
+});
+
+await test('único: anúncio com mod que o item não tem é outra variação e fica fora da conta', () => {
+  const u = morior();
+  const ck = compareKeys(u);
+  const mine = { def: 361, glob: 12, res: 10, mana: 56, fixed: 10 };
+  const rows = [
+    { div: 120, instant: true, values: { def: 380, glob: 12, res: 10, spirit: 12 } },
+    { div: 3, instant: true, values: { ...mine, mana: 52 } },
+    { div: 4, instant: true, values: mine },
+    { div: 600, instant: true, values: { def: 400, glob: 12, res: 10, spirit: 14 } },
+  ];
+  const s = suggestPrice(rows, ck, { now: NOW, variant: variantKeys(u) });
+  assert.equal(s.other, 2);
+  assert.equal(s.price, 3);
+  assert.equal(s.basis, 'similar');
 });
 
 const keys = [
@@ -187,36 +218,45 @@ await test('comparação: igual, melhor e pior', () => {
   assert.equal(likenessScore(keys, { a: 1000 }), 1);
 });
 
-const NOW = Date.UTC(2026, 11, 21);
-const DAY = 86400000;
 await test('preço: do mais barato parecido, ignorando price fixer e os meus anúncios', () => {
   const rows = [0.2, 2, 2.2, 2.5, 3, 4, 10].map((div) => ({ div, values: { a: 100, b: 50 } }));
   rows.push({ div: 0.1, mine: true }, { div: null });
-  const s = suggestPrice(rows, keys, NOW);
+  const s = suggestPrice(rows, keys, { now: NOW });
   assert.equal(s.price, 2);
   assert.equal(s.skipped, 1);
   assert.equal(s.basis, 'similar');
   assert.equal(s.similar, 6);
 });
 
-await test('preço: só melhores e piores fica entre os dois', () => {
+await test('preço: nunca acima de um anúncio melhor', () => {
   const rows = [
-    { div: 1, values: { a: 60, b: 20 } },
-    { div: 2, values: { a: 70, b: 30 } },
+    { div: 9, values: { a: 100, b: 50 } },
     { div: 8, values: { a: 150, b: 80 } },
   ];
-  const s = suggestPrice(rows, keys, NOW);
-  assert.equal(s.basis, 'between');
-  assert.equal(s.price, 4); // sqrt(8 * 2)
-  assert.equal(s.better, 1);
-  assert.equal(s.worse, 2);
+  const s = suggestPrice(rows, keys, { now: NOW });
+  assert.equal(s.basis, 'ceiling');
+  assert.ok(Math.abs(s.price - 7.2) < 1e-9);
 });
 
-await test('preço: só melhores = um pouco abaixo do mais barato; só piores = um pouco acima', () => {
-  assert.equal(suggestPrice([{ div: 10, values: { a: 200, b: 100 } }], keys, NOW).price, 8.5);
-  const f = suggestPrice([{ div: 1, values: { a: 10 } }, { div: 2, values: { a: 20 } }], keys, NOW);
-  assert.equal(f.basis, 'floor');
-  assert.ok(Math.abs(f.price - 2.2) < 1e-9);
+await test('preço: só piores = o mais barato dos mais próximos com ajuste, não o mais caro deles', () => {
+  // scores: 0.9, 0.8, 0.6, 0.3 → closest three: 5, 550, 260 div → cheapest 5, premium 1/0.9
+  const rows = [
+    { div: 5, values: { a: 90, b: 45 } },
+    { div: 550, values: { a: 80, b: 40 } },
+    { div: 260, values: { a: 60, b: 30 } },
+    { div: 1, values: { a: 30, b: 15 } },
+  ];
+  const s = suggestPrice(rows, keys, { now: NOW });
+  assert.equal(s.basis, 'closest');
+  assert.ok(Math.abs(s.price - 5 / 0.9) < 1e-9);
+  // only better: a little under the cheapest
+  assert.equal(suggestPrice([{ div: 10, values: { a: 200, b: 100 } }], keys, { now: NOW }).price, 9);
+});
+
+await test('compra imediata nunca é isca; anúncio sem mods lidos não conta como pior', () => {
+  const rows = [{ div: 0.2, instant: true }, ...[5, 5, 5, 5, 5, 5].map((div) => ({ div }))];
+  assert.equal(suggestPrice(rows).skipped, 0);
+  assert.equal(likenessScore(keys, {}), null);
 });
 
 await test('preço sem comparação: o mais barato', () => {
@@ -234,11 +274,11 @@ await test('preço: iscas isoladas saem; um grupo barato é mercado e fica', () 
 
 await test('preço: anúncio velho e barato cai como isca mais cedo; velhos saem quando há recentes', () => {
   // 3 vs median 5: 0.6 share — fresh stays, stale (>7 days) is bait
-  const fresh = suggestPrice([3, 5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY })), [], NOW);
+  const fresh = suggestPrice([3, 5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY })), [], { now: NOW });
   assert.equal(fresh.skipped, 0);
-  const old = suggestPrice([{ div: 3, indexedAt: NOW - 20 * DAY }, ...[5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY }))], [], NOW);
+  const old = suggestPrice([{ div: 3, indexedAt: NOW - 20 * DAY }, ...[5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY }))], [], { now: NOW });
   assert.equal(old.skipped, 1);
-  const mixed = suggestPrice([...[4, 4.5].map((div) => ({ div, indexedAt: NOW - 30 * DAY })), ...[5, 5, 6].map((div) => ({ div, indexedAt: NOW - DAY }))], [], NOW);
+  const mixed = suggestPrice([...[4, 4.5].map((div) => ({ div, indexedAt: NOW - 30 * DAY })), ...[5, 5, 6].map((div) => ({ div, indexedAt: NOW - DAY }))], [], { now: NOW });
   assert.equal(mixed.stale, 2);
   assert.equal(mixed.price, 5);
 });
