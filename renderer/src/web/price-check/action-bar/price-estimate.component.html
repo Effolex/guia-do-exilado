@@ -6,11 +6,19 @@
     </div>
     @let ev = svc.parts(est.price);
     <div class="ev">
-      <b>{{ ev.n }}</b>
-      @if (svc.image(ev.id)) {
-        <img [src]="svc.image(ev.id)" alt="" class="ico" [title]="ev.text" />
+      @for (a of amounts(); track a.id; let first = $first) {
+        @if (!first) {
+          <span class="evs">=</span>
+        }
+        <b>{{ a.n }}</b>
+        @if (svc.image(a.id)) {
+          <img [src]="svc.image(a.id)" alt="" class="ico" [title]="a.text" />
+        }
+        <span class="evn">{{ a.short }}</span>
+      } @empty {
+        <b>{{ ev.n }}</b>
+        <span class="evn">{{ ev.id === 'divine' ? 'div' : svc.core() === 'exalted' ? 'ex' : 'c' }}</span>
       }
-      <span class="evn">{{ ev.id === 'divine' ? 'div' : svc.core() === 'exalted' ? 'ex' : 'c' }}</span>
     </div>
     <div class="ei">{{ 'price.basis.' + est.basis | t }}</div>
     @if (est.basis !== 'price') {

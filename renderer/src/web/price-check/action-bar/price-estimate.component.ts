@@ -38,6 +38,20 @@ export class PriceEstimateComponent {
     return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
   });
 
+  // The price in the main currencies: worth at least 1 divine = divine and chaos; at least 1 chaos = chaos and exalted; less = exalted.
+  protected readonly amounts = computed(() => {
+    const est = this.estimate();
+    this.svc.divRates(); // the currency prices may arrive after the listings
+    if (!est) return [];
+    const chaos = this.svc.inCurrency(est.price, 'chaos');
+    const ids = est.price >= 1 ? ['divine', 'chaos'] : chaos !== null && chaos >= 1 ? ['chaos', 'exalted'] : ['exalted'];
+    const out = ids
+      .map((id) => ({ id, v: this.svc.inCurrency(est.price, id) }))
+      .filter((x): x is { id: string; v: number } => x.v !== null)
+      .map((x) => ({ id: x.id, n: this.svc.num(x.v), short: x.id === 'divine' ? 'div' : x.id === 'exalted' ? 'ex' : 'c', text: this.svc.currencyText(x.id) }));
+    return out;
+  });
+
   // Unique without listings on the market: only the poe.ninja reference.
   protected readonly refOnly = computed(() => this.shown() && !this.state.autoBusy() && !this.svc.busy() && this.svc.searched() && !this.estimate() && this.ninjaRef() !== null);
   protected readonly canResearch = computed(() => this.shown() && this.state.compare().length > 0);

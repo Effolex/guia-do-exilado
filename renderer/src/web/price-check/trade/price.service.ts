@@ -197,6 +197,13 @@ export class PriceService {
     return v === undefined ? null : v * amount;
   }
 
+  // A value in divine shown in another currency; null while that currency's price is unknown.
+  inCurrency(div: number, id: string): number | null {
+    if (id === 'divine') return div;
+    const one = this.toDiv(id, 1);
+    return one && one > 0 ? div / one : null;
+  }
+
   parts(div: number | null | undefined): { n: string; id: string; text: string } {
     const core = this.core();
     const perDiv = this.rates[core];
@@ -204,6 +211,10 @@ export class PriceService {
     const id = useDiv ? 'divine' : core;
     const v = div == null ? 0 : useDiv ? div : div * perDiv;
     return { n: div == null ? '—' : this.num(v), id, text: this.data.currency(id)?.text ?? id };
+  }
+
+  currencyText(id: string): string {
+    return this.data.currency(id)?.text ?? id;
   }
 
   image(id: string): string {
