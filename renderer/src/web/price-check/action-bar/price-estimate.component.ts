@@ -19,21 +19,25 @@ export class PriceEstimateComponent {
   // Computed only from listings the site already returned and poe.ninja; no item data goes to third parties.
   protected readonly shown = computed(() => {
     const p = this.state.plan();
-    return !!p && p.mode === 'search' && (p.rarity === 'Rare' || p.rarity === 'Magic' || !!p.unique);
+    return !!p && (p.mode === 'search' || p.mode === 'bulk');
   });
+  private readonly bulkMode = computed(() => this.state.plan()?.mode === 'bulk');
   // The box shows "loading" while the modifiers are picked and the first search runs, so the window does not grow when the price arrives.
-  protected readonly loading = computed(() => this.shown() && (this.state.autoBusy() || (this.svc.busy() && !this.svc.listings().length)));
+  protected readonly loading = computed(() => this.shown() && (this.state.autoBusy() || (this.svc.busy() && !this.svc.listings().length && !this.svc.bulk().length)));
+  // Exchange items (currency, runes, essences...): poe.ninja's price next to the offers.
+  protected readonly ninjaRef = computed(() => (this.bulkMode() ? (this.svc.reference()?.div ?? null) : this.state.uniqueRef()));
 
   protected readonly estimate = computed(() => {
     if (!this.shown() || this.state.autoBusy()) return null;
-    const s = suggestPrice(this.svc.listings(), this.state.compare());
+    // The exchange has one price per unit and nothing to compare: the cheapest offer that is not bait.
+    const s = this.bulkMode() ? suggestPrice(this.svc.bulk()) : suggestPrice(this.svc.listings(), this.state.compare());
     if (!s) return null;
-    const total = this.svc.total();
+    const total = this.bulkMode() ? this.svc.bulk().length : this.svc.total();
     const close = s.basis === 'similar' ? s.similar : s.basis === 'price' ? s.n : 0;
     return { ...s, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
   });
 
   // Unique without listings on the market: only the poe.ninja reference.
-  protected readonly refOnly = computed(() => this.shown() && !this.state.autoBusy() && !this.svc.busy() && this.svc.searched() && !this.estimate() && this.state.uniqueRef() !== null);
+  protected readonly refOnly = computed(() => this.shown() && !this.state.autoBusy() && !this.svc.busy() && this.svc.searched() && !this.estimate() && this.ninjaRef() !== null);
   protected readonly canResearch = computed(() => this.shown() && this.state.compare().length > 0);
 }

@@ -6,7 +6,7 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
-import { autoEligible, autoTune, compareKeys, planWithTop, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
+import { AUTO_RELAX_PCT, autoEligible, autoTune, compareKeys, planWithTop, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
 import { loadWeights, rarityWeight, saveWeights, weightScope } from './filters/learned-weights';
 import { CLASS_TO_CATEGORY, canonicalClass } from './filters/item-classes';
 import { buildSearchQuery } from './trade/pathofexile-trade';
@@ -258,7 +258,7 @@ export class PriceCheckState {
       this.problem.set(plan.reason ? this.i18n.t(plan.reason, { cls: plan.reasonArg ?? '?' }) : this.i18n.t('price.unsupported'));
       return;
     }
-    if (autoEligible(plan, parsed.itemClass)) {
+    if (autoEligible(plan)) {
       this.autoBase = plan;
       this.canAuto.set(true);
       const learned = loadWeights(weightScope(plan, parsed.itemClass));
@@ -299,7 +299,8 @@ export class PriceCheckState {
     this.autoBusy.set(true);
     try {
       // One wait for the limit at most (a sixth search in 10 s), so the price does not take long.
-      const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned });
+      // A normal item is already searched wide open (its range is 100%): loosening must never narrow it.
+      const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned, relaxPct: Math.max(AUTO_RELAX_PCT, this.rangePct()) });
       if (!alive() || !r) return;
       this.plan.set(r.plan);
       this.auto.set({ used: r.used, of: r.of, total: r.total, probes: r.probes, relaxed: r.relaxed, rest: r.rest });

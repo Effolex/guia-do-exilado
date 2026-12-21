@@ -17,7 +17,7 @@
       <div class="ei">{{ 'price.likeness' | t: { better: est.better, similar: est.similar, worse: est.worse } }}</div>
     }
     <div class="ei">{{ 'price.interval' | t }}: {{ svc.format(est.low) }} – {{ svc.format(est.high) }} · {{ 'price.median' | t }} {{ svc.format(est.mid) }}</div>
-    @if (state.uniqueRef(); as ref) {
+    @if (ninjaRef(); as ref) {
       <div class="ei">{{ 'price.ninjaRef' | t: { v: svc.format(ref) } }}</div>
     }
     @if (est.skipped) {
@@ -45,7 +45,7 @@
       <span class="rel-t">{{ 'price.suggested' | t }}</span>
       <span class="ec">{{ 'price.conf.low' | t }}</span>
     </div>
-    <div class="ev"><b>{{ svc.format(state.uniqueRef()) }}</b></div>
+    <div class="ev"><b>{{ svc.format(ninjaRef()) }}</b></div>
     <div class="ei">{{ 'price.ninjaOnly' | t }}</div>
     <ng-container *ngTemplateOutlet="research" />
   </div>

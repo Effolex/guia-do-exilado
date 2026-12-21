@@ -12,8 +12,8 @@ export const AUTO_TARGET = 10;
 export const AUTO_MAX_PROBES = 6;
 // The values are loosened by this much before a modifier is dropped.
 export const AUTO_RELAX_PCT = 15;
-// Classes whose own preset already decides every modifier (all count, or only the top tiers); their uniques are tuned.
-const OWN_PRESET = /Flasks$|^Charms$|^Relics$|^Tablets$|^Coins?$/;
+// Categories whose own preset already decides every modifier (all count, or only the top tiers): flasks, charms, relics, tablets, waystones.
+const OWN_PRESET = /^(flask\.|sanctum\.|map\.)/;
 const CANDIDATE_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'desecrated', 'crafted', 'sanctum']);
 const DPS_PROPS = new Set(['dps', 'pdps', 'edps']);
 // A unique's roll below this share of its range barely moves the price: not worth a filter.
@@ -22,18 +22,28 @@ const UNIQUE_MIN_ROLL = 0.25;
 /** Learned weights: how rare each modifier is on the market (log10 of base listings / listings with it). */
 export type LearnedWeights = Record<string, number>;
 
-export function autoEligible(plan: PricePlan, itemClass: string): boolean {
-  if (plan.mode !== 'search' || plan.gem || plan.isWaystone || plan.statsIgnored || plan.preset === 'base') return false;
-  if (plan.unique) return true;
-  return (plan.rarity === 'Rare' || plan.rarity === 'Magic') && !OWN_PRESET.test(itemClass);
+// Every item searched by its listings; the exchange (currency, runes...) has no filters to pick, only the price to suggest.
+export function autoEligible(plan: PricePlan): boolean {
+  return plan.mode === 'search';
+}
+
+// 'unique': the modifiers with a roll range. 'mods': a rare or magic piece, the tuning decides which modifiers count.
+// 'preset': everything else (normal items, gems, flasks, relics, tablets, the base preset, twice corrupted): the filters
+// the plan checked stay, and the tuning only drops the weakest when they bring too few listings.
+type AutoKind = 'unique' | 'mods' | 'preset';
+export function autoKind(plan: PricePlan): AutoKind {
+  if (plan.unique) return 'unique';
+  const tuned = (plan.rarity === 'Rare' || plan.rarity === 'Magic') && !plan.gem && !plan.isWaystone && !plan.statsIgnored && plan.preset !== 'base' && !OWN_PRESET.test(plan.category ?? '');
+  return tuned ? 'mods' : 'preset';
 }
 
 // Filters the tuning may turn on or off. Rare/magic: the item's own modifiers (not runes, implicits or anything hidden),
 // the totals the plan already checks (resistances, life, movement speed) and the checked properties (DPS, defences, spirit).
 // Unique: the modifiers with a roll range, unless the roll is low.
-export function isCandidate(s: StatFilter, unique: boolean): boolean {
+export function isCandidate(s: StatFilter, kind: AutoKind): boolean {
   if (s.hidden) return false;
-  if (unique) return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && s.tag !== 'rune' && s.tag !== 'skill' && s.origin !== 'corrupted' && (s.roll ?? 1) >= UNIQUE_MIN_ROLL;
+  if (kind === 'unique') return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && s.tag !== 'rune' && s.tag !== 'skill' && s.origin !== 'corrupted' && (s.roll ?? 1) >= UNIQUE_MIN_ROLL;
+  if (kind === 'preset') return s.enabled && s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && s.origin !== 'corrupted';
   if (s.kind === 'prop') return s.enabled && s.value !== null;
   if (s.kind !== 'stat' || !s.tradeId || s.value === null || s.option !== undefined) return false;
   if (s.tag === 'pseudo') return s.enabled;
@@ -56,9 +66,10 @@ export function autoScore(s: StatFilter, unique = false, learned?: LearnedWeight
 // Indexes into plan.stats, best first.
 export function rankCandidates(plan: PricePlan, learned?: LearnedWeights): number[] {
   const unique = !!plan.unique;
+  const kind = autoKind(plan);
   return plan.stats
     .map((s, i) => ({ i, s }))
-    .filter(({ s }) => isCandidate(s, unique))
+    .filter(({ s }) => isCandidate(s, kind))
     .sort((a, b) => autoScore(b.s, unique, learned) - autoScore(a.s, unique, learned) || a.i - b.i)
     .map(({ i }) => i);
 }

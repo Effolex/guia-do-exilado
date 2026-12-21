@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import './item-fixtures.mjs'; // registers the hook that resolves the app's extensionless TypeScript imports
 
-const { autoEligible, autoTune, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
+const { autoEligible, autoKind, autoTune, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
 const { rarityWeight, weightScope } = await import('../renderer/src/web/price-check/filters/learned-weights.ts');
 const { listingValues } = await import('../renderer/src/web/price-check/trade/listing-values.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
@@ -39,14 +39,21 @@ const item = () =>
     { key: 'ench', kind: 'stat', tradeId: 'enchant.x', tag: 'enchant', text: 'anoint', value: null, option: 3, enabled: true, min: null, max: null },
   ]);
 
-await test('mágicos e raros fora dos presets próprios entram', () => {
-  assert.ok(autoEligible(item(), 'Boots'));
-  assert.ok(autoEligible(plan([], { rarity: 'Magic' }), 'Rings'));
-  assert.ok(!autoEligible(plan([], { statsIgnored: true }), 'Boots'));
-  assert.ok(!autoEligible(plan([], { preset: 'base' }), 'Boots'));
-  assert.ok(!autoEligible(item(), 'Life Flasks'));
-  assert.ok(!autoEligible(item(), 'Tablets'));
-  assert.ok(!autoEligible(plan([], { mode: 'bulk' }), 'Boots'));
+await test('qualquer item pesquisado por anúncios entra; a troca (moedas) não tem filtros', () => {
+  assert.ok(autoEligible(item()));
+  assert.ok(autoEligible(plan([], { rarity: 'Normal' })));
+  assert.ok(autoEligible(plan([], { gem: 'Fireball' })));
+  assert.ok(!autoEligible(plan([], { mode: 'bulk' })));
+});
+
+await test('itens com preset próprio (frasco, relíquia, base, normal): só os filtros já ligados entram, para poder tirar o mais fraco', () => {
+  const stats = () => [stat({ key: 'on1', tier: 1, enabled: true }), stat({ key: 'on5', tier: 5, enabled: true }), stat({ key: 'off', tier: 1 }), stat({ key: 'opt', enabled: true, option: 2 })];
+  for (const o of [{ category: 'flask.life' }, { category: 'sanctum.relic' }, { preset: 'base' }, { rarity: 'Normal' }, { statsIgnored: true }]) {
+    const p = plan(stats(), o);
+    assert.equal(autoKind(p), 'preset');
+    assert.deepEqual(rankCandidates(p).map((i) => p.stats[i].key), ['on1', 'on5']);
+  }
+  assert.equal(autoKind(plan([], { category: 'armour.boots' })), 'mods');
 });
 
 await test('ordem: movimento, pseudos, tier 1, tier 3, tier baixo; runa, implícito, escondido e encantamento ficam de fora', () => {
@@ -160,8 +167,7 @@ await test('único: só mods com faixa e roll bom, ordenados pelo roll; variante
     ],
     { rarity: 'Unique', unique: { name: 'X', type: 'Y' } },
   );
-  assert.ok(autoEligible(u, 'Rings'));
-  assert.ok(autoEligible(u, 'Life Flasks'), 'frasco único também');
+  assert.equal(autoKind({ ...u, category: 'flask.life' }), 'unique', 'frasco único também');
   const keys = rankCandidates(u).map((i) => u.stats[i].key);
   assert.deepEqual(keys, ['hi', 'mid']);
   const q = planWithTop(u, rankCandidates(u), 1);
