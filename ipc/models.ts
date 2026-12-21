@@ -263,7 +263,7 @@ export interface AppConfig {
   // card = show new listings over the game (off: only the Windows notification); pos/pinned are changed by the main process.
   live: { card: boolean; sound: boolean; volume: number; pos?: { x: number; y: number } | null; pinned?: boolean };
 
-  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean; restoreClipboard: boolean };
+  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean; auto: boolean; restoreClipboard: boolean };
   pob: PobConfig;
   macros: { items: ChatMacro[] };
   updates: { autoCheck: boolean };

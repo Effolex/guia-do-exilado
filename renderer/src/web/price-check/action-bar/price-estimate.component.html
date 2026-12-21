@@ -1,25 +1,34 @@
 @if (estimate(); as est) {
   <div class="est2" [class]="'lv-' + est.level">
     <div class="eh">
-      <span class="rel-t">{{ 'price.estimate' | t }}</span>
+      <span class="rel-t">{{ 'price.suggested' | t }}</span>
       <span class="ec">{{ 'price.conf.' + est.level | t }}</span>
     </div>
-    @let ev = svc.parts(est.mid);
+    @let ev = svc.parts(est.price);
     <div class="ev">
-      ≈ <b>{{ ev.n }}</b>
+      <b>{{ ev.n }}</b>
       @if (svc.image(ev.id)) {
         <img [src]="svc.image(ev.id)" alt="" class="ico" [title]="ev.text" />
       }
       <span class="evn">{{ ev.id === 'divine' ? 'div' : svc.core() === 'exalted' ? 'ex' : 'c' }}</span>
     </div>
-    <div class="ei">{{ 'price.interval' | t }}: {{ svc.format(est.low) }} – {{ svc.format(est.high) }}</div>
+    <div class="ei">{{ 'price.interval' | t }}: {{ svc.format(est.low) }} – {{ svc.format(est.high) }} · {{ 'price.median' | t }} {{ svc.format(est.mid) }}</div>
+    @if (est.skipped) {
+      <div class="ei">{{ 'price.skippedFixers' | t: { n: est.skipped } }}</div>
+    }
+    @if (state.auto(); as a) {
+      <div class="ei">{{ 'price.autoUsed' | t: { used: a.used, of: a.of, total: svc.total() } }}</div>
+      @if (a.used < a.of) {
+        <div class="ei">{{ 'price.autoFewer' | t }}</div>
+      }
+    }
   </div>
 } @else if (loading()) {
   <div class="est2 loading" role="status">
     <div class="eh">
-      <span class="rel-t">{{ 'price.estimate' | t }}</span>
+      <span class="rel-t">{{ 'price.suggested' | t }}</span>
     </div>
-    <div class="ev">{{ 'price.loadingEstimate' | t }}</div>
+    <div class="ev">{{ (state.autoBusy() ? 'price.autoPicking' : 'price.loadingEstimate') | t }}</div>
     <div class="ei">&nbsp;</div>
   </div>
 }

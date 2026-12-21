@@ -6,6 +6,8 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
+import { autoEligible, autoTune, type AutoResult } from './filters/auto-price';
+import { buildSearchQuery } from './trade/pathofexile-trade';
 import { GameTextService } from './game-text.service';
 import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
 import { CATALYSTS, applyCatalyst, catalystAmounts, type CatalystType } from './item-editor/price-catalyst';
@@ -40,6 +42,10 @@ export class PriceCheckState {
   readonly dd = signal<'' | 'listing' | 'listed' | 'currency'>('');
   readonly totalCount = computed(() => this.plan()?.stats.length ?? 0);
   readonly anoints = signal<AnointData | null>(null);
+  // Automatic search: running while the site is asked which modifiers still bring comparable listings.
+  readonly autoBusy = signal(false);
+  // What the automatic search kept; cleared as soon as the player changes a filter.
+  readonly auto = signal<Omit<AutoResult, 'plan'> | null>(null);
 
   readonly catOpen = signal(false);
   readonly catSel = signal<{ id: string; amount: number } | null>(null);
@@ -139,6 +145,8 @@ export class PriceCheckState {
     this.augQuery.set('');
     this.catOpen.set(false);
     this.catSel.set(null);
+    this.auto.set(null);
+    this.autoBusy.set(false);
     bridge.price.tip(null, 0);
     this.svc.reset();
     this.game.prepare();
@@ -185,7 +193,35 @@ export class PriceCheckState {
       this.problem.set(plan.reason ? this.i18n.t(plan.reason, { cls: plan.reasonArg ?? '?' }) : this.i18n.t('price.unsupported'));
       return;
     }
+    if (this.cfg.config().price.auto !== false && autoEligible(plan, parsed.itemClass)) {
+      await this.autoSearch(plan, check);
+      if (check !== this.checkNo) return;
+    }
     await this.search();
+  }
+
+  // Picks the modifiers by asking the site how many listings each set brings; the final search then comes from the cache.
+  private async autoSearch(plan: PricePlan, check: number): Promise<void> {
+    const league = this.svc.league();
+    const listing = this.listing();
+    this.autoBusy.set(true);
+    try {
+      const probe = async (p: PricePlan): Promise<number | null> => {
+        if (check !== this.checkNo) return null;
+        let s = await bridge.price.search(league, buildSearchQuery(p, listing));
+        // Same fallback as the normal search when the site finds the query too complex.
+        if (!s.ok && /too complex/i.test(s.error)) s = await bridge.price.search(league, buildSearchQuery(p, listing, undefined, true));
+        return s.ok ? s.data.total : null;
+      };
+      const r = await autoTune(plan, probe);
+      if (check !== this.checkNo || !r) return;
+      this.plan.set(r.plan);
+      this.auto.set({ used: r.used, of: r.of, total: r.total, probes: r.probes });
+    } catch {
+      // Without the tuning the search runs with the default filters.
+    } finally {
+      if (check === this.checkNo) this.autoBusy.set(false);
+    }
   }
 
   private withDefaults(plan: PricePlan): PricePlan {
@@ -198,6 +234,7 @@ export class PriceCheckState {
     const it = this.item();
     if (!it) return;
     this.augPicked.set('');
+    this.auto.set(null);
     const prev = this.plan()?.filters;
     const next = this.withDefaults(buildPlan(this.withCatalyst(it), this.data, this.rangePct(), preset));
     const picked = prev && this.rarityPicked() ? { rarity: prev.rarity } : {};
@@ -222,6 +259,7 @@ export class PriceCheckState {
   }
 
   touch(): void {
+    this.auto.set(null);
     this.plan.update((p) => (p ? { ...p, filters: { ...p.filters }, stats: [...p.stats] } : p));
     this.dirty.set(true);
   }

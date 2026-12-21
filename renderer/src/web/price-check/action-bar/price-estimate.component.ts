@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
+import { suggestPrice } from '../filters/auto-price';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 
@@ -11,28 +12,22 @@ import { PriceService } from '../trade/price.service';
   styleUrl: './price-estimate.component.scss',
 })
 export class PriceEstimateComponent {
-  private state = inject(PriceCheckState);
+  protected state = inject(PriceCheckState);
   protected svc = inject(PriceService);
 
   // Computed only from listings the site already returned; no item data goes to third parties.
-  private readonly rare = computed(() => {
+  private readonly shown = computed(() => {
     const p = this.state.plan();
-    return !!p && p.mode === 'search' && p.rarity === 'Rare' && !p.unique;
+    return !!p && p.mode === 'search' && (p.rarity === 'Rare' || p.rarity === 'Magic') && !p.unique;
   });
-  // The box shows "loading" while the first search runs, so the window does not grow when the price arrives.
-  protected readonly loading = computed(() => this.rare() && this.svc.busy() && !this.svc.listings().length);
+  // The box shows "loading" while the modifiers are picked and the first search runs, so the window does not grow when the price arrives.
+  protected readonly loading = computed(() => this.shown() && (this.state.autoBusy() || (this.svc.busy() && !this.svc.listings().length)));
 
   protected readonly estimate = computed(() => {
-    if (!this.rare()) return null;
-    const divs = this.svc
-      .listings()
-      .slice(0, 10)
-      .map((r) => r.div)
-      .filter((d): d is number => d !== null)
-      .sort((a, b) => a - b);
-    if (divs.length < 2) return null;
-    const mid = divs[Math.floor(divs.length / 2)];
+    if (!this.shown() || this.state.autoBusy()) return null;
+    const s = suggestPrice(this.svc.listings());
+    if (!s) return null;
     const total = this.svc.total();
-    return { low: divs[0], mid, high: divs[divs.length - 1], n: divs.length, level: total >= 20 && divs.length >= 8 ? 'high' : total >= 5 ? 'mid' : 'low' };
+    return { ...s, level: total >= 20 && s.n >= 8 ? 'high' : total >= 5 && s.n >= 3 ? 'mid' : 'low' };
   });
 }

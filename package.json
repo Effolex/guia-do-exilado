@@ -61,6 +61,7 @@
     "test:updater": "node --no-warnings scripts/test-updater.mjs",
     "test:item-parser": "node --no-warnings scripts/test-item-parser.mjs",
     "test:price-filters": "node --no-warnings scripts/test-price-filters.mjs",
+    "test:auto-price": "node --no-warnings scripts/test-auto-price.mjs",
     "test:trade-query": "node --no-warnings scripts/test-trade-query.mjs",
     "test:debug-items": "node --no-warnings scripts/test-debug-items.mjs",
     "test:pob-evaluator": "node --no-warnings scripts/test-pob-evaluator.mjs",
