@@ -6,6 +6,17 @@ const path = require('node:path');
 
 const key = (p) => path.resolve(String(p || '').trim()).toLowerCase();
 
+const AUTO_SOURCES = new Set(['registry', 'app_paths']);
+const INSTALL_ROOTS = ['APPDATA', 'LOCALAPPDATA', 'ProgramFiles', 'ProgramFiles(x86)'];
+
+function underInstallRoot(folder, env) {
+  const k = key(folder);
+  return INSTALL_ROOTS.some((v) => {
+    const base = String(env[v] || '').trim();
+    return !!base && k.startsWith(key(base) + path.sep);
+  });
+}
+
 class PobTrust {
   // store: a main-process-only file (not the config the page writes); confirm: asks the player, true = allow.
   constructor(store, confirm) {
@@ -28,10 +39,12 @@ class PobTrust {
     this.store?.write({ paths: [...this.paths] });
   }
 
-  // Discovery reply: only the pick it verified as the official PoB2 on its own; scanned or page-sent folders still ask.
-  trustDiscovery(data) {
+  // Discovery reply: only a verified pick from the installer's places; a manifest is easy to forge, so a folder in
+  // Downloads, Desktop, Documents or found by the scan still asks.
+  trustDiscovery(data, env = process.env) {
     const sel = data && typeof data === 'object' ? data.selected : null;
-    if (sel?.path && sel.identity_status === 'verified' && sel.source !== 'saved' && sel.source !== 'explicit') this.trust(sel.path);
+    if (!sel?.path || sel.identity_status !== 'verified') return;
+    if (AUTO_SOURCES.has(sel.source) || (sel.source === 'standard' && underInstallRoot(sel.path, env))) this.trust(sel.path);
   }
 
   // Asks once per folder: parallel calls share the same question.

@@ -101,7 +101,7 @@ export function rollOf(value: number, min: number, max: number): number {
 }
 
 // The highest tier whose ranges hold every value (tiers may overlap).
-export function tierOfValues(ladder: Ladder, values: number[]): TierInfo | null {
+function tierOfValues(ladder: Ladder, values: number[]): TierInfo | null {
   const vals = values.map(Math.abs);
   for (let i = 0; i < ladder.steps.length; i++) {
     const ranges = ladder.steps[i].ranges;

@@ -66,7 +66,7 @@ function readTerms(terms: string[], lang: RegexLang): Omit<SavedVendorSel, 'modM
 const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Old patterns become the current ones (each whole "a|b" piece of a quoted term), so the saved search reopens and pastes right. */
-export const upgradeLegacy = (text: string): string =>
+const upgradeLegacy = (text: string): string =>
   Object.entries(LEGACY_CLASS_PATTERNS).reduce((t, [from, to]) => t.replace(new RegExp(`(?<=["|])${escapeRx(from)}(?=["|])`, 'g'), to), text);
 
 export function recoverVendorSel(text: string): SavedVendorSel | null {

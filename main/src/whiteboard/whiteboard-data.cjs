@@ -80,4 +80,4 @@ function pngFileName(prefix, date, n = 0) {
   return `${name}_${stamp}${n > 0 ? `_${n}` : ''}.png`;
 }
 
-module.exports = { COLORS, WIDTH_MIN, WIDTH_MAX, MAX_PNG_BYTES, cleanPrefs, cleanWhiteboard, keepToolbarFields, decodePng, pngSizeOk, pngFileName };
+module.exports = { cleanPrefs, cleanWhiteboard, keepToolbarFields, decodePng, pngSizeOk, pngFileName };

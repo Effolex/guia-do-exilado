@@ -63,8 +63,6 @@ function parseTradeMessage(text) {
   return null;
 }
 
-const ACTIONS = ['invite', 'wait', 'trade', 'thanks', 'kick', 'hideout'];
-
 // One action = one chat line; null when the name or the reply is not usable.
 function buildCommand(action, player, replyText = '') {
   if (!NAME_RE.test(String(player || ''))) return null;
@@ -94,4 +92,4 @@ function fillLastWhisper(command, player) {
   return NAME_RE.test(String(player || '')) ? cmd.split('{last}').join(player) : null;
 }
 
-module.exports = { parseWhisperLine, parseTradeMessage, parsePrice, buildCommand, fillLastWhisper, ACTIONS, NAME_RE };
+module.exports = { parseWhisperLine, parseTradeMessage, parsePrice, buildCommand, fillLastWhisper };

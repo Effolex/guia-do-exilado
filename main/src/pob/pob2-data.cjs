@@ -12,7 +12,8 @@ const MAX_GEMS_BYTES = 32 * 1024 * 1024;
 
 let discoveredPath = null;
 let discoveredAt = 0;
-const REDISCOVER_MS = 60 * 1000;
+// The search blocks the main process for ~2 s, so a miss waits longer before trying again.
+const REDISCOVER_MS = 10 * 60 * 1000;
 const cache = new Map();
 
 function fail(code, error) {
@@ -23,7 +24,7 @@ function fail(code, error) {
 function programFolder(pobPath) {
   let root = String(pobPath || '').trim();
   if (!root) {
-    // A miss is retried after a minute, so installing PoB2 with the app open works without a restart.
+    // A miss is retried after 10 minutes, so installing PoB2 with the app open works without a restart.
     if (discoveredPath === null || (!discoveredPath && Date.now() - discoveredAt > REDISCOVER_MS)) {
       try {
         discoveredPath = detectCommonPobInstallation('') || '';
@@ -68,7 +69,7 @@ function readText(file, maxBytes) {
   return fs.readFileSync(file, 'utf8');
 }
 
-// PoB2 ships tree.json up to 0_5; from 1_0 on the folder only has tree.lua (same data).
+// PoB2 0.26 shipped 1_0 only as tree.lua; 0.27 ships tree.json too (same data).
 function treeFile(dir) {
   for (const name of ['tree.json', 'tree.lua']) {
     const file = path.join(dir, name);
@@ -104,7 +105,8 @@ function cacheSet(prefix, stamp, value) {
 function trimTree(tree, version) {
   const nodes = {};
   for (const n of Object.values(tree.nodes || {})) {
-    if (!n) continue;
+    // PoB2 0.27 put quest rewards on the tree; they are not passive points, so the app leaves them out as before.
+    if (!n || n.isQuestReward) continue;
     const id = Number(n.skill);
     if (!Number.isInteger(id)) continue;
     const out = {

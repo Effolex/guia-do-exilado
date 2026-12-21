@@ -208,7 +208,7 @@ if (!real.ok) {
   }
 }
 
-// Newest tree (1_0 on: only tree.lua): every node where PoB2 puts it, and the Shadow class present.
+// Newest tree (read from tree.lua): every node where PoB2 puts it, and the Shadow class present.
 const newest = pob2.treeJson('', '');
 const newestDir = process.env.APPDATA && path.join(process.env.APPDATA, 'Path of Building Community (PoE2)', 'TreeData', newest.data?.version || '');
 const newestLua = newestDir && path.join(newestDir, 'tree.lua');
@@ -223,6 +223,11 @@ if (!newest.ok || newest.data.version === '0_5' || !fs.existsSync(newestLua)) {
   let count = 0;
   for (const n of Object.values(raw.nodes)) {
     if (n.group == null) continue;
+    // Quest rewards (on the tree since PoB2 0.27) are not passive points and are left out.
+    if (n.isQuestReward) {
+      ok(!t.nodes[n.skill], `${t.version}: recompensa de missão ${n.skill} fora da árvore`);
+      continue;
+    }
     const g = raw.groups[n.group - 1];
     const ang = k.orbitAnglesByOrbit[n.orbit ?? 0][n.orbitIndex ?? 0];
     const r = k.orbitRadii[n.orbit ?? 0];

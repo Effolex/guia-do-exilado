@@ -152,8 +152,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     return c;
   });
 
-  // Attribute names follow the game language.
-
   protected readonly title = computed(() => {
     const s = this.spec();
     if (!s) return this.i18n.t('treeov.title');

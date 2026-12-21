@@ -8,10 +8,10 @@ export interface WbSize {
 type Px = [number, number];
 
 // A pen stroke keeps a point only after the mouse moved this far (page px): fewer changes to send to OBS.
-export const PEN_MIN_STEP = 2;
-export const PEN_POINTS_MAX = 4000;
+const PEN_MIN_STEP = 2;
+const PEN_POINTS_MAX = 4000;
 // Eraser reach around a line, on top of half its width (page px).
-export const ERASE_TOLERANCE = 8;
+const ERASE_TOLERANCE = 8;
 const ELLIPSE_SEGMENTS = 48;
 const ARROW_HEAD_SPREAD = 0.45;
 
@@ -36,7 +36,7 @@ export function appendPoint(points: readonly WbPoint[], p: WbPoint, s: WbSize, m
   return [...points, p];
 }
 
-export function arrowHeadLength(width: number): number {
+function arrowHeadLength(width: number): number {
   return 10 + width * 2;
 }
 
@@ -82,7 +82,7 @@ export function shapePath(shape: WbShape, s: WbSize): string {
 }
 
 // The lines the eraser can touch, in page px.
-export function shapeOutline(shape: WbShape, s: WbSize): Px[][] {
+function shapeOutline(shape: WbShape, s: WbSize): Px[][] {
   const pts = shape.points.map((p) => px(p, s));
   if (!pts.length) return [];
   const a = pts[0];
