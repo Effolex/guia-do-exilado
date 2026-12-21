@@ -33,7 +33,7 @@ export class PriceEstimateComponent {
     const s = this.bulkMode() ? suggestPrice(this.svc.bulk()) : suggestPrice(this.svc.listings(), this.state.compare(), { variant: this.state.variant() });
     if (!s) return null;
     const total = this.bulkMode() ? this.svc.bulk().length : this.svc.total();
-    const close = s.basis === 'similar' ? s.similar : s.basis === 'price' ? s.n : 0;
+    const close = s.basis === 'similar' ? s.near : s.basis === 'price' ? s.n : 0;
     // poe.ninja is shown next to it but never changes the price or the confidence: its average of a unique is often far off.
     return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
   });

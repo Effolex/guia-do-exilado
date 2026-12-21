@@ -1,5 +1,6 @@
 import { applyRange } from './adjust-filters';
 import type { PricePlan, StatFilter } from './interfaces';
+import { withRange } from './util';
 
 // Automatic search for magic, rare and unique items. The modifiers are ranked by how much they usually set the price
 // (or by the weights the player researched on the market), and the trade site is asked how many listings have the best
@@ -17,8 +18,15 @@ const OWN_PRESET = /^(flask\.|sanctum\.|map\.)/;
 const CANDIDATE_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'desecrated', 'crafted', 'sanctum']);
 const DPS_PROPS = new Set(['dps', 'pdps', 'edps']);
 
-/** Learned weights: how rare each modifier is on the market (log10 of base listings / listings with it). */
+/**
+ * Researched weights, by filter key: how much more often listings with the modifier are priced in divine than the
+ * item type in general (log2 of that ratio). 0 = makes no difference (useless for the price), 1 = twice as often.
+ */
 export type LearnedWeights = Record<string, number>;
+// A researched weight under this: the modifier does not set the price. It is not required and barely counts in the comparison.
+export const USELESS_WEIGHT = 0.4;
+// Filters scoring at least this are the item's core: the search never leaves one out by its own choice.
+const CORE_SCORE = 1;
 
 // Every item searched by its listings; the exchange (currency, runes...) has no filters to pick, only the price to suggest.
 export function autoEligible(plan: PricePlan): boolean {
@@ -59,7 +67,7 @@ function isUniqueOwnMod(s: StatFilter): boolean {
 // A researched weight wins over the guess.
 export function autoScore(s: StatFilter, unique = false, learned?: LearnedWeights): number {
   const w = learned?.[s.key];
-  if (w !== undefined) return 1 + w + 0.2 * (s.roll ?? 0.5);
+  if (w !== undefined) return w < USELESS_WEIGHT ? 0.2 : Math.min(4, 1 + w) + 0.2 * (s.roll ?? 0.5);
   if (unique) return 1 + 2 * (s.roll ?? 0.5);
   if (s.kind === 'prop') return s.propKey && DPS_PROPS.has(s.propKey) ? 3 : s.propKey === 'spirit' ? 2.5 : 1.5;
   if (s.tag === 'pseudo') return /movement_speed$/.test(s.tradeId) ? 3 : 2;
@@ -100,6 +108,23 @@ export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 
   return { ...plan, stats, countGroup };
 }
 
+// Comparable listings wanted from a step of the ladder: few, but close to the item, beat many that lack a modifier.
+export const LADDER_TARGET = 5;
+// "All present, one may be weaker": the lower value every core modifier must still have.
+const SOFT_PCT = 40;
+
+// Core modifiers checked (near the item's value), minor ones unchecked, properties checked. `min` = how many of the
+// core ones must be near the value ("count" group); `soft` = the others must still be there, at a lower value.
+function ladderPlan(plan: PricePlan, core: number[], props: number[], order: number[], min: number | null, soft: boolean): PricePlan {
+  const on = new Set([...core, ...props]);
+  const ranked = new Set(order);
+  const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
+  if (min === null) return { ...plan, stats, countGroup: undefined };
+  const keys = core.map((i) => plan.stats[i].key);
+  const softMin = soft ? Object.fromEntries(core.map((i) => [plan.stats[i].key, withRange(plan.stats[i].value!, SOFT_PCT).min])) : undefined;
+  return { ...plan, stats, countGroup: { min, keys, soft: softMin } };
+}
+
 /** A filter the listings are compared on: the key is the same in `listingValues` (stat text key, pseudo id or "prop:x"). */
 export interface CompareKey {
   key: string;
@@ -109,6 +134,9 @@ export interface CompareKey {
 
 export interface AutoResult {
   plan: PricePlan;
+  // 'all': every core modifier near the item's value. 'soft': all present, `used` of them near the value.
+  // 'count': at least `used` of them near the value. 'top': only the `used` best ones (uniques: the others at any roll).
+  mode: 'all' | 'soft' | 'count' | 'top';
   used: number;
   of: number;
   total: number;
@@ -137,7 +165,7 @@ export function compareKeys(plan: PricePlan, learned?: LearnedWeights): CompareK
 export async function autoTune(
   plan: PricePlan,
   probe: (p: PricePlan) => Promise<number | null>,
-  opts: { target?: number; maxProbes?: number; learned?: LearnedWeights; relaxPct?: number } = {},
+  opts: { target?: number; ladderTarget?: number; maxProbes?: number; learned?: LearnedWeights; relaxPct?: number } = {},
 ): Promise<AutoResult | null> {
   const target = opts.target ?? AUTO_TARGET;
   const maxProbes = opts.maxProbes ?? AUTO_MAX_PROBES;
@@ -155,7 +183,38 @@ export async function autoTune(
     if (t === null) failed = true;
     return t;
   };
-  const done = (p: PricePlan, used: number, total: number, relaxed: boolean, rest = 0): AutoResult => ({ plan: p, used, of: n, total, probes, relaxed, rest, compare });
+  const done = (p: PricePlan, used: number, total: number, relaxed: boolean, rest = 0): AutoResult => ({ plan: p, mode: used === n ? 'all' : 'top', used, of: n, total, probes, relaxed, rest, compare });
+
+  // A rare or magic piece: no core modifier is dropped by guessing. The site is asked for listings that have them all,
+  // then all with one weaker, then with one missing... and the first step with enough listings is the comparison.
+  if (autoKind(plan) === 'mods') {
+    const scoreOf = (i: number) => autoScore(plan.stats[i], false, opts.learned);
+    const core = order.filter((i) => plan.stats[i].kind === 'stat' && scoreOf(i) >= CORE_SCORE);
+    const props = order.filter((i) => plan.stats[i].kind !== 'stat');
+    const c = core.length;
+    if (c + props.length > 0) {
+      const steps: { min: number | null; soft: boolean }[] = [{ min: null, soft: false }];
+      if (c >= 2) steps.push({ min: c - 1, soft: true });
+      if (c >= 4) steps.push({ min: c - 2, soft: true });
+      if (c >= 2) steps.push({ min: c - 1, soft: false });
+      if (c >= 3) steps.push({ min: c - 2, soft: false });
+      if (c >= 6) steps.push({ min: Math.ceil(c / 2), soft: false });
+      const tried: { plan: PricePlan; total: number; step: (typeof steps)[number] }[] = [];
+      for (const step of steps) {
+        const p = ladderPlan(relaxedPlan, core, props, order, step.min, step.soft);
+        const t = await ask(p);
+        if (t === null) break;
+        tried.push({ plan: p, total: t, step });
+        if (t >= (opts.ladderTarget ?? LADDER_TARGET)) break;
+      }
+      if (!tried.length) return null;
+      // Enough listings: the last step. Otherwise the tightest step that found the most.
+      const last = tried[tried.length - 1];
+      const pick = last.total >= (opts.ladderTarget ?? LADDER_TARGET) ? last : tried.reduce((a, b) => (b.total > a.total ? b : a));
+      const mode = pick.step.min === null ? 'all' : pick.step.soft ? 'soft' : 'count';
+      return { plan: pick.plan, mode, used: pick.step.min ?? c, of: c, total: pick.total, probes, relaxed: true, rest: 0, compare };
+    }
+  }
 
   // 1. Every modifier at the item's values: an item with few of them is often settled here.
   const exact = await ask(planWithTop(plan, order, n));
@@ -252,8 +311,10 @@ export interface PriceSuggestion {
   n: number;
   // Listings left out for being far below the others (price fixers or mistakes).
   skipped: number;
-  // How the price was found: from similar listings, under the cheapest better one, from the closest worse ones, or only by price.
-  basis: 'similar' | 'ceiling' | 'closest' | 'price';
+  // How the price was found: from the listings close to the item, from the closest of the distant ones, or only by price.
+  basis: 'similar' | 'closest' | 'price';
+  // Listings close enough to set the price.
+  near: number;
   better: number;
   similar: number;
   worse: number;
@@ -276,10 +337,13 @@ const MIN_RECENT = 3;
 // A listing under this share of the next ones is bait; an old one already under this larger share.
 const FIXER_SHARE = 0.5;
 const FIXER_SHARE_STALE = 0.65;
-// The item never sells above a better one: a little under the cheapest better listing.
-const UNDER_BETTER = 0.9;
-// From worse listings only: the closest ones, raised by how much better the item is, at most this much.
-const MAX_PREMIUM = 1.25;
+// Listings at least this close to the item (weighted values, 1 = the same) set the price.
+const NEAR_SCORE = 0.85;
+// Price grows faster than the values: a listing 10% weaker is worth about 20% less.
+const PRICE_CURVE = 2;
+// How far a listing's price is moved up (it is worse than the item) or down (it is better).
+const MAX_UP = 1.5;
+const MAX_DOWN = 0.6;
 const CLOSEST = 3;
 
 const isPseudoOrProp = (key: string): boolean => key.startsWith('pseudo.') || key.startsWith('prop:');
@@ -322,17 +386,14 @@ export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], opts: { 
   const similar = scored.filter((r) => r.like === 'similar');
   const worse = scored.filter((r) => r.like === 'worse');
   const counts = { better: better.length, similar: similar.length, worse: worse.length };
-  if (!keys.length || !scored.some((r) => r.like)) return { ...base, ...counts, price: divs[0], basis: 'price' };
-  // Nobody pays more for this item than a better one costs.
-  const cap = better.length ? better[0].div * UNDER_BETTER : Infinity;
-  // Similar listings: the cheapest one is the market price for this item.
-  if (similar.length) return { ...base, ...counts, price: Math.min(similar[0].div, cap), basis: similar[0].div <= cap ? 'similar' : 'ceiling' };
-  if (!worse.length) return { ...base, ...counts, price: cap, basis: 'ceiling' };
-  // Only worse ones: the cheapest of the closest to the item, raised by how much better the item is (asking prices
-  // of worse items are no floor: the dearest of them just did not sell).
-  const closest = [...worse].sort((a, b) => b.score! - a.score!).slice(0, CLOSEST);
-  const pick = closest.reduce((a, b) => (b.div < a.div ? b : a));
-  const premium = Math.min(MAX_PREMIUM, 1 / Math.max(pick.score!, 0.01));
-  const price = pick.div * premium;
-  return { ...base, ...counts, price: Math.min(price, cap), basis: price <= cap ? 'closest' : 'ceiling' };
+  const withScore = scored.filter((r) => r.score !== null) as { div: number; score: number }[];
+  if (!keys.length || !withScore.length) return { ...base, ...counts, near: 0, price: divs[0], basis: 'price' };
+  // What each listing says the item is worth: its price moved by how much better or worse it is than the item.
+  // The lowest of them is the price: nobody pays more for the item than for an equivalent listing.
+  const worth = (r: { div: number; score: number }) => r.div * Math.min(MAX_UP, Math.max(MAX_DOWN, (1 / Math.max(r.score, 0.01)) ** PRICE_CURVE));
+  const near = withScore.filter((r) => r.score >= NEAR_SCORE);
+  if (near.length) return { ...base, ...counts, near: near.length, price: Math.min(...near.map(worth)), basis: 'similar' };
+  // Nothing close: the cheapest of the closest ones, raised. A guess, shown as low confidence.
+  const closest = [...withScore].sort((a, b) => b.score - a.score).slice(0, CLOSEST);
+  return { ...base, ...counts, near: 0, price: Math.min(...closest.map(worth)), basis: 'closest' };
 }

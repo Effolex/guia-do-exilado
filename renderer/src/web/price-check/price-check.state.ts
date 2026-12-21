@@ -6,8 +6,8 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
-import { AUTO_RELAX_PCT, autoEligible, autoTune, compareKeys, planWithTop, variantKeys, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
-import { loadWeights, rarityWeight, saveWeights, weightScope } from './filters/learned-weights';
+import { AUTO_RELAX_PCT, USELESS_WEIGHT, autoEligible, autoTune, compareKeys, planWithTop, variantKeys, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
+import { loadWeights, planValues, relativeWeights, saveWeights, valueWeight, weightScope } from './filters/learned-weights';
 import { CLASS_TO_CATEGORY, canonicalClass } from './filters/item-classes';
 import { buildSearchQuery } from './trade/pathofexile-trade';
 import { GameTextService } from './game-text.service';
@@ -19,6 +19,7 @@ import { PriceService } from './trade/price.service';
 
 // Automatic search: one wait for the limit at most; the weight research waits as long as the site asks.
 const AUTO_WAIT_S = 11;
+const COUNT_CAP = 10000;
 const RESEARCH_WAIT_S = 60;
 
 // Trade category → poe.ninja unique page.
@@ -159,7 +160,7 @@ export class PriceCheckState {
       const prev = this.plan()?.filters;
       const start = prev ? { ...base, filters: { ...base.filters, currency: prev.currency, listed: prev.listed } } : base;
       this.plan.set(start);
-      await this.autoSearch(start, check, loadWeights(weightScope(base, it.itemClass)));
+      await this.autoSearch(start, check, loadWeights(weightScope(base, it.itemClass), planValues(base)));
       if (check === this.checkNo) await this.search(true);
       return;
     }
@@ -264,7 +265,7 @@ export class PriceCheckState {
     if (autoEligible(plan)) {
       this.autoBase = plan;
       this.canAuto.set(true);
-      const learned = loadWeights(weightScope(plan, parsed.itemClass));
+      const learned = loadWeights(weightScope(plan, parsed.itemClass), planValues(plan));
       this.learned.set(!!learned);
       this.compare.set(compareKeys(plan, learned));
       this.variant.set(variantKeys(plan));
@@ -279,11 +280,16 @@ export class PriceCheckState {
 
   // One search, waiting for the site's limit when it asks for at most `maxWaitS` seconds.
   private async probeTotal(p: PricePlan, league: string, listing: Listing, alive: () => boolean, maxWaitS: number): Promise<number | null> {
+    return (await this.probeCount(p, league, listing, alive, maxWaitS))?.total ?? null;
+  }
+
+  // `capped`: the site stops counting at 10000, so the number is only "at least".
+  private async probeCount(p: PricePlan, league: string, listing: Listing, alive: () => boolean, maxWaitS: number, currency?: string): Promise<{ total: number; capped: boolean } | null> {
     for (let attempt = 0; attempt < 3 && alive(); attempt++) {
-      let s = await bridge.price.search(league, buildSearchQuery(p, listing));
+      let s = await bridge.price.search(league, buildSearchQuery(p, listing, currency));
       // Same fallback as the normal search when the site finds the query too complex.
-      if (!s.ok && /too complex/i.test(s.error)) s = await bridge.price.search(league, buildSearchQuery(p, listing, undefined, true));
-      if (s.ok) return s.data.total;
+      if (!s.ok && /too complex/i.test(s.error)) s = await bridge.price.search(league, buildSearchQuery(p, listing, currency, true));
+      if (s.ok) return { total: s.data.total, capped: s.data.inexact || s.data.total >= COUNT_CAP };
       const retry = s.retry ?? 0;
       if (!retry || retry > maxWaitS) return null;
       for (let left = retry; left > 0 && alive(); left--) {
@@ -307,7 +313,7 @@ export class PriceCheckState {
       const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned, relaxPct: Math.max(AUTO_RELAX_PCT, this.rangePct()) });
       if (!alive() || !r) return;
       this.plan.set(r.plan);
-      this.auto.set({ used: r.used, of: r.of, total: r.total, probes: r.probes, relaxed: r.relaxed, rest: r.rest });
+      this.auto.set({ mode: r.mode, used: r.used, of: r.of, total: r.total, probes: r.probes, relaxed: r.relaxed, rest: r.rest });
     } catch {
       // Without the tuning the search runs with the default filters.
     } finally {
@@ -318,8 +324,10 @@ export class PriceCheckState {
     }
   }
 
-  // "Research weights": how many listings of this type have each modifier at the item's value, one search each (the
-  // site's limit is waited for). Rarer = weighs more; saved for this type and used in the next checks.
+  // "Research weights": for each modifier at the item's value, how many listings of this type have it and how many of
+  // those are priced in divine, against the same two numbers for the type in general. A modifier whose listings are
+  // priced in divine more often sets the price; one that makes no difference is useless. Two searches per modifier
+  // (the site's limit is waited for); saved for this type and used in the next checks.
   async researchWeights(): Promise<void> {
     const base = this.autoBase;
     const it = this.item();
@@ -328,29 +336,64 @@ export class PriceCheckState {
     const alive = () => check === this.checkNo;
     const league = this.svc.league();
     const listing = this.listing();
-    const order = rankCandidates(base);
+    // Properties (DPS, defences) are not researched: they always count.
+    const order = rankCandidates(base).filter((i) => base.stats[i].kind === 'stat');
     if (!order.length) return;
+    const steps = 2 * order.length + 2;
+    let done = 0;
+    const count = async (p: PricePlan, currency?: string) => {
+      const r = await this.probeCount(p, league, listing, alive, RESEARCH_WAIT_S, currency);
+      this.research.set({ done: Math.min(++done, steps), of: steps });
+      return r;
+    };
+    const all = rankCandidates(base);
     this.researchMsg.set(null);
-    this.research.set({ done: 0, of: order.length + 1 });
+    this.research.set({ done: 0, of: steps });
     try {
-      const total = await this.probeTotal(planWithTop(base, order, 0), league, listing, alive, RESEARCH_WAIT_S);
-      if (total === null) return this.researchFail(alive);
-      const weights: Record<string, number> = {};
-      for (let i = 0; i < order.length; i++) {
-        if (!alive()) return;
-        this.research.set({ done: i + 1, of: order.length + 1 });
-        const n = await this.probeTotal(planWithTop(base, [order[i], ...order.filter((x) => x !== order[i])], 1), league, listing, alive, RESEARCH_WAIT_S);
-        if (n === null) return this.researchFail(alive);
-        weights[base.stats[order[i]].key] = rarityWeight(total, n);
+      // The type in general. A type with more listings than the site counts is narrowed to the ones listed in the
+      // last day (every count then uses the same filter); still too many: the modifiers are compared among themselves.
+      let listed: ListedOption = '';
+      let total: { total: number; capped: boolean } | null = null;
+      let totalDiv: { total: number; capped: boolean } | null = null;
+      for (const l of ['', '1day'] as ListedOption[]) {
+        listed = l;
+        // No currency picked by the player may narrow the counts.
+        const none = planWithTop({ ...base, filters: { ...base.filters, currency: '', listed: l }, countGroup: undefined }, all, 0);
+        total = await count(none);
+        totalDiv = total === null ? null : await count(none, 'divine');
+        if (total === null || totalDiv === null) return this.researchFail(alive);
+        if (!total.capped && !totalDiv.capped) break;
       }
+      const relative = !!total?.capped || !!totalDiv?.capped;
+      if (relative) listed = '';
+      const clean = { ...base, filters: { ...base.filters, currency: '', listed }, countGroup: undefined };
+      const shares: Record<string, { n: number; div: number }> = {};
+      for (const i of order) {
+        if (!alive()) return;
+        const only = planWithTop(clean, [i, ...all.filter((x) => x !== i)], 1);
+        const n = await count(only);
+        const nDiv = n === null ? null : await count(only, 'divine');
+        if (n === null || nDiv === null) return this.researchFail(alive);
+        // A modifier on more listings than the site counts: its share cannot be told.
+        if (!n.capped) shares[base.stats[i].key] = { n: n.total, div: nDiv.total };
+      }
+      const weights: Record<string, number> = {};
+      if (relative) Object.assign(weights, relativeWeights(shares));
+      else
+        for (const [k, x] of Object.entries(shares)) {
+          const w = valueWeight(total!.total, totalDiv!.total, x.n, x.div);
+          if (w !== null) weights[k] = w;
+        }
       if (!alive()) return;
-      saveWeights(weightScope(base, it.itemClass), weights);
-      const learned = loadWeights(weightScope(base, it.itemClass));
-      this.learned.set(true);
+      const scope = weightScope(base, it.itemClass);
+      saveWeights(scope, weights, planValues(base));
+      const learned = loadWeights(scope, planValues(base));
+      this.learned.set(!!learned);
       this.compare.set(compareKeys(base, learned));
-      this.researchMsg.set({ ok: true, text: this.i18n.t('price.researchDone', { n: order.length }) });
+      const useless = Object.values(weights).filter((w) => w < USELESS_WEIGHT).length;
+      this.researchMsg.set({ ok: true, text: this.i18n.t('price.researchDone', { n: Object.keys(weights).length, useless }) + (relative ? ' ' + this.i18n.t('price.researchRelative') : '') });
       this.research.set(null);
-      // The search again with the new order.
+      // The search again with the new weights.
       this.plan.set(base);
       await this.autoSearch(base, check, learned);
       if (alive()) await this.search(true);

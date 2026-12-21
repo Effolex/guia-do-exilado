@@ -38,7 +38,7 @@
       <div class="ei">{{ 'price.skippedStale' | t: { n: est.stale } }}</div>
     }
     @if (state.auto(); as a) {
-      <div class="ei">{{ (est.unique ? 'price.autoUsedUnique' : 'price.autoUsed') | t: { used: a.used, of: a.of, total: svc.total() } }}{{ a.rest ? (' ' + ('price.autoRest' | t: { n: a.rest })) : '' }}{{ a.relaxed ? (' · ' + ('price.autoRelaxed' | t)) : '' }}</div>
+      <div class="ei">{{ (est.unique ? 'price.autoUsedUnique' : 'price.auto.' + a.mode) | t: { used: a.used, of: a.of, total: svc.total() } }}{{ a.rest ? (' ' + ('price.autoRest' | t: { n: a.rest })) : '' }}</div>
     }
     <ng-container *ngTemplateOutlet="research" />
   </div>
