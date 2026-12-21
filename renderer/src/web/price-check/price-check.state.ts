@@ -142,6 +142,32 @@ export class PriceCheckState {
 
   readonly broadPct = computed(() => 10);
   readonly isExact = computed(() => !!this.cfg.config().price.exact);
+  // Third search mode next to exact and broad: only for items the automatic search covers.
+  readonly canAuto = signal(false);
+  readonly isAuto = computed(() => this.canAuto() && this.cfg.config().price.auto !== false);
+
+  // Auto: the modifiers are picked again from the item as it came. Exact/broad: the default filters come back at that range.
+  async setMode(mode: 'exact' | 'broad' | 'auto'): Promise<void> {
+    const check = this.checkNo;
+    if (mode === 'auto') {
+      const base = this.autoBase;
+      const it = this.item();
+      if (!base || !it || this.autoBusy() || this.research()) return;
+      this.cfg.patch('price', { auto: true });
+      const prev = this.plan()?.filters;
+      const start = prev ? { ...base, filters: { ...base.filters, currency: prev.currency, listed: prev.listed } } : base;
+      this.plan.set(start);
+      await this.autoSearch(start, check, loadWeights(weightScope(base, it.itemClass)));
+      if (check === this.checkNo) await this.search(true);
+      return;
+    }
+    this.cfg.patch('price', { auto: false, exact: mode === 'exact' });
+    const p = this.plan();
+    if (!p) return;
+    this.rebuild(p.preset === 'base' ? 'base' : 'pseudo');
+    await this.search(true);
+  }
+
   rangePct(): number {
     // Normal item: the price is the base, so defense and damage start at 0 instead of narrowing the search.
     if (this.item()?.rarity === 'Normal') return NORMAL_ITEM_RANGE_PCT;
@@ -181,6 +207,7 @@ export class PriceCheckState {
     this.autoWait.set(0);
     this.compare.set([]);
     this.autoBase = null;
+    this.canAuto.set(false);
     this.research.set(null);
     this.researchMsg.set(null);
     this.learned.set(false);
@@ -233,6 +260,7 @@ export class PriceCheckState {
     }
     if (autoEligible(plan, parsed.itemClass)) {
       this.autoBase = plan;
+      this.canAuto.set(true);
       const learned = loadWeights(weightScope(plan, parsed.itemClass));
       this.learned.set(!!learned);
       this.compare.set(compareKeys(plan, learned));

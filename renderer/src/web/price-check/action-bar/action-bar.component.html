@@ -3,8 +3,11 @@
   @if (showRange || canQuality()) {
     <div class="rmode">
       @if (showRange) {
-        <button class="rm" [class.on]="state.isExact()" (click)="setExact(true)" [title]="'price.rangeExactHint' | t"><i></i>{{ 'price.rangeExact' | t }}</button>
-        <button class="rm" [class.on]="!state.isExact()" (click)="setExact(false)" [title]="'price.rangeBroadHint' | t: { n: state.broadPct() }"><i></i>{{ 'price.rangeBroad' | t: { n: state.broadPct() } }}</button>
+        <button class="rm" [class.on]="!state.isAuto() && state.isExact()" (click)="setExact(true)" [title]="'price.rangeExactHint' | t"><i></i>{{ 'price.rangeExact' | t }}</button>
+        <button class="rm" [class.on]="!state.isAuto() && !state.isExact()" (click)="setExact(false)" [title]="'price.rangeBroadHint' | t: { n: state.broadPct() }"><i></i>{{ 'price.rangeBroad' | t: { n: state.broadPct() } }}</button>
+        @if (state.canAuto()) {
+          <button class="rm" [class.on]="state.isAuto()" [disabled]="state.autoBusy()" (click)="state.setMode('auto')" [title]="'price.rangeAutoHint' | t"><i></i>{{ 'price.rangeAuto' | t }}</button>
+        }
       }
       @if (canQuality()) {
         <span class="qed" [title]="'price.simQuality' | t">

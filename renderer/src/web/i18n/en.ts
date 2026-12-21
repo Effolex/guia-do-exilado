@@ -1269,6 +1269,8 @@ export const EN: Record<string, string> = {
   'price.cx.source': 'Market value on poe.ninja',
   'price.clean': 'Corrupted: no',
   'price.rangeExact': 'Exact',
+  'price.rangeAuto': 'Auto',
+  'price.rangeAutoHint': 'The app picks the modifiers and the margin by itself: it checks on the trade site which ones still bring similar listings and compares each listing with your item.',
   'price.presetLabel': 'Search',
   'price.presetMods': 'By mods',
   'price.filtersTitle': 'Item filters',

@@ -56,6 +56,8 @@ export class ActionBarComponent {
   }
 
   protected setExact(exact: boolean): void {
+    // Leaving the automatic mode brings the default filters back at the chosen range.
+    if (this.state.isAuto()) return void this.state.setMode(exact ? 'exact' : 'broad');
     if (exact === this.state.isExact()) return;
     this.cfg.patch('price', { exact });
     const p = this.state.plan();
