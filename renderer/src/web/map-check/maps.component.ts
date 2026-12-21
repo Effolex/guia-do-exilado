@@ -4,6 +4,7 @@ import { AtlasComponent } from './atlas.component';
 import { MapsCriteriaComponent } from './maps-criteria.component';
 import { MapsSearchComponent } from './maps-search.component';
 import { SessionsComponent } from './sessions.component';
+import { MapInfoService } from './map-info.service';
 import { SessionTrackerService } from './session-tracker.service';
 import { MapsState, View, SEARCH_KEY } from './maps.state';
 
@@ -40,9 +41,12 @@ export class MapsComponent {
     effect(() => {
       if (sessions.openRequest()) untracked(() => this.state.view.set('sessions'));
     });
+    const maps = inject(MapInfoService);
     effect(() => {
+      const opts = this.state.sOpt();
+      untracked(() => maps.saveSearchPrefs(opts));
       try {
-        localStorage.setItem(SEARCH_KEY, JSON.stringify(this.state.sOpt()));
+        localStorage.setItem(SEARCH_KEY, JSON.stringify(opts));
       } catch {
         /* no space left */
       }

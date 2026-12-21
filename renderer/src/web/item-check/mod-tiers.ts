@@ -66,8 +66,9 @@ export function buildIndex(classes: CraftRow[][], lang: 'en' | 'pt' = 'en'): Tie
     const groups = new Map<string, Map<number, [number, number][]>>();
     for (const r of rows) {
       (lang === 'pt' && r.pt ? r.pt : r.en).split('\n').forEach((line, i) => {
-        if (line.search(RANGE) < 0) return;
+        // Fixed-value tiers ("+3 to Level of all Projectile Skills") count too; a line without numbers has no tier.
         const ranges = slotsOf(line);
+        if (!ranges.length) return;
         const key = lineKey(line);
         const g = r.fam + '|' + r.gen + '|' + i + '|' + key;
         const steps = groups.get(g) ?? groups.set(g, new Map()).get(g)!;

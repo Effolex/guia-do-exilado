@@ -123,6 +123,8 @@ export function buildNameMap(enItems: Entries, ptItems: Entries, enStatic: Entri
   const align = (E: E[], P: E[]) => {
     const N = E.length;
     const M = P.length;
+    // A wider band would pair lists of different game versions: tested with 11 days apart, 7% of the pairs came out wrong.
+    // Such a group gets no pair; the main process downloads both lists together instead.
     const BAND = 12;
     const GAP = -0.4;
     const NEG = -1e9;
@@ -177,6 +179,8 @@ export function buildNameMap(enItems: Entries, ptItems: Entries, enStatic: Entri
     }
   }
   pair(enStatic, ptStatic);
+  // Every English name also maps to itself, so the exact-name lookup (apostrophes) does not depend on the alignment.
+  for (const g of enItems) for (const e of g.entries ?? []) for (const a of [e.name, e.type]) if (a && !out.has(a)) out.set(a, a);
   return out;
 }
 

@@ -65,6 +65,22 @@ local function num(v, fallback)
 	return fallback or 0
 end
 
+-- A per-use skill's CombinedDPS is its damage per hit (showAverage), so its rate is the hit DPS plus its DoT (poison, ignite).
+local function dps_of(output)
+	local full = num(output.FullDPS)
+	if full > 0 then
+		return full
+	end
+	local combined = num(output.CombinedDPS)
+	local hit = num(output.TotalDPS)
+	local average = num(output.AverageDamage)
+	if combined > 0 and hit > 0 and m_abs(hit - combined) > m_max(1e-6, combined * 1e-6)
+		and m_abs(combined - average) <= m_max(1e-6, average * 1e-6) then
+		return hit + num(output.TotalDotDPS)
+	end
+	return combined > 0 and combined or hit
+end
+
 local function sanitize_number(v)
 	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
 		return 0
@@ -1544,13 +1560,7 @@ function M.evaluate_results(params)
 		local rates = type(params.currency_rates) == "table" and params.currency_rates or nil
 
 		local calc_func, base_output = build.calcsTab:GetMiscCalculator()
-		local base_dps = num(base_output.FullDPS)
-		if base_dps == 0 then
-			base_dps = num(base_output.CombinedDPS)
-		end
-		if base_dps == 0 then
-			base_dps = num(base_output.TotalDPS)
-		end
+		local base_dps = dps_of(base_output)
 		local base_ehp = num(base_output.TotalEHP)
 
 		local evaluated = {}
@@ -1609,9 +1619,7 @@ function M.evaluate_results(params)
 					local stat_details = compute_stat_details(base_output, new_output, stat_weights)
 					local score_percent = get_result_score_percent(stat_details)
 
-					local new_dps = num(new_output.FullDPS)
-					if new_dps == 0 then new_dps = num(new_output.CombinedDPS) end
-					if new_dps == 0 then new_dps = num(new_output.TotalDPS) end
+					local new_dps = dps_of(new_output)
 					local dps_delta = sanitize_number(new_dps - base_dps)
 					local dps_pct = base_dps > 0 and sanitize_number((new_dps / base_dps - 1) * 100) or 0
 

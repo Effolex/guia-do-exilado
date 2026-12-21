@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import Module, { registerHooks } from 'node:module';
 import * as m from '../dataParser/status-economy/economy-math.mjs';
-import { readState } from '../dataParser/status-economy/economy-hourly.mjs';
+import { readState, stateOrFresh, summary } from '../dataParser/status-economy/economy-hourly.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
@@ -54,6 +54,36 @@ test('preço em Exalted direto e por outra moeda', () => {
   near(prices.get(OMEN), 150, 1e-3);
   near(prices.get(CH), 10, 1e-3);
   assert.equal(units.get(DIV), 20);
+});
+
+test('preço da hora: uma troca cara e isolada não puxa o preço de um item barato', () => {
+  // Real hour (21/12): 2860 Lesser Jeweller's for 134 ex, but also 388 for 2 Divine (~600 ex) and 1293 for 24 Chaos.
+  const LJ = 'Metadata/Items/Currency/TestLesserJeweller';
+  const mk = m.readMarkets([market(DIV, EX, 100, 31000), market(CH, EX, 1000, 12900), market(LJ, EX, 2860, 134), market(LJ, DIV, 388, 2), market(LJ, CH, 1293, 24)]);
+  const { prices } = m.hourPrices(mk);
+  near(prices.get(LJ), 134 / 2860, 0.1);
+  near(prices.get(DIV), 310, 1e-3);
+  near(prices.get(CH), 12.9, 1e-3);
+});
+
+test('mediana ponderada', () => {
+  assert.equal(m.weightedMedian([[1, 1], [100, 1], [2, 5]]), 2);
+  assert.equal(m.weightedMedian([[5, 0], [Number.NaN, 3]]), null);
+  assert.equal(m.weightedMedian([]), null);
+});
+
+test('pico de uma hora não entra no bloco de 12 h, no preço de agora nem no dia do começo de liga', () => {
+  const t0 = 700_000 * HOUR;
+  const hours = Array.from({ length: 12 }, (_, i) => t0 + i * HOUR);
+  const p = hours.map((_, i) => (i === 5 ? 185 : 1.5));
+  const v = hours.map((_, i) => (i === 5 ? 30000 : 20000));
+  const b = m.buckets(hours, p, v, t0 + 12 * HOUR, 1);
+  near(b.p[0], 1.5);
+  near(m.priceAt(p, v, 6), 1.5);
+  // Artificer's Orb, day 7 of Conquerors of Wraeclast: one hour at ~2700 ex among hours at ~1.5 ex.
+  const week = [];
+  for (let h = 0; h < 8 * 24; h += 2) week.push({ t: t0 + h * HOUR, prices: new Map([[OMEN, h === 6 * 24 + 4 ? 2700 : h < 24 ? 1 : 1.5]]), units: new Map([[OMEN, h === 6 * 24 + 4 ? 80 : 50]]) });
+  near(m.leagueStartStats(week, t0)[OMEN].d7, 1.5);
 });
 
 test('margem do par: espalhamento, erro de digitação e arredondamento do jogo', () => {
@@ -182,10 +212,10 @@ test('começo de liga: média, só a última e vender cedo', () => {
   const a = view.rankLeagueStart(data, { mode: 'avg', dir: 'buy', minVol: 'low' })[0];
   near(a.chg, Math.cbrt(24) - 1);
   near(a.d1, 1);
-  // Prices go through Divine at each league's rate: 1 ex at 10 ex/div and 1 ex at 20 ex/div = 0.075 div, shown at 15 ex/div.
+  // Prices go through Divine at each league's rate: 1 ex at 10 ex/div and 1 ex at 20 ex/div, geometric mean sqrt(0.1 × 0.05) div, shown at 15 ex/div.
   const two = { items: [ls('D', [{ d1: 1, d7: 4, chg: 1, vx: 1 }, { d1: 1, d7: 4, chg: 1, vx: 1 }])], leagues: [{ div1: 10, div7: 20 }, { div1: 20, div7: 40 }] };
   const d = view.rankLeagueStart(two, { mode: 'avg', dir: 'buy', minVol: 'low' })[0];
-  near(d.d1, 0.075 * 15);
+  near(d.d1, Math.sqrt(0.1 * 0.05) * 15);
   near(d.div1, 15);
   near(d.chg, 1);
 });
@@ -309,6 +339,108 @@ test('action: estado ilegível para a execução, liga nova começa vazia', () =
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('action: Divine e Chaos do resumo são os mesmos da linha deles', () => {
+  const s = m.emptyState('L');
+  const t0 = 800_000 * HOUR;
+  for (let h = 0; h < 3; h++) m.addHour(s, t0 + h * HOUR, m.readMarkets([market(DIV, EX, 10, 10 * (300 + 10 * h)), market(CH, EX, 100, 1300)]));
+  const mk = m.readMarkets([market(DIV, EX, 10, 3200), market(CH, EX, 100, 1300)]);
+  const out = summary(s, mk, {}, {}, t0 + 2 * HOUR);
+  const row = out.items.find((i) => i.id === DIV);
+  assert.equal(out.div, row.p);
+  assert.equal(out.chaos, out.items.find((i) => i.id === CH).p);
+});
+
+test('action: estado da conta antiga é refeito do zero', () => {
+  const old = { ...m.emptyState('L'), v: 1, hours: [1] };
+  assert.equal(stateOrFresh(old, 'L').hours.length, 0);
+  const cur = { ...m.emptyState('L'), hours: [1] };
+  assert.equal(stateOrFresh(cur, 'L'), cur);
+  assert.equal(stateOrFresh(null, 'L').league, 'L');
+});
+
+test('busca sem acento e pelo nome em português', () => {
+  assert.equal(view.fold('  Mjölner '), 'mjolner');
+  assert.equal(view.fold('Essência de Horror'), 'essencia de horror');
+  const rows = [
+    { id: '1', n: 'Divine Orb', c: 'Currency' },
+    { id: '2', n: 'Mjölner', c: 'X' },
+  ];
+  const pt = (n) => (n === 'Divine Orb' ? 'Orbe Divino' : n);
+  assert.deepEqual(view.filterItems(rows, { cat: '', text: 'orbe divino' }, pt).map((r) => r.id), ['1']);
+  assert.deepEqual(view.filterItems(rows, { cat: '', text: 'mjol' }).map((r) => r.id), ['2']);
+  assert.deepEqual(view.filterItems(rows, { cat: '', text: 'divine' }, pt).map((r) => r.id), ['1']);
+});
+
+test('porcentagem: nunca -0%', () => {
+  assert.equal(view.pctText(-0.000373, 'pt-BR'), '0%');
+  assert.equal(view.pctText(0.0004, 'en'), '0%');
+  assert.equal(view.pctText(-0.05, 'en'), '-5%');
+  assert.equal(view.pctText(0.123, 'en'), '+12%');
+  assert.equal(view.pctText(null, 'en'), '—');
+});
+
+test('hora dos dados: com data quando não é de hoje e aviso de dado velho', () => {
+  const hour = Date.UTC(2026, 11, 20, 10) / 1000;
+  const sameDay = new Date((hour + 3 * 3600) * 1000);
+  assert.ok(!/20/.test(view.dataTimeText(hour, sameDay, 'en-GB')), view.dataTimeText(hour, sameDay, 'en-GB'));
+  const later = new Date((hour + 3 * 86400) * 1000);
+  assert.match(view.dataTimeText(hour, later, 'en-GB'), /20/);
+  assert.equal(view.isStale(hour, new Date((hour + 2 * 3600) * 1000)), false);
+  assert.equal(view.isStale(hour, new Date((hour + 5 * 3600) * 1000)), true);
+  assert.equal(view.isStale(0, later), false);
+});
+
+test('ordenar cotações: sem valor fica sempre no fim', () => {
+  const rows = [{ c30: null, n: 'a' }, { c30: 0.2, n: 'b' }, { c30: null, n: 'c' }, { c30: -0.1, n: 'd' }];
+  assert.deepEqual(view.sortRows(rows, 'c30', true).map((r) => r.n), ['b', 'd', 'a', 'c']);
+  assert.deepEqual(view.sortRows(rows, 'c30', false).map((r) => r.n), ['d', 'b', 'a', 'c']);
+});
+
+test('minigráfico: dia sem dado vira buraco', () => {
+  const x = (i) => i * 10;
+  const y = (v) => v;
+  assert.equal(view.gapPath([1, 2, null, 4, 5], x, y), 'M0.0 1.0 L10.0 2.0 M30.0 4.0 L40.0 5.0');
+  assert.equal(view.gapPath([null, 3], x, y), 'M10.0 3.0');
+});
+
+test('começo de liga: subida coerente com os preços mostrados', () => {
+  // One league fell by half, the other rose 4x: the change and the prices shown use the same mean.
+  const per = [{ d1: 10, d7: 5, chg: -0.5, vx: 1 }, { d1: 1, d7: 4, chg: 3, vx: 1 }];
+  const d = { items: [ls('E', per)], leagues: [{ div1: 1, div7: 1 }, { div1: 1, div7: 1 }] };
+  const r = view.rankLeagueStart(d, { mode: 'avg', dir: 'buy', minVol: 'low' })[0];
+  near(r.chg, r.d7 / r.div7 / (r.d1 / r.div1) - 1);
+  near(r.chg, Math.sqrt(2) - 1);
+});
+
+test('preço pelo idioma: campo do Acompanhar sem separador de milhar', () => {
+  assert.equal(trade.amountText(1581, 'pt-BR'), '1581');
+  assert.equal(trade.amountText(1.5, 'pt-BR'), '1,5');
+  assert.equal(trade.amountText(1.581, 'en'), '1.58');
+  assert.equal(trade.parseAmount('1.581', 'pt-BR'), 1581);
+  assert.equal(trade.parseAmount('1.500', 'pt-BR'), 1500);
+  assert.equal(trade.parseAmount('1,5', 'pt-BR'), 1.5);
+  assert.equal(trade.parseAmount('1,581', 'en'), 1581);
+  assert.equal(trade.parseAmount('1.5', 'en'), 1.5);
+  assert.equal(trade.parseAmount('1 581', 'pt-BR'), 1581);
+  assert.ok(Number.isNaN(trade.parseAmount('abc', 'en')));
+});
+
+test('gamble: preço do único na base certa, sem a versão Runemastered', () => {
+  const list = [
+    { div: 53.6, icon: 'r', base: 'Runemastered Explorer Armour' },
+    { div: 33.9, icon: 'm', base: 'Maji Platemail' },
+  ];
+  assert.equal(trade.uniquePrice(list, 'Explorer Armour').div, 33.9);
+  assert.equal(trade.uniquePrice(list, 'Maji Platemail').div, 33.9);
+  assert.equal(trade.uniquePrice([{ div: 5, icon: '', base: 'Runemastered Torment Club' }], 'Torment Club'), null);
+  assert.equal(trade.uniquePrice([], 'X'), null);
+});
+
+test('gamble: único sem base no catálogo ganha a base do poe.ninja', () => {
+  const cat = trade.fillBases([{ name: 'Mjolner', base: '' }, { name: 'Headhunter', base: 'Heavy Belt' }], [{ name: 'Mjölner', base: 'Runemastered Torment Club' }]);
+  assert.deepEqual(cat, [{ name: 'Mjölner', base: 'Torment Club' }, { name: 'Headhunter', base: 'Heavy Belt' }]);
 });
 
 console.log(process.exitCode ? 'economia: com erros' : `economia: ${checks} grupos ok`);

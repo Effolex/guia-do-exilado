@@ -606,6 +606,52 @@ same(
   'Maxroll: raro sem nome com afixos, único pelo id; item sem afixo conhecido fica fora',
 );
 same(newer.className, 'Witch', 'Maxroll: classe do formato novo');
+// Ice Shot Amazon (12/2026): one gear set for the whole campaign; the level comes from each skill step.
+{
+  const lv = (minLevel) => ({ buildMetadata: { minLevel } });
+  const gems = { skills: [{ gems: [{ id: 'Metadata/Items/Gems/SkillGemIceShot', level: 1 }] }] };
+  const tree = (name, minLevel) => ({ name, ...lv(minLevel), history: [1, 2, 3] });
+  const ice = maxroll.buildFromMaxrollPlanner({
+    name: 'Ice Shot',
+    data: JSON.stringify({
+      items: {},
+      profiles: [
+        {
+          name: 'Campaign',
+          ascendancy: 'Huntress1',
+          skills: {
+            steps: [
+              ['Level 1-5', 1],
+              ['Level 6-14', 6],
+              ['Level 15-31', 15],
+              ['Ice Shot Swap Level 31', 31],
+              ['Ice Shot Late Campaign', 55],
+            ].map(([name, m]) => ({ name, ...lv(m), ...gems })),
+          },
+          passives: { variants: [tree('Early Campaign', 1), tree('Campaign', 48), tree('Endgame', 65)] },
+          equipment: { variants: [{ name: 'Campaign', ...lv(1), items: {} }] },
+        },
+        {
+          name: 'Mapping',
+          ascendancy: 'Huntress1',
+          skills: { steps: [{ name: 'Mapping', ...lv(67), ...gems }] },
+          passives: { variants: [tree('Endgame', 65)] },
+          equipment: { variants: [{ name: 'Endgame', ...lv(65), items: {} }] },
+        },
+        {
+          name: 'Endgame',
+          ascendancy: 'Huntress1',
+          skills: { steps: [{ name: 'Endgame', ...lv(85), ...gems }] },
+          passives: { variants: [tree('Endgame', 65)] },
+          equipment: { variants: [{ name: 'Endgame', ...lv(65), items: {} }] },
+        },
+      ],
+    }),
+  });
+  same(ice.stages.map((s) => s.level), [1, 6, 15, 31, 55, 67, 85], 'Maxroll: nível do passo de gemas antes do conjunto de equipamento');
+  ok(ice.stages.every((s) => s.tree), 'Maxroll: toda etapa ganha uma árvore mesmo com contagens diferentes');
+  same([ice.className, ice.ascendancy], ['Huntress', 'Amazon'], 'Maxroll: ascendência pelo número da classe');
+}
 const oddItems = (items, map) =>
   maxroll.buildFromMaxrollPlanner({
     name: 'x',

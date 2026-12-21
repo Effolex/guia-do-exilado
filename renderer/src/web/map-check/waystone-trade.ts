@@ -208,10 +208,13 @@ export function matchWaystoneStats(defs: WaystoneModDef[], groups: TradeStatGrou
   return { ids, missing };
 }
 
-// Wanted: first line of the first variant (so all/any count modifiers, not lines). Unwanted: every line of every variant.
+// Wanted: first line of the first variant (so all/any count modifiers, not lines).
+// Unwanted: every line of every variant, except lines another modifier also has (304 ends with 302's "additional Abysses").
 export function tradeIdsFor(modIds: string[], match: WaystoneStatMatch, kind: 'want' | 'avoid'): { ids: string[]; missing: string[] } {
   const ids: string[] = [];
   const missing: string[] = [];
+  const owners = new Map<string, Set<string>>();
+  for (const [mod, variants] of match.ids) for (const stat of variants.flat()) owners.set(stat, (owners.get(stat) ?? new Set()).add(mod));
   for (const id of modIds) {
     const v = match.ids.get(id);
     if (!v) {
@@ -219,7 +222,11 @@ export function tradeIdsFor(modIds: string[], match: WaystoneStatMatch, kind: 'w
       continue;
     }
     if (kind === 'want') ids.push(v[0][0]);
-    else ids.push(...v.flat());
+    else
+      for (const lines of v) {
+        const own = lines.filter((stat) => owners.get(stat)?.size === 1);
+        ids.push(...(own.length ? own : lines));
+      }
   }
   return { ids: [...new Set(ids)], missing };
 }

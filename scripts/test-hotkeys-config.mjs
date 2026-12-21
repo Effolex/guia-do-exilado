@@ -9,12 +9,13 @@ const { ok, same, throwsNot, done } = collector('atalhos');
 const require = createRequire(import.meta.url);
 
 const ConfigToken = class ConfigService {};
+const I18nToken = class I18n {};
 // What the field tells main: true while it waits for a key (ESC must not hide the Guide then).
 const keyCaptures = [];
 installTsHarness({
   virtual: {
     '../background/config.service': { ConfigService: ConfigToken },
-    '../i18n/i18n': { TPipe: class {} },
+    '../i18n/i18n': { TPipe: class {}, I18n: I18nToken },
     '../background/bridge': { bridge: { env: { keyCapture: (on) => keyCaptures.push(on) } } },
   },
   only: {
@@ -59,6 +60,7 @@ function field(name, hotkeys = DEFAULT_HOTKEYS, single = false) {
     },
   };
   provide(ConfigToken, cfg);
+  provide(I18nToken, { t: (k) => k });
   const c = new HotkeyFieldComponent();
   c.name = () => name;
   c.single = () => single;

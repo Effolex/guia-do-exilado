@@ -22,6 +22,9 @@ const SEP = /^-{8}$/;
 // Same as the item parser: "92(80-99)" shows as "92".
 const ROLL_RANGE = /([+-]?\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?(?:[-–][+-]?\d+(?:\.\d+)?)?\)/g;
 
+// Same as the item parser, in both game languages.
+const UNSCALABLE = /\s+—\s+(Unscalable Value|Valor não escalável)$/i;
+
 const partsText = (parts: ModPart[]): string => parts.map((p) => p.text ?? p.shown ?? '').join('');
 
 // Mod blocks of an advanced copy in the order the parser reads them (one block per "{ ... }" header).
@@ -46,7 +49,7 @@ export function rawModBlocks(raw: string): string[][] {
         continue;
       }
       if (!cur) blocks.push((cur = []));
-      cur.push(l.replace(ROLL_RANGE, '$1').replace(/\s+\((implicit|rune|enchant|desecrated|crafted|fractured|implícito|runa|encantamento|profanado|criado|fraturado)\)$/i, ''));
+      cur.push(l.replace(UNSCALABLE, '').replace(ROLL_RANGE, '$1').replace(/\s+\((implicit|rune|enchant|desecrated|crafted|fractured|implícito|runa|encantamento|profanado|criado|fraturado)\)$/i, ''));
     }
   }
   return blocks;

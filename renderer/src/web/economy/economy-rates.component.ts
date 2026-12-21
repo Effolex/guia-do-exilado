@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
-import { EcoItem, filterItems } from './economy-history';
+import { EcoItem, filterItems, sortRows } from './economy-history';
 import { EconomyHistoryState } from './economy-history.state';
 import { EconomyState } from './economy.state';
 
@@ -35,10 +35,8 @@ export class EconomyRatesComponent {
   });
 
   protected readonly rows = computed(() => {
-    const key = this.sortKey();
-    const dir = this.sortDesc() ? -1 : 1;
-    const list = filterItems(this.h.summary()?.items ?? [], { cat: this.cat(), text: this.text() });
-    return [...list].sort((a, b) => dir * ((a[key] ?? -Infinity) - (b[key] ?? -Infinity)));
+    const list = filterItems(this.h.summary()?.items ?? [], { cat: this.cat(), text: this.text() }, (n) => this.eco.nm(n));
+    return sortRows(list, this.sortKey(), this.sortDesc());
   });
 
   protected readonly detail = computed<EcoItem | null>(() => this.h.byId().get(this.picked()) ?? this.rows()[0] ?? null);

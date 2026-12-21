@@ -429,7 +429,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'shield',
     title: 'Castles',
     short: "The league's faction war.",
-    intro: 'In the Conquerors of Wraeclast league, the Ezomyte, Maraketh and Karui factions fight over the castles of the atlas. The **Castles** button shows up in the top corner, next to Settings, while the war is on.',
+    intro: 'In the Conquerors of Wraeclast league, the Ezomyte, Maraketh and Karui factions fight over the castles of the atlas. The **Castles** button shows up in the side menu while the war is on.',
     blocks: [
       {
         t: 'list',

@@ -4,7 +4,7 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ninjaImage } from '../ui/ninja-image';
-import { EcoItem, EcoSummary, LeagueStartData, priceIn } from './economy-history';
+import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, isStale, pctText, priceIn } from './economy-history';
 import { currencyPicture } from './economy-trade';
 import { EconomyState } from './economy.state';
 
@@ -28,6 +28,8 @@ export class EconomyHistoryState {
   readonly leagueStartFailed = signal(false);
 
   readonly byId = computed(() => new Map((this.summary()?.items ?? []).map((i) => [i.id, i])));
+  // One Divine rate for the whole tab: the Divine row's own price (older files wrote a different hour in `div`).
+  readonly divEx = computed(() => this.byId().get(DIVINE_ID)?.p || this.summary()?.div || null);
 
   async load(force = false): Promise<void> {
     const league = this.eco.league();
@@ -102,15 +104,13 @@ export class EconomyHistoryState {
 
   // Exalted or Divine, with the picture of that currency.
   price(pEx: number, id = ''): { text: string; icon: string; alt: string } {
-    const p = priceIn(pEx, this.summary()?.div ?? null, id);
+    const p = priceIn(pEx, this.divEx(), id);
     const name = p.unit === 'div' ? 'Divine Orb' : 'Exalted Orb';
     return { text: this.eco.fmt(p.value), icon: this.icons.get(name), alt: this.game.gameName(name) };
   }
 
   pct(v: number | null): string {
-    if (v === null || v === undefined) return '—';
-    const n = Math.round(v * 1000) / 10;
-    return (n > 0 ? '+' : '') + n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: Math.abs(n) >= 10 ? 0 : 1 }) + '%';
+    return pctText(v, this.i18n.locale());
   }
 
   num(v: number): string {
@@ -118,9 +118,11 @@ export class EconomyHistoryState {
   }
 
   updatedText(): string {
-    const s = this.summary();
-    if (!s?.hour) return '';
-    return new Date((s.hour + 3600) * 1000).toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' });
+    return dataTimeText(this.summary()?.hour ?? 0, new Date(), this.i18n.locale());
+  }
+
+  stale(): boolean {
+    return isStale(this.summary()?.hour ?? 0, new Date());
   }
 
   sparkPoints(it: EcoItem, count: number, w = 110, h = 34): string {

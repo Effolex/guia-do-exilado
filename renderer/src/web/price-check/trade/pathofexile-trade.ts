@@ -68,6 +68,8 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   if (twice && f.sanctified !== 'yes' && (f.twiceCorrupted === 'yes' || !plan.isWaystone)) set('misc_filters', 'twice_corrupted', { option: f.twiceCorrupted === 'yes' ? 'true' : 'false' });
   if (f.mirrored !== 'any') set('misc_filters', 'mirrored', { option: f.mirrored === 'yes' ? 'true' : 'false' });
   if (f.noFractured) set('misc_filters', 'fractured_item', { option: 'false' });
+  // Like EE2: searching unrevealed mods also asks for items that still have them.
+  if (plan.stats.some((s) => s.enabled && s.tradeId === 'pseudo.pseudo_number_of_unrevealed_mods')) set('misc_filters', 'veiled', { option: 'true' });
   if (f.sanctified === 'yes') set('misc_filters', 'sanctified', { option: 'true' });
   else if (f.sanctified === 'no' && f.corrupted !== 'yes') set('misc_filters', 'sanctified', { option: 'false' });
   const cur = f.currency || currencyOption;

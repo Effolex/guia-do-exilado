@@ -31,8 +31,12 @@ const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'Lin
 // Uniques come from poe.ninja's stash listings, a different page than the currency exchange.
 const NINJA_UNIQUE_TYPES = new Set(['UniqueWeapons', 'UniqueArmours', 'UniqueAccessories', 'UniqueFlasks', 'UniqueCharms', 'UniqueJewels', 'UniqueRelics', 'UniqueTablets']);
 // New uniques have no price for the first days: keep only the last days in a row that have one.
+// The current day often comes empty: it is dropped first, or it would hide the whole line.
 const lastDays = (data) => {
-  const list = Array.isArray(data) ? data : [];
+  const all = Array.isArray(data) ? data : [];
+  let end = all.length;
+  while (end > 0 && typeof all[end - 1] !== 'number') end--;
+  const list = all.slice(0, end);
   let i = list.length;
   while (i > 0 && typeof list[i - 1] === 'number') i--;
   const tail = list.slice(i);
@@ -364,29 +368,32 @@ class TradeClient {
     return this.siteData('data', {}, 'trade-data-en.json', true, 'en');
   }
 
-  // Same lists in the same order as the English site (same ids).
-  statsPt() {
-    return this.siteData('data-pt', site.PT_HEADERS, 'trade-data-pt.json', false, 'pt');
+  // Same lists in the same order as the English site (same ids). Paired by position, so they must be of the same download:
+  // new English lists bring new Portuguese ones too.
+  async statsPt() {
+    const en = await this.data().catch(() => null);
+    return this.siteData('data-pt', site.PT_HEADERS, 'trade-data-pt.json', false, 'pt', en?.at);
   }
 
   // The start-up warm-up and the window ask at the same time: one download serves both.
-  siteData(key, headers, name, stamp, lang) {
+  siteData(key, headers, name, stamp, lang, pairAt) {
+    const paired = (d) => pairAt === undefined || d?.enAt === pairAt;
     const mem = this.cached(key, DATA_TTL_MS);
-    if (mem) return Promise.resolve(mem);
+    if (mem && paired(mem)) return Promise.resolve(mem);
     let pending = this.loading.get(key);
     if (!pending) {
-      pending = this.loadSiteData(key, headers, name, stamp, lang).finally(() => this.loading.delete(key));
+      pending = this.loadSiteData(key, headers, name, stamp, lang, paired, pairAt).finally(() => this.loading.delete(key));
       this.loading.set(key, pending);
     }
     return pending;
   }
 
-  async loadSiteData(key, headers, name, stamp, lang) {
+  async loadSiteData(key, headers, name, stamp, lang, paired = () => true, pairAt) {
     const file = path.join(this.dataDir, name);
     try {
       const st = fs.statSync(file);
       const disk = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (Date.now() - st.mtimeMs < DATA_TTL_MS && siteDataLang(disk, lang)) return this.remember(key, disk);
+      if (Date.now() - st.mtimeMs < DATA_TTL_MS && siteDataLang(disk, lang) && paired(disk)) return this.remember(key, disk);
     } catch {
       /* no disk cache */
     }
@@ -395,7 +402,7 @@ class TradeClient {
       try {
         // English and Portuguese share the URL and the site does not vary its cache by language: a cached copy would mix them.
         const [stats, items, stat] = await Promise.all(['stats', 'items', 'static'].map((p) => this.http(`${API}/data/${p}`, { forceAnonymous: true, noStore: true, headers })));
-        const data = { stats: stats.result, items: items.result, static: stat.result, ...(stamp ? { at: Date.now() } : {}) };
+        const data = { stats: stats.result, items: items.result, static: stat.result, ...(stamp ? { at: Date.now() } : {}), ...(pairAt !== undefined ? { enAt: pairAt } : {}) };
         if (!siteDataLang(data, lang)) throw new TradeError(tr('O site de trade mandou as listas no idioma errado. Tente de novo.', 'The trade site sent the lists in the wrong language. Try again.'));
         try {
           fs.mkdirSync(this.dataDir, { recursive: true });

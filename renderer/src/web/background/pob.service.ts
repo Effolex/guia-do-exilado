@@ -509,6 +509,8 @@ const ERROR_KEYS: Record<string, string> = {
   ITEM_UNSUPPORTED: 'pob.err.item',
   ITEM_INCOMPATIBLE: 'pob.err.slot',
   SLOT_INVALID: 'pob.err.slot',
+  WEAPON_SWAP_UNSUPPORTED: 'pob.err.weaponSwap',
+  RESTORE_FAILED: 'pob.err.generic',
   WORKER_UNHEALTHY: 'pob.err.worker',
   POB_PATH_INVALID: 'pob.err.path',
   POB_PATH_UNTRUSTED: 'pob.err.untrusted',

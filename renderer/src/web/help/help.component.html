@@ -104,7 +104,7 @@
     </nav>
     <div class="head-right">
       <app-help-status (fix)="statusFix($event)" />
-      <input class="head-search" type="search" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="'help.page.search' | t" [attr.aria-label]="'help.page.search' | t" />
+      <input class="head-search" type="search" maxlength="80" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="'help.page.search' | t" [attr.aria-label]="'help.page.search' | t" />
     </div>
   </header>
 
@@ -135,7 +135,7 @@
         @if (section(); as s) {
           <button type="button" class="back" (click)="setTab('telas')">← {{ 'help.tab.telas' | t }}</button>
           <h2 class="title"><app-icon [name]="s.icon" [size]="24" /> {{ s.title }}</h2>
-          <p class="intro">{{ s.intro }}</p>
+          <p class="intro"><ng-container *ngTemplateOutlet="rich; context: { $implicit: s.intro }" /></p>
           <ng-container *ngTemplateOutlet="body; context: { $implicit: s }" />
           <nav class="pager">
             @if (prev(); as p) {

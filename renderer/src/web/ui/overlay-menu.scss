@@ -99,7 +99,12 @@
 }
 
 .right {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 1.02rem;
   font-family: Consolas, ui-monospace, monospace;

@@ -1,6 +1,7 @@
 // Trade site searches for the by-name and gamble tabs; the site opens with the search in the address (no request from the app).
 import { exchangeSiteUrl } from '../price-check/trade/pathofexile-bulk';
 import { searchSiteUrl } from '../price-check/trade/pathofexile-trade';
+import { fold } from './economy-history';
 
 export interface TradeSearch {
   query: Record<string, unknown>;
@@ -49,6 +50,40 @@ export function gambleRows(catalog: { name: string; base: string }[], price: (na
     .filter((r) => r.best > 0)
     .map((r) => ({ ...r, uniques: [...r.uniques].sort((a, b) => (b.div ?? 0) - (a.div ?? 0)) }))
     .sort((a, b) => b.best - a.best);
+}
+
+// Chance on a white base never gives the Runemastered/Runeforged version, so those prices do not count.
+const SPECIAL_BASE = /^(Runemastered|Runeforged) /i;
+
+// Price of a unique for one base: that exact base, else the cheapest ordinary one (null when only special versions are priced).
+export function uniquePrice<T extends { div: number; base: string }>(list: T[], base: string): T | null {
+  const exact = list.find((x) => x.base === base);
+  if (exact) return exact;
+  const plain = list.filter((x) => !SPECIAL_BASE.test(x.base)).sort((a, b) => a.div - b.div);
+  return plain[0] ?? null;
+}
+
+// Uniques the catalog has no base for (e.g. Mjolner) take it from poe.ninja, without the Runemastered prefix.
+export function fillBases(catalog: { name: string; base: string }[], rows: { name: string; base?: string }[]): { name: string; base: string }[] {
+  const byName = new Map<string, { name: string; base: string }>();
+  for (const r of rows) if (r.base && !byName.has(fold(r.name))) byName.set(fold(r.name), { name: r.name, base: r.base.replace(SPECIAL_BASE, '') });
+  return catalog.map((u) => (u?.base ? u : (byName.get(fold(u?.name ?? '')) ?? u)));
+}
+
+// Price box of the live search: no thousands separator, so "1581" never comes back as 1.581.
+export function amountText(n: number, locale: string): string {
+  return n.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: 2 });
+}
+
+// Reads what the player typed in their language; a separator followed by groups of 3 digits is a thousands separator.
+export function parseAmount(text: string, locale: string): number {
+  const decimal = (1.5).toLocaleString(locale).charAt(1);
+  const group = decimal === ',' ? '.' : ',';
+  let t = text.replace(/[\s\u00a0\u202f]/g, '');
+  const grouped = new RegExp(`^\\d{1,3}(\\${group}\\d{3})+(\\${decimal}\\d+)?$`);
+  if (grouped.test(t)) t = t.split(group).join('');
+  t = t.replace(',', '.');
+  return /^\d*\.?\d+$/.test(t) ? Number(t) : Number.NaN;
 }
 
 export interface ListingPrice {

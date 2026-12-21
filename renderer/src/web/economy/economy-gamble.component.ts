@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
-import { tradeSiteUrl } from '../background/trade-site';
 import { I18n, TPipe } from '../i18n/i18n';
 import { EconomyState, KINDS } from './economy.state';
-import { GambleRow, ListingPrice, baseSearch, currencyPicture, firstPricedListing, gambleRows, searchUrl } from './economy-trade';
+import { fold } from './economy-history';
+import { GambleRow, ListingPrice, baseSearch, currencyPicture, fillBases, firstPricedListing, gambleRows, searchUrl, uniquePrice } from './economy-trade';
 
 const UNIQUE_KINDS = KINDS.filter((k) => k.section === 'eco.uniques').map((k) => k.id);
 const TOP = 60;
@@ -38,17 +38,25 @@ export class EconomyGambleComponent implements OnInit {
   protected readonly rows = computed<GambleRow[]>(() => {
     const data = this.eco.data();
     const byName = new Map<string, { div: number; icon: string; base: string }[]>();
-    for (const k of UNIQUE_KINDS) for (const r of data[k] ?? []) byName.set(r.name, [...(byName.get(r.name) ?? []), { div: r.div, icon: r.icon, base: r.base ?? '' }]);
-    const price = (name: string, base: string) => {
-      const list = byName.get(name) ?? [];
-      return list.find((x) => x.base === base) ?? list[0] ?? null;
-    };
-    const q = this.text().trim().toLowerCase();
-    const all = gambleRows(this.catalog(), price);
-    return (q ? all.filter((r) => r.base.toLowerCase().includes(q) || r.uniques.some((u) => u.name.toLowerCase().includes(q) || this.game.gameName(u.name).toLowerCase().includes(q))) : all).slice(0, TOP);
+    const uniques = UNIQUE_KINDS.flatMap((k) => data[k] ?? []);
+    for (const r of uniques) byName.set(fold(r.name), [...(byName.get(fold(r.name)) ?? []), { div: r.div, icon: r.icon, base: r.base ?? '' }]);
+    const price = (name: string, base: string) => uniquePrice(byName.get(fold(name)) ?? [], base);
+    const q = fold(this.text());
+    const all = gambleRows(fillBases(this.catalog(), uniques), price);
+    const hit = (s: string) => fold(s).includes(q) || fold(this.game.gameName(s)).includes(q);
+    return (q ? all.filter((r) => hit(r.base) || r.uniques.some((u) => hit(u.name))) : all).slice(0, TOP);
   });
 
   protected readonly divIcon = computed(() => currencyPicture('divine', (n) => this.eco.orbIcon(n)).icon);
+
+  private catalogOk = true;
+
+  constructor() {
+    // Runs when the tab opens and again on a league change, which empties the prices.
+    effect(() => {
+      if (this.eco.league()) untracked(() => void this.loadUniques());
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -56,17 +64,25 @@ export class EconomyGambleComponent implements OnInit {
       if (!r.ok) throw new Error(String(r.status));
       const j = (await r.json()) as { uniques?: Record<string, { name: string; base: string }> };
       this.catalog.set(Object.values(j.uniques ?? {}));
-      await Promise.all(UNIQUE_KINDS.filter((k) => !this.eco.data()[k]).map((k) => this.eco.loadKind(k).catch(() => undefined)));
-      if (!UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length)) this.failed.set(true);
     } catch {
+      this.catalogOk = false;
       this.failed.set(true);
+    }
+  }
+
+  private async loadUniques(): Promise<void> {
+    this.loading.set(true);
+    try {
+      await Promise.all(UNIQUE_KINDS.filter((k) => !this.eco.data()[k]).map((k) => this.eco.loadKind(k).catch(() => undefined)));
+      this.failed.set(!this.catalogOk || !UNIQUE_KINDS.some((k) => this.eco.data()[k]?.length));
     } finally {
       this.loading.set(false);
     }
   }
 
+  // English base names: the Portuguese site refuses them, so the search opens on the English site.
   protected openBase(base: string): void {
-    void bridge.files.openExternal(tradeSiteUrl(searchUrl(this.eco.league(), baseSearch(base)), this.game.namesMode()));
+    void bridge.files.openExternal(searchUrl(this.eco.league(), baseSearch(base)));
   }
 
   // One search per click, like the price check.

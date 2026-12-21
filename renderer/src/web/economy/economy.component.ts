@@ -123,4 +123,10 @@ export class EconomyComponent implements OnInit {
     const d = this.updated();
     return d ? d.toLocaleTimeString(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }) : '';
   }
+
+  // "2026-12-20" (day the league start file was made) in the interface language.
+  protected lsDate(day: string): string {
+    const [y, m, d] = day.split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(this.i18n.locale()) : day;
+  }
 }

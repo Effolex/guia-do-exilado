@@ -23,7 +23,7 @@ function cleanTitle(title) {
     .trim();
 }
 
-const RE_ACT = /\b(?:act|ato)\s*(\d)\b/;
+const RE_ACT = /\b(?:acts?|atos?)\s*(\d)\b/;
 const RE_RANGE = /(?:^|[^\d])(\d{1,3})\s*(?:-|–|ao|a|to)\s*(\d{1,3})(?!\d)/;
 const RE_UP_TO = /\b(?:ate|up to|until|till)\s+(?:o\s+)?(?:level|lvl|lv|nivel|nv)?\.?\s*\d{1,3}\b/;
 const RE_LABELED = /\b(?:level|lvl|lv|nivel|nv)\.?\s*(\d{1,3})\b/;
@@ -33,8 +33,8 @@ const RE_PLUS = /(?:^|[^\d])(\d{1,3})\s*\+/;
 function levelHints(title) {
   const t = fold(cleanTitle(title));
   const act = RE_ACT.exec(t);
-  // "Act 4+" names an act, not level 4.
-  const lv = t.replace(/\b(?:act|ato)\s*\d\s*\+?/g, ' ');
+  // "Act 4+" and "Acts 4-6" name acts, not levels.
+  const lv = t.replace(/\b(?:acts?|atos?)\s*\d(?:\s*(?:-|–|ao|a|to)\s*\d\b)?\s*\+?/g, ' ');
   const range = RE_RANGE.exec(lv);
   const labeled = RE_LABELED.exec(lv);
   const plus = RE_PLUS.exec(lv);

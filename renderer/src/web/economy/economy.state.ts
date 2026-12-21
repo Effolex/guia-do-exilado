@@ -47,8 +47,8 @@ export interface Row {
   div: number;
   ex: number | null;
   change: number | null;
-  // Derived from the daily change.
-  series: number[];
+  // Derived from the daily change; null = a day without data (drawn as a gap).
+  series: (number | null)[];
   detailsId: string;
   noPrice?: boolean;
 }
@@ -124,6 +124,8 @@ export class EconomyState {
   readonly convFrom = signal('divine');
   readonly convTo = signal('exalted');
   readonly convAmount = signal(1);
+  // More than any stash holds; keeps the result a readable number.
+  static readonly MAX_CONV_AMOUNT = 1e9;
 
   async start(): Promise<void> {
     this.loads.update((n) => n + 1);
@@ -186,10 +188,10 @@ export class EconomyState {
   }
 
   // The source gives the accumulated change of each day; converted back into the price in Divine.
-  private series(now: number, total: number | null, spark: number[]): number[] {
+  private series(now: number, total: number | null, spark: (number | null)[]): (number | null)[] {
     if (!spark.length || total === null || total <= -100) return [];
     const base = now / (1 + total / 100);
-    return spark.map((p) => base * (1 + p / 100));
+    return spark.map((p) => (typeof p === 'number' && Number.isFinite(p) ? base * (1 + p / 100) : null));
   }
 
   // If it fails, the old prices stay.
@@ -284,6 +286,7 @@ export class EconomyState {
   }
 
   fmt(n: number): string {
+    if (!Number.isFinite(n)) return '—';
     // Tiny prices keep two significant digits so they never show as 0.
     if (n > 0 && n < 0.01) return n.toLocaleString(this.i18n.locale(), { maximumSignificantDigits: 2 });
     const r = n >= 100 ? Math.round(n) : n >= 10 ? Math.round(n * 10) / 10 : Math.round(n * 100) / 100;

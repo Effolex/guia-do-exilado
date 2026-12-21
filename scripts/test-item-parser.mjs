@@ -426,4 +426,27 @@ test('sintético: lembrete entre parênteses em várias linhas não vira mod (EE
   assert.deepEqual(modTexts(plain), [['+20 to Strength'], ['+10 to Dexterity']]);
 });
 
+// Tests of 21/12/2026: a waystone copied with plain Ctrl+C (no "{ }" headers) lost every mod when one line had no number.
+test('cópia simples de pedra-guia: linha sem número não descarta o bloco de mods; texto de uso continua fora', () => {
+  const it = parseItem([
+    'Item Class: Waystones', 'Rarity: Rare', 'Haunted Crosscut', 'Waystone (Tier 15)', '--------', 'Waystone Tier: 15', '--------', 'Item Level: 79', '--------',
+    '47% less effect of Curses on Monsters', 'Monsters are Evasive', 'Area has patches of Chilled Ground', 'Players gain 33% reduced Flask Charges',
+    '--------', 'Can be used in a personal Map Device.',
+  ].join('\n'));
+  assert.deepEqual(modTexts(it).flat(), ['47% less effect of Curses on Monsters', 'Monsters are Evasive', 'Area has patches of Chilled Ground', 'Players gain 33% reduced Flask Charges']);
+  // Uniques keep the old rule: their flavour text has no numbers but a section with one could be lore.
+  const uniq = parseItem('Item Class: Rings\nRarity: Unique\nTest\nGold Ring\n--------\nItem Level: 80\n--------\n+20 to Strength\n--------\nIn the year 300,\nthe ring was lost.');
+  assert.deepEqual(modTexts(uniq), [['+20 to Strength']]);
+});
+
+test('mods não revelados ("Desecrated Prefix/Suffix", texto real do Heart of the Well): contados, sem virar linha de mod', () => {
+  const it = parseItem(byName('items/heart-of-the-well-unrevealed.txt'));
+  assert.equal(it.veiled, 4);
+  assert.deepEqual(it.mods.flatMap((m) => m.lines), []);
+  assert.deepEqual([it.prefixes, it.suffixes], [2, 2]);
+  const plain = parseItem(byName('items/heart-of-the-well-unrevealed.txt').replace(/^\{.*\}\n/gm, ''));
+  assert.equal(plain.veiled, 4);
+  assert.equal(parseItem(byName('items/breach-ring.txt')).veiled, undefined);
+});
+
 done();

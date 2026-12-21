@@ -581,4 +581,49 @@ if (trade) {
   });
 }
 
+// ---------- main process (trade.cjs), 21/12/2026 tests ----------
+{
+  const { createRequire } = await import('node:module');
+  const os = await import('node:os');
+  const fsx = await import('node:fs');
+  const pathx = await import('node:path');
+  const { TradeClient } = createRequire(import.meta.url)('../main/src/trade/trade.cjs');
+  // The real constructor needs Electron: only the methods under test.
+  const client = (http) => Object.assign(Object.create(TradeClient.prototype), { prices: new Map(), cache: new Map(), loading: new Map(), failures: new Map(), watchPrices: () => {}, log: () => {}, http });
+
+  const page = { core: { primary: 'divine', rates: {} }, lines: [{ detailsId: 'temporalis', name: 'Temporalis', baseType: 'Silk Robe', primaryValue: 126, sparkLine: { totalChange: 5, data: [0, 28.64, 35.69, 85.87, 105.9, 126, null] } }] };
+  const ninja = await client(async () => page).fetchUniquePrices('Standard', 'UniqueArmours');
+  test('poe.ninja: último dia vazio não apaga o minigráfico (Temporalis com null no fim)', () => {
+    assert.deepEqual(ninja.lines.temporalis.spark, [0, 28.64, 35.69, 85.87, 105.9, 126]);
+  });
+
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'gde-trade-'));
+  const lists = (text) => ({ result: [{ id: 'explicit', entries: [{ id: 'explicit.stat_3299347043', text, type: 'explicit' }] }] });
+  const calls = [];
+  const t = client(async (url, init) => {
+    const pt = !!init?.headers && Object.keys(init.headers).length > 0;
+    calls.push(pt ? 'pt' : 'en');
+    return url.endsWith('/stats') ? lists(pt ? '# de vida máxima' : '# to maximum Life') : { result: [] };
+  });
+  t.dataDir = dir;
+  // Old Portuguese lists on disk, without the English stamp.
+  fsx.writeFileSync(pathx.join(dir, 'trade-data-pt.json'), JSON.stringify({ stats: lists('# de vida máxima').result, items: [], static: [] }));
+  const en = await t.data();
+  const pt = await t.statsPt();
+  const ptCalls = calls.filter((c) => c === 'pt').length;
+  const before = calls.length;
+  await t.statsPt();
+  const sameCalls = calls.length;
+  t.cache.set('data', { at: Date.now(), value: { ...en, at: en.at + 1 } });
+  const again = await t.statsPt();
+  fsx.rmSync(dir, { recursive: true, force: true });
+  test('listas do trade: inglesas novas trazem as portuguesas de novo (mesmo download, mesmo "at")', () => {
+    assert.equal(pt.enAt, en.at);
+    assert.ok(ptCalls >= 1, 'portuguesas antigas no disco baixadas de novo');
+    assert.equal(sameCalls, before, 'mesmas inglesas: portuguesas da memória');
+    assert.equal(again.enAt, en.at + 1);
+    assert.ok(calls.length > sameCalls, 'inglesas novas: portuguesas baixadas de novo');
+  });
+}
+
 done();

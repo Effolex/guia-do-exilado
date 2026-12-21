@@ -1,4 +1,4 @@
-// Usage: node dataParser/import-poe2db-names.mjs
+// Usage: node dataParser/import-poe2db-names.mjs [--offline]  (--offline only fixes the keys of the saved file)
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,6 +22,32 @@ const decode = (s) =>
     .trim();
 const slugToName = (slug) => decodeURIComponent(slug).replace(/_/g, ' ').trim();
 
+// PoE2DB page addresses drop the apostrophe ("Alphas_Howl"); the game name has it, so the key comes from the app's catalogs.
+const dataFile = (name) => JSON.parse(fs.readFileSync(path.resolve('renderer/public/data', name), 'utf8'));
+const listOf = (v) => (Array.isArray(v) ? v : Object.keys(v || {}));
+const KNOWN = new Map();
+for (const name of [
+  ...Object.values(dataFile('item-catalog.json').uniques || {}).flatMap((u) => [u.name, u.base]),
+  ...listOf(dataFile('unique-icons.json').names),
+  ...listOf(dataFile('base-icons.json').names),
+]) {
+  if (typeof name === 'string' && name.includes("'")) KNOWN.set(name.replace(/'/g, '').toLowerCase(), name.toLowerCase());
+}
+// "Alphas Howl" → "Alpha's Howl": the apostrophes of the known name go back in, the page's casing stays.
+function gameName(name) {
+  const known = KNOWN.get(name.toLowerCase());
+  if (!known || name.includes("'")) return name;
+  let out = '';
+  let i = 0;
+  for (const ch of known) {
+    if (ch === "'") out += "'";
+    else out += name[i++];
+  }
+  return out;
+}
+const rekey = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([en, pt]) => [gameName(en), pt]));
+const OFFLINE = process.argv.includes('--offline');
+
 async function get(page) {
   const res = await fetch(BASE + page, { headers: UA });
   if (!res.ok) return null;
@@ -32,7 +58,7 @@ const classes = {};
 const bases = {};
 const areas = {};
 
-for (const cat of CATEGORIES) {
+for (const cat of OFFLINE ? [] : CATEGORIES) {
   const html = await get(cat);
   await sleep(600);
   if (!html) {
@@ -43,7 +69,7 @@ for (const cat of CATEGORIES) {
   if (title) classes[slugToName(cat)] = decode(title[1]);
   let n = 0;
   for (const m of html.matchAll(/<a class="(?:whiteitem|uniqueitem|currencyitem|gemitem|item_currency)[^"]*"[^>]*href="([^"#?]+)"[^>]*>([^<]{2,80})<\/a>/g)) {
-    const en = slugToName(m[1]);
+    const en = gameName(slugToName(m[1]));
     const pt = decode(m[2]);
     if (en && pt && !bases[en]) {
       bases[en] = pt;
@@ -54,11 +80,11 @@ for (const cat of CATEGORIES) {
 }
 
 const uniques = {};
-const uhtml = await get('Unique_item');
-await sleep(600);
+const uhtml = OFFLINE ? null : await get('Unique_item');
+if (!OFFLINE) await sleep(600);
 if (uhtml) {
   for (const m of uhtml.matchAll(/href="\/pt\/([^"#?]+)"><span class="uniqueName">([^<]+)<\/span>/g)) {
-    const en = slugToName(m[1]);
+    const en = gameName(slugToName(m[1]));
     if (!uniques[en]) uniques[en] = decode(m[2]);
   }
 }
@@ -66,7 +92,7 @@ console.log('únicos', Object.keys(uniques).length);
 
 const areaData = JSON.parse(fs.readFileSync(path.resolve('renderer/public/data/areas.json'), 'utf8'));
 const slug = (name) => encodeURIComponent(name.replace(/ /g, '_')).replace(/%27/g, "'");
-for (const a of areaData.areas) {
+for (const a of OFFLINE ? [] : areaData.areas) {
   if (areas[a.name]) continue;
   // Several areas start with "The" (e.g. The Bone Pits).
   for (const candidate of [a.name, 'The ' + a.name, a.name.replace(/^The /, '')]) {
@@ -88,8 +114,8 @@ const out = {
   ...old,
   _source: 'Nomes em português extraídos de poe2db.tw (/pt/), que por sua vez vêm dos dados do jogo.',
   classes: { ...old.classes, ...classes },
-  bases: { ...old.bases, ...bases },
-  uniques: { ...old.uniques, ...uniques },
+  bases: { ...rekey(old.bases), ...bases },
+  uniques: { ...rekey(old.uniques), ...uniques },
   areas: { ...old.areas, ...areas },
 };
 fs.writeFileSync(file, JSON.stringify(out, null, 1));

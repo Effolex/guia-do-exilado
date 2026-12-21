@@ -8,7 +8,7 @@ import { BASE_CLASSES } from './base-classes';
 import { type RegexModData, statLines } from './mod-regex';
 import type { ModKind, ModSelection } from './mod-selection';
 import { MOD_RARITIES, chosenBases, possibleLines } from './mod-search';
-import type { OverrideStat } from './mod-trade-overrides';
+import { type OverrideStat, TABLET_IMPLICIT, TABLET_USES_STAT } from './mod-trade-overrides';
 
 type ModListingStatus = 'securable' | 'available' | 'online' | 'any';
 
@@ -141,6 +141,15 @@ function wantedGroups(mode: ModSelection['mode'], want: { stats: ModStat[]; min:
   return groups;
 }
 
+// One type goes in the search's type; several, as "one of these implicits" (one per type). Uses left: the site's pseudo.
+function tabletGroups(types: readonly string[], minUses: number): StatGroup[] {
+  const groups: StatGroup[] = [];
+  const implicits = types.map((t) => TABLET_IMPLICIT[t]);
+  if (types.length > 1 && implicits.every(Boolean)) groups.push({ type: 'count', value: { min: 1 }, filters: implicits.map((id) => ({ id })) });
+  if (positive(minUses)) groups.push({ type: 'and', filters: [{ id: TABLET_USES_STAT, value: { min: Math.floor(minUses) } }] });
+  return groups;
+}
+
 export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTradeContext): ModTradeSearch {
   const possible = new Set(possibleLines(ctx.data, sel, ctx.all).map((l) => l.key));
   const bases = chosenBases(ctx.data, sel);
@@ -156,7 +165,9 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
   const category = modTradeCategory(kind, sel.cls);
   if (category) typeFilters['category'] = { option: category };
   const rarity = sel.rarity.filter((r) => MOD_RARITIES[kind].includes(r));
+  // The site takes one rarity or "any but unique"; two of three still keep uniques out, like the stash search.
   if (rarity.length === 1) typeFilters['rarity'] = { option: rarity[0] };
+  else if (rarity.length > 1) typeFilters['rarity'] = { option: 'nonunique' };
   if (kind === 'base' && positive(sel.minItemLevel)) typeFilters['ilvl'] = { min: sel.minItemLevel };
   const filters: Record<string, unknown> = { type_filters: { disabled: false, filters: typeFilters } };
   const p = ctx.price;
@@ -171,7 +182,7 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
     .filter((k) => possible.has(k))
     .map((k) => ({ stats: resolve(k), min: sel.mods[k] }))
     .filter((w) => w.stats.length);
-  const stats = wantedGroups(sel.mode, want, sel.needN);
+  const stats = [...(kind === 'tablet' ? tabletGroups(types, sel.minUses) : []), ...wantedGroups(sel.mode, want, sel.needN)];
   // An id that is also wanted would make the search return nothing.
   const wantedIds = new Set(want.flatMap((w) => w.stats.map((s) => s.id)));
   const avoid = uniqueFilters(
@@ -184,7 +195,6 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
   if (avoid.length) stats.push({ type: 'not', filters: avoid });
 
   const inner: Record<string, unknown> = { status: { option: ctx.status ?? 'securable' } };
-  // Several types cannot go in one search: then any type of the category.
   if (bases.length === 1) inner['type'] = ctx.lang === 'pt' ? bases[0].pt : bases[0].en;
   inner['filters'] = filters;
   if (stats.length) inner['stats'] = stats;

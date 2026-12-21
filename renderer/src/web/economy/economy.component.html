@@ -37,6 +37,11 @@
 
       @if (usesHistory()) {
         @if (hist.summary()) {
+          @if (hist.failed()) {
+            <p class="err">{{ 'eco2.failedOld' | t }}</p>
+          } @else if (hist.stale()) {
+            <p class="stale-note">{{ 'eco2.stale' | t: { h: hist.updatedText() } }}</p>
+          }
           @if (state.mode() === 'rates') {
             <app-economy-rates />
           } @else {
@@ -59,9 +64,16 @@
       }
 
       <footer class="foot">
-        @if (usesHistory() || state.mode() === 'league') {
+        @if (usesHistory()) {
           <span><i class="dot"></i> {{ 'eco2.source' | t }}</span>
-          <span class="muted">{{ 'eco2.refreshNote' | t }}@if (hist.updatedText()) { · {{ 'eco2.dataHour' | t: { h: hist.updatedText() } }} }</span>
+          <span class="muted"
+            >{{ 'eco2.refreshNote' | t }}@if (hist.updatedText()) { · {{ 'eco2.dataHour' | t: { h: hist.updatedText() } }} }@if (hist.divEx(); as d) { · {{ 'eco2.divRate' | t: { v: state.fmt(d) } }} }</span
+          >
+        } @else if (state.mode() === 'league') {
+          <span><i class="dot"></i> {{ 'eco2.source' | t }}</span>
+          @if (hist.leagueStart(); as ls) {
+            <span class="muted">{{ 'eco2.ls.generated' | t: { d: lsDate(ls.generated) } }}</span>
+          }
         } @else {
           <span><i class="dot"></i> {{ 'eco.source' | t }}</span>
           <span class="muted">{{ 'eco.refreshNote' | t }}@if (time()) { · {{ 'eco.updatedAt' | t }} {{ time() }} }</span>

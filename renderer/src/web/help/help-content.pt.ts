@@ -429,7 +429,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'shield',
     title: 'Castelos',
     short: 'A guerra das facções da liga.',
-    intro: 'Na liga Conquerors of Wraeclast, as facções Ezomyte, Maraketh e Karui disputam os castelos do atlas. O botão **Castelos** aparece no canto de cima, ao lado das Configurações, enquanto a guerra está valendo.',
+    intro: 'Na liga Conquerors of Wraeclast, as facções Ezomyte, Maraketh e Karui disputam os castelos do atlas. O botão **Castelos** aparece no menu ao lado enquanto a guerra está valendo.',
     blocks: [
       {
         t: 'list',

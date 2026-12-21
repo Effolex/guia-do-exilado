@@ -28,6 +28,7 @@ const TAB_LABEL: Partial<Record<HelpTab, string>> = { iniciantes: 'start2.tab' }
 // Answers the "Something is not working" tab shows under the questions (not a screen card).
 const FAQ_ID = 'problemas';
 const COPIED_MS = 2500;
+const LOG_STATUS_TEXT: Record<'waiting' | 'ok' | 'not-found' | 'error', string> = { ok: 'help.st.log', waiting: 'help.st.logWait', 'not-found': 'help.st.noLog', error: 'log.error' };
 
 interface Hit {
   icon: string;
@@ -198,7 +199,7 @@ export class HelpComponent {
       `Guia do Exilado ${up?.current ?? '?'} (${up?.kind ?? '?'})`,
       `${t('help.info.lang')}: ${c.ui.lang} / ${c.ui.gameNames}`,
       `${t('help.info.game')}: ${game}`,
-      `${t('help.info.log')}: ${this.log.status()}`,
+      `${t('help.info.log')}: ${t(LOG_STATUS_TEXT[this.log.status()])}`,
       `${t('help.info.refused')}: ${(env.hotkeyConflicts ?? []).join(', ') || '-'}`,
     ];
     const ok = await bridge.clipboard.write(lines.join('\n')).catch(() => false);

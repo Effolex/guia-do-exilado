@@ -284,6 +284,30 @@ test('singular do site, forma oposta e grupo desecrated para os mods abissais', 
   assert.deepEqual(m.ids.get('fire'), [['explicit.stat_fire']]);
 });
 
+test('evitar 304 não tira as pedras com 302 (linha "additional Abysses" em comum)', () => {
+  const g = [
+    { id: 'explicit', entries: [] },
+    {
+      id: 'desecrated',
+      entries: [
+        { id: 'd.rare', text: '# additional Rare Monsters are spawned from Abysses' },
+        { id: 'd.overrun', text: 'Map is overrun by the Abyssal' },
+        { id: 'd.abyss', text: 'Map contains # additional Abysses' },
+      ],
+    },
+  ];
+  const m = matchWaystoneStats(
+    [
+      { id: '302', type: 'abyss', patterns: [['Map contains # additional Abysses']] },
+      { id: '304', type: 'abyss', patterns: [['# additional Rare Monsters are spawned from Abysses', 'Map is overrun by the Abyssal', 'Map contains # additional Abysses']] },
+    ],
+    g,
+  );
+  assert.deepEqual(tradeIdsFor(['304'], m, 'avoid').ids, ['d.rare', 'd.overrun']);
+  assert.deepEqual(tradeIdsFor(['302'], m, 'avoid').ids, ['d.abyss']);
+  assert.deepEqual(tradeIdsFor(['304'], m, 'want').ids, ['d.rare']);
+});
+
 test('variante com linhas de grupos diferentes não vale', () => {
   const g = [
     { id: 'explicit', entries: [{ id: 'explicit.stat_a', text: 'Line A' }] },
@@ -321,6 +345,12 @@ if (siteStats) {
       const group = d.type === 'abyss' ? 'desecrated' : 'explicit';
       assert.ok(want.startsWith(group + '.'), `${d.id}: ${want}`);
     }
+  });
+
+  test('dados do site: evitar 304 não leva o id do 302', () => {
+    const own302 = tradeIdsFor(['302'], m, 'want').ids[0];
+    assert.ok(own302);
+    assert.ok(!tradeIdsFor(['304'], m, 'avoid').ids.includes(own302));
   });
 
   test('dados do site: consulta montada com todos os mods continua válida', () => {

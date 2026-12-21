@@ -113,7 +113,7 @@ await test('leitura: buscas por tipo, segunda busca só passando de 100, anúnci
   const seen = [];
   const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234', onProgress: (x) => seen.push(x.stage) });
   const searches = t.calls.filter((c) => c.kind === 'search');
-  assert.deepEqual(searches.map((c) => c.q.sort.price), ['desc', 'asc', 'desc', 'desc', 'desc']);
+  assert.deepEqual(searches.map((c) => c.q.sort.price), ['desc', 'asc', 'desc', 'desc', 'desc', 'asc']);
   assert.ok(searches.every((c) => c.opts.reserve === p.RESERVE && c.opts.maxWaitMs === p.WAIT_MS && c.opts.noCache === true && c.opts.anonRetry === false));
   const fetches = t.calls.filter((c) => c.kind === 'fetch');
   assert.ok(fetches.every((c) => c.ids.length <= 10 && c.opts.reserve === p.RESERVE && c.opts.noCache === true && c.opts.anonRetry === false));
@@ -122,6 +122,24 @@ await test('leitura: buscas por tipo, segunda busca só passando de 100, anúnci
   assert.ok(r.requests <= p.MAX_REQUESTS);
   assert.ok(seen.includes('search') && seen.includes('fetch'));
   assert.equal(r.unread, Math.max(0, 400 - r.listings.length));
+});
+
+await test('mais de 100 itens comuns: segunda busca ao contrário lê até 200', async () => {
+  const t = fakeTrade({ totals: { currency: 0, 'map.fragment': 0, unique: 0, all: 250 } });
+  const r = await p.readStash({ trade: t, league: 'Standard', account: 'Exilado#1234' });
+  assert.equal(r.listings.length, 200);
+  assert.equal(r.unread, 50);
+  assert.ok(r.requests <= p.MAX_REQUESTS);
+});
+
+await test('gema bruta: nível pelas propriedades quando não vem no nome', () => {
+  const idx = p.buildPriceIndex({ Currency: PAGES.Currency, UncutGems: { lines: { g: { name: 'Uncut Skill Gem (Level 20)', value: 3.33 } } } });
+  const plain = p.readListing(listing('Gemas', { typeLine: 'Uncut Skill Gem', baseType: 'Uncut Skill Gem', rarity: 'Normal', properties: [{ name: 'Level', values: [['20', 0]] }] }));
+  assert.equal(plain.name, 'Uncut Skill Gem (Level 20)');
+  assert.equal(p.priceFor(idx, plain).div, 3.33);
+  const named = p.readListing(listing('Gemas', { typeLine: 'Uncut Skill Gem (Level 20)', baseType: 'Uncut Skill Gem', rarity: 'Normal' }));
+  assert.equal(named.name, 'Uncut Skill Gem (Level 20)');
+  assert.equal(p.priceFor(idx, named).div, 3.33);
 });
 
 await test('teto de pedidos: nunca passa e conta o que não foi lido', async () => {

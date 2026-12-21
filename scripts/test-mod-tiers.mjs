@@ -80,6 +80,17 @@ same(rv.room, { prefixes: 2, suffixes: 3, openPrefixes: 1, openSuffixes: 0, max:
 same(view.tierView({ ...ring, rarity: 'Unique' }, ringRaw, rings).rows.length, 0, 'card: único fica sem tiers');
 same(view.rawModBlocks(ringRaw).length, ring.mods.length, 'blocos do texto na mesma ordem do parser');
 
+// Fixed-value tiers (21/12/2026 tests: "T2 of ?"): "Grants 4 Life per Enemy Hit" is T2 of 4 in Daggers, also without the game's tier.
+const daggerRaw = fs.readFileSync(path.join(root, 'scripts/fixtures/items/obsidian-dagger-ambush-bleed.txt'), 'utf8');
+const daggers = mt.buildIndex([craft('Daggers')]);
+const regrowth = view.tierView(parseItem(daggerRaw), daggerRaw, daggers).rows.find((r) => /Life per Enemy Hit/.test(r.text));
+same([regrowth?.tier, regrowth?.tiers], [2, 4], 'card: valor fixo com o total de tiers');
+same(mt.lookupLine(daggers, 'Grants 4 Life per Enemy Hit')?.tier, 2, 'cópia sem tier: valor fixo acha o tier');
+same(mt.lookupLine(daggers, 'Grants 9 Life per Enemy Hit'), null, 'valor fixo fora dos tiers');
+// The card text drops "— Unscalable Value" like the parser (Gale Wound jewel, debug log #100).
+same(view.rawModBlocks('Item Class: Jewels\n--------\n{ Prefix Modifier "Gale" }\nUpgrades Radius to Large — Unscalable Value\n10(8-12)% increased Damage'), [['Upgrades Radius to Large', '10% increased Damage']], 'card: sem "Unscalable Value"');
+same(view.rawModBlocks('Classe do Item: Joias\n--------\n{ Modificador Prefixo }\nAumenta o Raio para Grande — Valor não escalável'), [['Aumenta o Raio para Grande']], 'card: sem "Valor não escalável"');
+
 // Well of Souls: the three choices from screen lines, best first.
 const all = mt.buildIndex(['Rings', 'Amulets', 'Body_Armours_str', 'Belts'].map(craft));
 const lines = [

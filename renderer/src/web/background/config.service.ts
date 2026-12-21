@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
 import type { AppConfig, SavedString } from './models';
 import { osLang, seedName, translateDefaults, vendorCategory } from './default-names';
+import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
 
 const SEED_STRINGS: SavedString[] = [
   { id: 'seed-ms', name: 'Botas com velocidade de movimento', category: 'Vendedor', variants: ['"movement speed"'] },
@@ -337,6 +338,9 @@ export class ConfigService {
       cfg = { ...cfg, regex: { ...cfg.regex, saved: [...seeds, ...cfg.regex.saved], seeded: true } };
       await bridge.config.set(cfg);
     }
+    // Searches saved with patterns that hit the wrong items are fixed before F6 or copy can paste them.
+    const refreshed = refreshSavedSearches(cfg.regex.saved);
+    if (refreshed) cfg = { ...cfg, regex: { ...cfg.regex, saved: refreshed } };
     if (JSON.stringify(stored ?? {}) !== JSON.stringify(cfg)) await bridge.config.set(cfg);
     this.config.set(cfg);
     this.loaded.set(true);
