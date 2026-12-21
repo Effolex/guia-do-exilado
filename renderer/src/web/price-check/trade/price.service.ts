@@ -455,6 +455,11 @@ export class PriceService {
     this.bulk.set(rows.slice(0, 60));
   }
 
+  // The poe.ninja reference alone, without asking the trade site for offers.
+  loadReference(plan: PricePlan): void {
+    if (plan.bulk) void this.loadNinja(plan, this.token);
+  }
+
   private async loadNinja(plan: PricePlan, my: number): Promise<void> {
     const item = plan.bulk!;
     const r = await bridge.price.ninja(this.league(), item.group);

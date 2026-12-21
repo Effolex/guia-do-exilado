@@ -262,6 +262,13 @@ export class PriceCheckState {
       this.problem.set(plan.reason ? this.i18n.t(plan.reason, { cls: plan.reasonArg ?? '?' }) : this.i18n.t('price.unsupported'));
       return;
     }
+    // Currency and the other exchange items: poe.ninja already shows the price, so the trade site is only asked
+    // when the player presses Search (it stays highlighted).
+    if (plan.mode === 'bulk') {
+      this.svc.loadReference(plan);
+      this.dirty.set(true);
+      return;
+    }
     if (autoEligible(plan)) {
       this.autoBase = plan;
       this.canAuto.set(true);
@@ -509,6 +516,7 @@ export class PriceCheckState {
 
   changeLeague(id: string): void {
     if (id === this.svc.league()) return;
+    const searched = this.svc.searched();
     this.svc.pickLeague(id);
     this.catPrices.set(new Map());
     this.augPrices.set(new Map());
@@ -516,6 +524,9 @@ export class PriceCheckState {
     const it = this.item();
     if (it) void this.loadExtraction(it);
     if (this.plan()?.stats.some((s) => s.tag === 'enchant')) void this.svc.loadOils();
-    if (this.plan()) void this.search();
+    const p = this.plan();
+    // An exchange item not searched yet keeps waiting for the Search button; only its reference follows the league.
+    if (p?.mode === 'bulk' && !searched) this.svc.loadReference(p);
+    else if (p) void this.search();
   }
 }
