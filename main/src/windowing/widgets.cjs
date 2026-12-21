@@ -9,6 +9,7 @@ const { kindZoom, applyZoom } = require('./zoom.cjs');
 const overlays = require('./overlays.cjs');
 const { showOverlay, hideOverlay } = require('./overlay-show.cjs');
 const { clampToScreen } = require('./overlay-drag.cjs');
+const { uiArea } = require('./game-place.cjs');
 
 const WIDGET_KINDS = ['alarm', 'note'];
 
@@ -27,7 +28,7 @@ function loadWidgetPositions(dataDir) {
 }
 
 function widgetDefaultPosition(kind) {
-  const { bounds } = screen.getPrimaryDisplay();
+  const bounds = uiArea(screen.getPrimaryDisplay().bounds);
   const z = kindZoom(kind);
   return kind === 'alarm'
     ? { x: Math.round(bounds.x + bounds.width - (WIDGET_WIDTH.alarm + 24) * z), y: Math.round(bounds.y + 90 * z) }

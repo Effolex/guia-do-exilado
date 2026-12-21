@@ -139,14 +139,21 @@
   line-height: 1.2;
 }
 
+.side {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  align-content: start;
+  gap: 2px 14px;
+}
+
+// One list beside the doll: both sides flow together, in the doll order.
 .list {
+  display: contents;
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 2px 14px;
   li {
+    order: var(--rank);
     display: flex;
     align-items: baseline;
     gap: 8px;
@@ -163,10 +170,6 @@
     flex: none;
     min-width: 4.6rem;
     color: var(--muted);
-    em {
-      color: var(--ok);
-      font-style: normal;
-    }
   }
   b {
     min-width: 0;
@@ -174,6 +177,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
+  }
+  em {
+    flex: none;
+    color: var(--ok);
+    font-style: normal;
   }
 }
 
@@ -205,7 +213,60 @@
 }
 
 .hint {
+  grid-column: 1 / -1;
+  order: 999;
   margin: var(--space-sm) 0 0;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+
+// Wide panel: bigger doll in the middle, the list split on both sides of it (labels outside, swaps next to the doll).
+@container (min-width: 68rem) {
+  .eq {
+    --cell: clamp(56px, 4cqi, 66px);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'l inv r' '. hint .';
+    align-items: center;
+    gap: var(--space-sm) var(--space-xl);
+  }
+  .inv {
+    grid-area: inv;
+  }
+  .side {
+    display: contents;
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    li {
+      order: 0;
+      max-width: 100%;
+      border-bottom: none;
+      font-size: var(--fs-sm);
+    }
+    .k {
+      min-width: 0;
+    }
+  }
+  .l {
+    grid-area: l;
+    align-items: flex-end;
+    li {
+      justify-content: flex-end;
+    }
+  }
+  .r {
+    grid-area: r;
+    align-items: flex-start;
+    li {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+    }
+  }
+  .hint {
+    grid-area: hint;
+    text-align: center;
+  }
 }

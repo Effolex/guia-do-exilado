@@ -9,6 +9,11 @@ import { HotkeyFieldComponent } from '../ui/hotkey-field.component';
 import { IconComponent } from '../ui/icon.component';
 
 const MAX = 9;
+const READY = [
+  { command: '/invite {last}', label: 'treq.macro.invite' },
+  { command: '/tradewith {last}', label: 'treq.macro.trade' },
+  { command: '/hideout {last}', label: 'treq.macro.hideout' },
+] as const;
 
 @Component({
   selector: 'app-macros',
@@ -70,6 +75,18 @@ export class MacrosComponent {
     const list = this.items();
     this.save(this.editing() === 'new' ? [...list, clean] : list.map((m) => (m.id === clean.id ? clean : m)));
     this.editing.set(null);
+  }
+
+  // Ready items for the player who whispered last; main swaps {last} for the name (nothing is sent before a whisper).
+  protected readonly ready = READY;
+
+  protected hasReady(command: string): boolean {
+    return this.items().some((m) => m.command === command);
+  }
+
+  protected addReady(r: (typeof READY)[number]): void {
+    if (this.items().length >= MAX || this.hasReady(r.command)) return;
+    this.save([...this.items(), { id: crypto.randomUUID(), label: this.i18n.t(r.label), command: r.command }]);
   }
 
   protected remove(id: string): void {

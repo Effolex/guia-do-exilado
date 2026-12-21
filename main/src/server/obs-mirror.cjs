@@ -87,6 +87,8 @@ function solidBackground(win) {
 // HUD, timer and notes show whenever on; other windows only while on screen. Focus is checked apart (focusAllows).
 function obsPlace(win) {
   if (!win || win.isDestroyed() || !isAppPage(win)) return null;
+  // Trade requests show buyers' names and prices: never on stream.
+  if (win === shared.treqWin) return null;
   const kind = widgetKind(win);
   if (win === shared.hudWin) {
     if (!hudWanted()) return null;

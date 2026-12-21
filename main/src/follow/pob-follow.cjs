@@ -95,4 +95,19 @@ function buildFromPobXml(xml, opts = {}) {
   return withPobXml(build, xml);
 }
 
-Object.assign(exports, { buildFromPobXml, pairStages, withPobXml, pobXmlOf });
+// My character: the skill set, tree and item set active in the PoB file, as one stage (same shape as the followed build's).
+function activeStageFromPobXml(xml) {
+  if (!pobData.isPobXml(xml)) throw new Error('Not a Path of Building build');
+  const data = pobData.parseBuildData(xml);
+  const items = pobData.parseItems(xml);
+  const active = (rows) => rows.find((r) => r.active) ?? rows[0] ?? null;
+  return model.makeStage({
+    id: 'character',
+    title: '',
+    groups: groupsOf(active(data.skillSets)),
+    tree: treeOf(active(data.treeSpecs)),
+    items: itemsOf(active(items.sets), items.byId),
+  });
+}
+
+Object.assign(exports, { buildFromPobXml, activeStageFromPobXml, pairStages, withPobXml, pobXmlOf });

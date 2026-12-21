@@ -581,6 +581,22 @@ same(newer.stages[0].tree?.nodes, [10, 30, 40, 50, 60], 'Maxroll: árvore em pas
 same([newer.stages[0].tree?.set1, newer.stages[0].tree?.set2], [[50], [60]], 'Maxroll: pontos dos conjuntos de arma 1 e 2');
 const pobSets = pobFollowSets();
 same(pobSets, [21, 21], 'PoB: pontos dos conjuntos de arma 1 e 2 chegam na build seguida e no Alt+T');
+{
+  const xml = fs.readFileSync(path.join(fixtures, 'pob-zahduk.xml'), 'utf8');
+  const mine = require('../main/src/follow/pob-follow.cjs').activeStageFromPobXml(xml);
+  same(
+    [mine.groups.length, mine.items.length, mine.tree?.nodes.length, mine.items[0]?.name, mine.items[0]?.mods.length],
+    [12, 12, 156, "Adonia's Ego", 10],
+    'Meu personagem: conjuntos ativos do PoB viram uma etapa (gemas, itens com afixos, árvore)',
+  );
+  let refused = false;
+  try {
+    require('../main/src/follow/pob-follow.cjs').activeStageFromPobXml('<x/>');
+  } catch {
+    refused = true;
+  }
+  ok(refused, 'Meu personagem: texto que não é PoB é recusado');
+}
 same(
   newer.stages[0].items.map((i) => [i.slot, i.name, i.base, i.mods]),
   [

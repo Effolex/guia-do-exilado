@@ -61,7 +61,8 @@ export class StashOverlayComponent implements OnDestroy {
     const tab = d?.tabs[this.tab()];
     if (!tab || !f) return null;
     const s = this.stash();
-    return layoutTab(tab, f.clientH, { inFolder: !!s.folders?.[this.tab()], offsetX: s.offsetX, offsetY: s.offsetY });
+    // On an ultrawide screen the stash panel starts after the empty side band.
+    return layoutTab(tab, f.clientH, { inFolder: !!s.folders?.[this.tab()], offsetX: (Number(s.offsetX) || 0) + (Number(f.bandX) || 0), offsetY: s.offsetY });
   });
 
   protected readonly box = computed(() => {

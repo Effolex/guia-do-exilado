@@ -124,6 +124,10 @@ await test('link com a busca comprimida (PoB) vira consulta', () => {
   assert.deepEqual(p, { league: 'Standard', query: { query: inner, sort: { price: 'asc' } } });
   const full = { query: inner, sort: { 'statgroup.0': 'desc' } };
   assert.deepEqual(parseLink(`https://www.pathofexile.com/trade2/search/poe2/Standard?q=${encodeURIComponent(JSON.stringify(full))}`), { league: 'Standard', query: full });
+  const site = gzipSync(JSON.stringify(full)).toString('base64url');
+  assert.deepEqual(parseLink(`https://pathofexile2.com/trade/search/poe2/Fate%20of%20the%20Vaal/${site}/live`), { league: 'Fate of the Vaal', query: full });
+  assert.equal(parseLink(`https://pathofexile2.com/trade/search/poe2/Standard/${gzipSync('[1,2]').toString('base64url')}`), null);
+  assert.equal(parseLink(`https://pathofexile2.com/trade/search/poe2/Standard/${gzipSync('x'.repeat(60_000)).toString('base64url')}`), null);
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard/H4sIlixo'), null);
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard?q=nada'), null);
   assert.equal(parseLink('https://www.pathofexile.com/trade2/search/poe2/Standard'), null);

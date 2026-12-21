@@ -64,6 +64,9 @@ export interface Fav {
 
 export const FAV_KEY = 'gde.econ.fav.v1';
 
+export type EconomyMode = 'currency' | 'rates' | 'league' | 'flip' | 'byname' | 'gamble' | 'converter';
+export const ECONOMY_MODES: readonly EconomyMode[] = ['currency', 'rates', 'league', 'flip', 'byname', 'gamble', 'converter'];
+
 @Injectable()
 export class EconomyState {
   private cfg = inject(ConfigService);
@@ -72,7 +75,7 @@ export class EconomyState {
   private icons = inject(IconsService);
 
   readonly league = signal('');
-  readonly mode = signal<'currency' | 'converter'>('currency');
+  readonly mode = signal<EconomyMode>('currency');
   readonly searching = computed(() => this.filter().trim().length > 0);
   readonly leagues = signal<{ id: string; text: string }[]>([]);
 

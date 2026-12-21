@@ -18,11 +18,17 @@ export const routes: Routes = [
   // --- slot: tree ---
   { path: 'tree', loadComponent: () => import('./passive-tree/tree-overlay.component').then((m) => m.TreeOverlayComponent) },
 
+  // --- slot: whiteboard ---
+  { path: 'whiteboard', loadComponent: () => import('./whiteboard/whiteboard-overlay.component').then((m) => m.WhiteboardOverlayComponent) },
+
   // --- slot: stash ---
   { path: 'stash-prices', loadComponent: () => import('./stash-prices/stash-overlay.component').then((m) => m.StashOverlayComponent) },
 
   // --- slot: runes ---
   { path: 'runes', loadComponent: () => import('./runes/runes-overlay.component').then((m) => m.RunesOverlayComponent) },
+
+  // --- slot: rewards ---
+  { path: 'rewards', loadComponent: () => import('./rewards-scan/rewards-overlay.component').then((m) => m.RewardsOverlayComponent) },
 
   // --- slot: follow ---
   { path: 'follow', loadComponent: () => import('./builds/follow/card/follow-card.component').then((m) => m.FollowCardComponent) },
@@ -33,6 +39,9 @@ export const routes: Routes = [
 
   // --- slot: castles ---
   { path: 'castles-card', loadComponent: () => import('./castles/castles-card.component').then((m) => m.CastlesCardComponent) },
+
+  // --- slot: treq ---
+  { path: 'trade-requests-card', loadComponent: () => import('./trade-requests/requests-card.component').then((m) => m.RequestsCardComponent) },
 
   {
     path: '',

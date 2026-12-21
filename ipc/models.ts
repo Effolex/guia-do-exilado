@@ -183,6 +183,8 @@ export interface CharacterConfig {
   sourceUrl: string;
 }
 
+export type UltrawideMode = 'auto' | 'always' | 'never';
+
 export interface AppConfig {
   version?: number;
   log: { file: string | null; character: string };
@@ -237,6 +239,15 @@ export interface AppConfig {
     treeDown: string;
     treeLeft: string;
     treeRight: string;
+    // --- slot: treq --- (empty by default: act on the player who whispered last)
+    lastWhisperInvite: string;
+    lastWhisperTrade: string;
+    lastWhisperHideout: string;
+    lastWhisperThanks: string;
+    // --- slot: whiteboard ---
+    whiteboard: string;
+    // --- slot: rewards --- (experimental.json only; empty by default)
+    rewardsScan: string;
   };
   // pos/pinned are changed only by the main process; turns: "<area> <drawing>" -> quarter turns 0-3 and flip.
   layouts: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean; turns?: Record<string, { r: number; f: boolean }> };
@@ -259,6 +270,10 @@ export interface AppConfig {
   // --- slot: runes ---
   runes: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
 
+  // --- slot: rewards ---
+  // Experimental Ritual / Well of Souls reading (only with experimental.json); minExalted = rewards worth this much are highlighted.
+  rewardsScan: { enabled: boolean; minExalted: number };
+
   // --- slot: follow ---
   // activeId = followed build file in userData/follow; notify = in-game notice when the character reaches a new stage.
   follow: { enabled: boolean; activeId: string; notify: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };
@@ -274,6 +289,21 @@ export interface AppConfig {
   // faction = faction picked in the tab's side panel ('' = the faction of the player's castles, else the leading one).
   castles: { account: string; league: string; card: boolean; notifyAttack: boolean; notifyLost: boolean; follow: string[]; faction: '' | 'Ezomyte' | 'Maraketh' | 'Karui'; pos?: { x: number; y: number } | null; pinned?: boolean };
 
+  // --- slot: whiteboard ---
+  // color/width/bar/collapsed are changed only by the main process (the toolbar); bar = fraction of the free room (0..1).
+  whiteboard: { enabled: boolean; color?: string; width?: number; bar?: { x: number; y: number } | null; collapsed?: boolean };
+
+  // --- slot: treq ---
+  // card = requests over the game; notify = Windows notification with the game in the background; waitText/thanksText '' = default text.
+  tradeRequests: { card: boolean; notify: boolean; sound: boolean; waitText: string; thanksText: string; pos?: { x: number; y: number } | null; pinned?: boolean };
+
+  // --- slot: sessions ---
+  // summary = end-of-session card in the main window when the game closes; idleMin = minutes still before the session ends.
+  sessions: { summary: boolean; idleMin: number };
+  // --- slot: display ---
+  // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
+  display: { ultrawide: UltrawideMode };
+
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean; restoreClipboard: boolean };
   pob: PobConfig;
   // Set: Upgrader and the comparator use this character instead of the followed build.
@@ -283,7 +313,8 @@ export interface AppConfig {
   ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Main-window animations; default full. */ motion?: MotionLevel; /** Side menu shows icons only. */ sideMini?: boolean; /** Side menu kept open where it would shrink by itself (narrow window, Economy, Filter). */ sidePinned?: boolean; };
   window: { escMenu: boolean; startMinimized: boolean; disableGpu?: boolean; gameTitle?: string; /** Saves every item read to debug-itens.log. */ debugItems?: boolean };
   obs?: { enabled: boolean; port: number; key: string };
-  itemInfo: { enabled: boolean; omnikey: boolean };
+  // tiers = tier and roll bar next to each modifier of the item card.
+  itemInfo: { enabled: boolean; omnikey: boolean; tiers: boolean };
   mapInfo: {
     enabled: boolean;
     ranks: Record<string, number>;
@@ -337,7 +368,14 @@ export interface LogDeathEvent {
   time: string | null;
   initial: boolean;
 }
-export type LogEvent = LogAreaEvent | LogLevelEvent | LogLoginEvent | LogStatusEvent | LogDeathEvent;
+// The area finished loading ("[SCENE] Set Source [name]").
+interface LogSceneEvent {
+  type: 'scene';
+  name: string;
+  time: string | null;
+  initial?: boolean;
+}
+export type LogEvent = LogAreaEvent | LogLevelEvent | LogLoginEvent | LogStatusEvent | LogDeathEvent | LogSceneEvent;
 
 export interface EnvInfo {
   focusDetection: boolean;
@@ -430,7 +468,7 @@ export interface PersistedState {
   history: TimerRun[];
 }
 
-export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live' | 'castles';
+export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live' | 'castles' | 'treq';
 
 export interface LayoutArea {
   areaId: string;

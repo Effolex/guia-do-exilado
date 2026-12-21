@@ -58,6 +58,13 @@
         <p class="muted pad">{{ 'macros.empty' | t }}</p>
       }
 
+      <div class="ready">
+        <span class="muted">{{ 'treq.macro.ready' | t }}</span>
+        @for (r of ready; track r.command) {
+          <button class="btn small" [disabled]="items().length >= max || hasReady(r.command)" (click)="addReady(r)"><app-icon name="plus" [size]="14" /> {{ r.label | t }}</button>
+        }
+      </div>
+
       <p class="safety"><app-icon name="shield" [size]="16" /> {{ 'macros.safetyShort' | t }}</p>
     </section>
 

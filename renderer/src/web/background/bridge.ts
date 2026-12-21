@@ -5,9 +5,15 @@ import type { FollowBuild } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
 import { demoLiveCard, demoLiveState } from '../live-search/live-demo';
 import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
+import { DEMO_TIP_EVENT, demoRequestItem, demoRequestsCard } from '../trade-requests/requests-demo';
 import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
+import { demoWhiteboardApi } from '../whiteboard/whiteboard-demo';
 import { demoMe, demoRequests, demoServices } from '../services/services-demo';
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
+import { demoEconomyHistory } from '../economy/economy-demo';
+import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
+import { demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
+import { demoTree } from '../passive-tree/tree-demo';
 
 export type * from '../../../../ipc/types';
 
@@ -52,6 +58,7 @@ function browserFallback(): ExiladoBridge {
       pick: async () => null,
     },
     env: { onUpdate: noop, keyCapture: () => undefined },
+    sessions: { reveal: () => undefined },
     clipboard: { write: async (t) => (await navigator.clipboard?.writeText(t), true) },
     files: {
       saveExport: async (name) => name,
@@ -112,10 +119,12 @@ function browserFallback(): ExiladoBridge {
       setPreset: async () => ({ ok: false, error: appOnly() }),
       evaluate: async () => ({ ok: false, error: appOnly() }),
       deleteXml: async () => false,
-      buildData: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
+      // Browser test: #/meu-personagem?demo=1 reads the sample character (character-demo.ts).
+      buildData: async (profileId) =>
+        profileId === 'character' && /[?&]demo=1/.test(location.hash) ? { ok: true, data: demoCharacterData() } : { ok: false, error: appOnly(), code: 'APP_ONLY' },
     },
     pob2: {
-      tree: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
+      tree: async (version) => (version === 'demo' ? { ok: true, data: demoTree() } : { ok: false, error: appOnly(), code: 'APP_ONLY' }),
       anoints: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
       gems: async () => ({ ok: false, error: appOnly(), code: 'APP_ONLY' }),
     },
@@ -174,6 +183,9 @@ function browserFallback(): ExiladoBridge {
       resetPosition: () => {},
     },
 
+    // --- slot: whiteboard ---
+    whiteboard: demoWhiteboardApi(),
+
     // --- slot: stash ---
     // Browser test: #/stash-prices?demo=1 draws sample prices over a 1920x1080 frame.
     stash: {
@@ -202,9 +214,22 @@ function browserFallback(): ExiladoBridge {
       blur: () => {},
     },
 
+    // --- slot: rewards ---
+    // Browser test: #/rewards?demo=1 (Well of Souls), ?demo=ritual, ?demo=progress, ?demo=items or ?demo=fail; the settings block shows with localStorage gde-rscan = 1.
+    rewardsScan: {
+      available: async () => localStorage.getItem('gde-rscan') === '1',
+      onShow: (cb) => {
+        const demo = /[?&]demo=(\w+)/.exec(location.hash)?.[1];
+        if (demo) setTimeout(() => cb(demoRewardsPayload(demo)), 0);
+        return () => {};
+      },
+      close: () => {},
+    },
+
     // --- slot: character ---
     character: {
       import: async (input) => (input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
+      stage: async () => (/[?&]demo=1/.test(location.hash) ? demoCharacterStage() : null),
     },
 
     // --- slot: follow ---
@@ -320,6 +345,24 @@ function browserFallback(): ExiladoBridge {
         openTab: () => {},
       };
     })(),
+
+    // --- slot: treq ---
+    // Browser test: #/trade-requests-card?demo=1 uses sample data (requests-demo.ts).
+    treq: {
+      act: async () => ({ ok: false, error: 'no-game' }),
+      onCard: (cb) => {
+        if (/[?&]demo=1/.test(location.hash)) setTimeout(() => cb(demoRequestsCard()), 0);
+        return () => {};
+      },
+      size: () => {},
+      close: () => {},
+      dragStart: () => {},
+      dragEnd: () => {},
+      pin: () => {},
+      item: (id) => demoRequestItem(id),
+      // No tooltip window here: the card draws the box itself (requests-demo.ts).
+      tip: (item, rowTop) => window.dispatchEvent(new CustomEvent(DEMO_TIP_EVENT, { detail: { item, rowTop } })),
+    },
 
     // --- slot: services ---
     // Browser test: #/servicos?demo=1 uses sample data (services-demo.ts).
@@ -450,6 +493,8 @@ function browserFallback(): ExiladoBridge {
       fetch: async () => ({ ok: false, error: appOnly() }),
       exchange: async () => ({ ok: false, error: appOnly() }),
       ninja: async () => ({ ok: false, error: appOnly() }),
+      // Browser test: #/economia?demo=1 uses sample history (economy-demo.ts).
+      history: async (league) => ({ ok: true, data: /[?&]demo=1/.test(location.hash) ? demoEconomyHistory(league) : null }),
       authStatus: async () => ({ ok: true, data: { loggedIn: false, account: '' } }),
       login: async () => ({ ok: false, error: appOnly() }),
       logout: async () => ({ ok: false, error: appOnly() }),

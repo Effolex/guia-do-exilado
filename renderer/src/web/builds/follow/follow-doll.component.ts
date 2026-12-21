@@ -6,7 +6,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { FollowArtService } from './follow-art.service';
 import { FollowItemTips, followRarity } from './follow-item-tip.service';
 import { ItemBoxComponent } from '../../price-check/trade/item-box.component';
-import { changedSlots, DOLL_AREA, FLASK_SLOTS, fallbackIcon, labelOf, slotKind } from './follow-doll-layout';
+import { changedSlots, DOLL_AREA, FLASK_SLOTS, LEFT_SLOTS, RIGHT_SLOTS, fallbackIcon, labelOf, slotKind } from './follow-doll-layout';
 
 interface SlotView {
   slot: string;
@@ -109,12 +109,21 @@ export class FollowDollComponent {
     return [...flasks, ...others];
   });
 
-  // Gear first, in the doll order, then flasks and charms.
-  protected readonly list = computed(() => {
+  // Each side in its own order; rank = place in the single list of a narrower panel (gear in the doll order, then flasks and charms).
+  private readonly list = computed(() => {
     const order = Object.keys(DOLL_AREA);
-    const rank = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
-    return [...this.views()].sort((a, b) => rank(a.slot) - rank(b.slot));
+    const at = (s: string) => (order.includes(s) ? order.indexOf(s) : order.length);
+    const sorted = [...this.views()].sort((a, b) => at(a.slot) - at(b.slot));
+    return sorted.map((view, rank) => ({ view, rank }));
   });
+  private side(slots: readonly string[], others: boolean) {
+    const pos = (s: string) => (slots.includes(s) ? slots.indexOf(s) : slots.length);
+    return this.list()
+      .filter((r) => slots.includes(r.view.slot) || (others && !LEFT_SLOTS.includes(r.view.slot)))
+      .sort((a, b) => pos(a.view.slot) - pos(b.view.slot) || a.rank - b.rank);
+  }
+  protected readonly left = computed(() => this.side(LEFT_SLOTS, false));
+  protected readonly right = computed(() => this.side(RIGHT_SLOTS, true));
   protected readonly newCount = computed(() => this.views().filter((v) => v.isNew).length);
 
   constructor() {

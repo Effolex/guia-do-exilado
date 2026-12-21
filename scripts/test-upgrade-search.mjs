@@ -134,6 +134,14 @@ await test('busca recusada (400): ajusta e tenta de novo', async () => {
   assert.equal(r.body.query.stats[0].filters.length, 6);
 });
 
+await test('"too complex ... Logging in will increase this limit" (texto real do site) não é login vencido', async () => {
+  const c = fakeClient(() => ({ id: 'q', total: 0, result: [] }));
+  const msg = 'Query is too complex. Please reduce the amount of filters used.\nLogging in will increase this limit.';
+  assert.equal(c._isLoginError(new TradeError(msg, { status: 400 })), false);
+  assert.equal(c._isComplexityError(new TradeError(msg, { status: 400 })), true);
+  assert.equal(c._isLoginError(new TradeError('x', { status: 401 })), true);
+});
+
 await test('arma sem login: ordem por DPS total recusada (400) vira ordem por DPS', async () => {
   const c = failingSite([new TradeError('Unknown sort key', { status: 400 })]);
   const r = await c._upgradeSearch('Standard', { ...weightBody(), sort: { 'total.dps': 'desc' } }, true, true);
@@ -187,6 +195,35 @@ await test('ligas: só no endereço antigo e sem login (o site novo responde 401
   assert.equal(r.suggested, 'Dawn');
   const leagues = c.calls.filter((x) => x.url.includes('/data/leagues'));
   assert.deepEqual(leagues, [{ url: 'https://www.pathofexile.com/api/trade2/data/leagues', anon: true }]);
+});
+
+const LVL = { disabled: false, filters: { lvl: { max: 63 } } };
+const withLevel = (body) => ({ ...body, query: { ...body.query, status: { option: 'securable' }, filters: { req_filters: LVL } } });
+const assertLevel = (c) => {
+  assert.ok(c.searches.length > 0);
+  for (const s of c.searches) assert.deepEqual(s.body.query.filters.req_filters, LVL, 'toda busca enviada leva o nível máximo');
+};
+
+await test('nível máximo: segue em todas as buscas (sem login, contagem, menos mods, ordem e nota ajustadas)', async () => {
+  const errs = [new TradeError('Query is too complex', { status: 400 }), new TradeError('Query is too complex', { status: 400 }), new TradeError('Unknown sort key', { status: 400 })];
+  const c = fakeClient((body) => {
+    const err = errs.shift();
+    if (err) throw err;
+    return { id: 'q', total: body.query.stats[0].value.min >= 3 ? 2 : 50, result: ids(50) };
+  });
+  const r = await c.searchUpgradesPaginated({ league: 'Standard', postBody: withLevel(weightBody(10, 30)), anonymousPostBody: withLevel(weightBody(10, 30)), fetchPages: 2 });
+  assert.ok(c.searches.length >= 4);
+  assert.deepEqual(r.finalQuery.query.filters.req_filters, LVL);
+  assertLevel(c);
+});
+
+await test('nível máximo: segue na nota que sobe e desce', async () => {
+  const c = fakeClient((body) => ({ id: 'n', total: body.query.stats[0].value.min > 10 ? 300 : 20000, result: ids(100) }));
+  await c._adjustUpgradeWeight('Standard', { res: { id: 'w', total: 20000, result: ids(100) }, body: withLevel(weightBody(10)) }, 100, false, false);
+  const d = fakeClient((body) => ({ id: 'n', total: body.query.stats[0].value.min >= 5 ? 5 : 200, result: ids(5) }));
+  await d._adjustUpgradeWeight('Standard', { res: { id: 'a', total: 5, result: ids(5) }, body: withLevel(weightBody(10)) }, 100, false, false);
+  assertLevel(c);
+  assertLevel(d);
 });
 
 if (errors) {

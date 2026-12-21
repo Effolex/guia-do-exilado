@@ -9,7 +9,6 @@ import { keyLabel } from '../ui/key-label';
 import { ascendancyOf, classOf, diffSpecs, startIndex, stepIndex } from './tree-diff';
 import { ascendancyInNodes, ascendancyStartOf, buildScene, type Scene } from './tree-scene';
 import { paintScene, type Viewport } from './tree-paint';
-import { ATTRS, attrLabels } from './tree-attr';
 import { TREE_OPACITY_DEFAULT, TREE_OPACITY_MIN } from './tree-settings';
 import { demoSpecs, demoTree, fetchDemoTree } from './tree-demo';
 
@@ -81,7 +80,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
 
   private readonly show = signal<TreeShow>({ zoom: 1, gameHeight: 1080 });
   private readonly size = signal({ w: window.innerWidth, h: window.innerHeight });
-  protected readonly ATTRS = ATTRS;
   protected readonly specs = signal<PobTreeSpec[]>([]);
   protected readonly index = signal(0);
   private readonly tree = signal<Pob2Tree | null>(null);
@@ -155,7 +153,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   });
 
   // Attribute names follow the game language.
-  protected readonly attr = computed(() => attrLabels((k) => this.data.term(k)));
 
   protected readonly title = computed(() => {
     const s = this.spec();
@@ -415,7 +412,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(() => {
       const cv = this.canvas().nativeElement;
-      paintScene(cv, sc, vp, this.attr().letters);
+      paintScene(cv, sc, vp);
       this.queueObsFrame();
     });
   }

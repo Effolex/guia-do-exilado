@@ -296,10 +296,13 @@
                     }
                   </div>
                 </div>
-                @if (item.card.properties.length || item.card.ilvl) {
+                @if (item.card.properties.length || item.card.ilvl || item.card.req_level) {
                   <div class="i-sec">
                     @for (p of item.card.properties; track p.label) {
                       <div class="i-line"><span>{{ p.label }}</span> <b [class.hl]="p.highlight">{{ p.value }}</b></div>
+                    }
+                    @if (item.card.req_level) {
+                      <div class="i-line"><span>{{ 'pob.up.reqLevel' | t }}</span> <b>{{ item.card.req_level }}</b></div>
                     }
                     @if (item.card.ilvl) {
                       <div class="i-line"><span>{{ 'pob.up.ilvl' | t }}</span> <b>{{ item.card.ilvl }}</b></div>

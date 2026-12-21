@@ -41,6 +41,16 @@
   }
 </ng-template>
 
+<ng-template #rowTpl let-r>
+  <li [class.on]="tip()?.slot === r.view.slot" [style.--rank]="r.rank" (mouseenter)="showTip(r.view, $event)" (mouseleave)="hideTip()">
+    <span class="k">{{ r.view.label | t }}</span>
+    <b [class]="'r-' + r.view.rarity" [title]="r.view.name">{{ r.view.name }}</b>
+    @if (r.view.isNew) {
+      <em>{{ 'follow.items.swap' | t }}</em>
+    }
+  </li>
+</ng-template>
+
 <div class="eq">
   <div class="inv">
     <div class="doll">
@@ -56,17 +66,14 @@
   </div>
 
   <div class="side">
-    <ul class="list">
-      @for (v of list(); track v.slot) {
-        <li [class.on]="tip()?.slot === v.slot" (mouseenter)="showTip(v, $event)" (mouseleave)="hideTip()">
-          <span class="k">
-            {{ v.label | t }}
-            @if (v.isNew) {
-              <em>· {{ 'follow.items.swap' | t }}</em>
-            }
-          </span>
-          <b [class]="'r-' + v.rarity" [title]="v.name">{{ v.name }}</b>
-        </li>
+    <ul class="list l">
+      @for (r of left(); track r.view.slot) {
+        <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: r }" />
+      }
+    </ul>
+    <ul class="list r">
+      @for (r of right(); track r.view.slot) {
+        <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: r }" />
       }
     </ul>
     <p class="hint">{{ 'follow.items.hint' | t }}</p>

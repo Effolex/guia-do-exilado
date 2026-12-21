@@ -1,6 +1,7 @@
 // Usage: npm run test:trade
 // Optional: TRADE_STATS_EN=<api/trade2/data/stats JSON> and WAYSTONE_RESEARCH=<waystone-mods.json> to check every mod against fresh site data.
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -25,9 +26,11 @@ const test = (name, fn) => {
   }
 };
 
+// The site reads the search from the path (base64url gzip of the query); "?q=" opens an empty search since 18/12/2026.
 const decode = (url) => {
-  const [path, qs] = url.slice(TRADE_SEARCH_BASE.length).split('?q=');
-  return { league: decodeURIComponent(path), q: JSON.parse(decodeURIComponent(qs)) };
+  const [path, code] = url.slice(TRADE_SEARCH_BASE.length).split('/');
+  const query = JSON.parse(zlib.gunzipSync(Buffer.from(code, 'base64url')).toString('utf8'));
+  return { league: decodeURIComponent(path), q: { query } };
 };
 const filtersOf = (o) => decode(buildWaystoneTradeUrl('Standard', o)).q.query.filters;
 const statsOf = (o) => decode(buildWaystoneTradeUrl('Standard', o)).q.query.stats;
@@ -37,14 +40,39 @@ test('sem filtros: só status, categoria e ordenação', () => {
   assert.equal(league, 'Standard');
   assert.deepEqual(q, {
     query: { status: { option: 'securable' }, filters: { type_filters: { disabled: false, filters: { category: { option: 'map.waystone' } } } } },
-    sort: { price: 'asc' },
   });
+  assert.deepEqual(buildWaystoneTradeQuery().sort, { price: 'asc' });
 });
 
-test('JSON compacto e com URL-encode', () => {
+test('busca no caminho do link (sem ?q=), só caracteres seguros', () => {
   const url = buildWaystoneTradeUrl('Standard', { tierMin: 15 });
-  assert.doesNotMatch(url, /[\s{}"]/);
-  assert.ok(!decodeURIComponent(url.split('?q=')[1]).includes(' '));
+  assert.doesNotMatch(url, /[\s{}"?=+]/);
+  assert.match(url.slice(TRADE_SEARCH_BASE.length), /^Standard\/H4sI[\w-]+$/);
+});
+
+const { tradeSearchUrl, tradeExchangeUrl } = await import('../renderer/src/web/background/trade-link.ts');
+const codeOf = (url) => Buffer.from(url.slice(url.lastIndexOf('/') + 1), 'base64url');
+
+test('gzip do link: bloco Huffman fixo (o site não abre "stored" grande) e volta igual em textos variados', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const words = ['explicit.stat_', 'Tábua do Supervisor', '"id":', '{"type":"and"}', 'çãõ€', '1234567890'];
+  const samples = ['', 'a', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'.repeat(40), 'x'.repeat(259), 'ab'.repeat(300)];
+  for (let n = 0; n < 60; n++) samples.push(Array.from({ length: Math.floor(rnd() * 400) }, () => (rnd() < 0.5 ? words[Math.floor(rnd() * words.length)] : String.fromCharCode(32 + Math.floor(rnd() * 200)))).join(''));
+  for (const s of samples) {
+    const raw = codeOf(tradeSearchUrl('Standard', s));
+    assert.equal((raw[10] >> 1) & 3, 1, 'fixed Huffman block');
+    assert.equal(JSON.parse(zlib.gunzipSync(raw).toString('utf8')), s);
+  }
+  const big = { stats: [{ type: 'and', filters: Array.from({ length: 4000 }, (_, i) => ({ id: `explicit.stat_${(i * 7919) % 100000}` })) }] };
+  assert.deepEqual(JSON.parse(zlib.gunzipSync(codeOf(tradeSearchUrl('Standard', { query: big }))).toString('utf8')), big);
+  assert.match(tradeExchangeUrl('Standard', { want: ['chaos'] }), /^https:\/\/pathofexile2\.com\/trade\/exchange\/poe2\/Standard\/H4sI/);
+});
+
+test('busca grande volta igual', () => {
+  const big = Array.from({ length: 3000 }, (_, i) => `explicit.stat_${i}`);
+  const url = buildWaystoneTradeUrl('Standard', { want: big, wantMode: 'all' });
+  assert.deepEqual(decode(url).q.query.stats[0].filters.map((f) => f.id), big);
 });
 
 test('só tier: min > 1 e max < 16', () => {
@@ -137,7 +165,7 @@ test('anúncios: status escolhido', () => {
 
 test('liga com espaço no nome', () => {
   const url = buildWaystoneTradeUrl('Rise of the Abyssal', { tierMin: 15 });
-  assert.ok(url.startsWith(TRADE_SEARCH_BASE + 'Rise%20of%20the%20Abyssal?q='));
+  assert.ok(url.startsWith(TRADE_SEARCH_BASE + 'Rise%20of%20the%20Abyssal/'));
   assert.equal(decode(url).league, 'Rise of the Abyssal');
   assert.equal(decode(buildWaystoneTradeUrl('  ')).league, 'Standard');
 });

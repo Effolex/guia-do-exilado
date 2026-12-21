@@ -2,6 +2,7 @@ import type {
   AppConfig,
   EnvInfo,
   FollowBuild,
+  FollowStage,
   HudSnapshot,
   LayoutArea,
   LogEvent,
@@ -426,6 +427,8 @@ export interface PobTraderItemCard {
   rarity: string;
   icon: string;
   ilvl?: number | null;
+  // Level the character needs to equip it; this is what the "max level" option filters, not the item level.
+  req_level?: number | null;
   sockets: number;
   properties: { label: string; value: string; highlight?: boolean }[];
   requirements: string;
@@ -780,6 +783,8 @@ export interface ExiladoPriceApi {
       unpriced?: Record<string, { name: string; image: string }>;
     } | null>
   >;
+  // Hourly Currency Exchange summary of the league (shape in web/economy/economy-history.ts, checked in main); null = not published yet.
+  history(league: string, force?: boolean): Promise<PriceReply<unknown>>;
 }
 
 export interface ExiladoBridge {
@@ -799,6 +804,8 @@ export interface ExiladoBridge {
   };
   // keyCapture: a hotkey field waits for a key, so ESC goes to it instead of closing the Guide.
   env: { onUpdate(cb: (env: EnvInfo) => void): Unsub; keyCapture(on: boolean): void };
+  // Brings the main window up for the end-of-session card (only once the game is closed).
+  sessions: { reveal(): void };
   clipboard: { write(text: string): Promise<boolean> };
   files: {
     saveExport(fileName: string, content: string): Promise<string>;
@@ -869,6 +876,9 @@ export interface ExiladoBridge {
   // --- slot: tree ---
   tree: ExiladoTreeApi;
 
+  // --- slot: whiteboard ---
+  whiteboard: ExiladoWhiteboardApi;
+
   // --- slot: stash ---
   stash: ExiladoStashApi;
 
@@ -887,11 +897,17 @@ export interface ExiladoBridge {
   // --- slot: castles ---
   castles: ExiladoCastlesApi;
 
+  // --- slot: treq ---
+  treq: ExiladoTradeRequestsApi;
+
   // --- slot: services ---
   services: ExiladoServicesApi;
 
   // --- slot: patrimony ---
   patrimony: ExiladoPatrimonyApi;
+
+  // --- slot: rewards ---
+  rewardsScan: ExiladoRewardsScanApi;
 
   lootfilter: ExiladoLootfilterApi;
   pobTrader: ExiladoPobTraderApi;
@@ -999,12 +1015,45 @@ export interface ExiladoTreeApi {
   resetPosition(): void;
 }
 
+// --- slot: whiteboard --- (drawing over the game, #/whiteboard)
+export type WhiteboardKey = 'undo' | 'redo';
+
+// play = clicks go to the game except on the toolbar.
+export interface WhiteboardMode {
+  play: boolean;
+}
+
+// bar = toolbar place as a fraction of the free room (0..1).
+export interface WhiteboardPrefs {
+  color?: string;
+  width?: number;
+  bar?: { x: number; y: number } | null;
+  collapsed?: boolean;
+}
+
+export interface ExiladoWhiteboardApi {
+  onShow(cb: (m: WhiteboardMode) => void): Unsub;
+  onMode(cb: (m: WhiteboardMode) => void): Unsub;
+  // Only read while drawing, never taken from the game.
+  onKey(cb: (k: WhiteboardKey) => void): Unsub;
+  setMode(play: boolean): void;
+  // Page px: in play mode the mouse is taken only over them.
+  setRects(rects: { x: number; y: number; w: number; h: number }[]): void;
+  savePrefs(prefs: WhiteboardPrefs): void;
+  resetPosition(): void;
+  // Saved in the Pictures folder; name = file name only.
+  savePng(dataUrl: string): Promise<{ ok: boolean; name?: string }>;
+  close(): void;
+}
+
 // --- slot: stash --- (stash prices overlay, #/stash-prices)
 // Physical pixels of the game window's inside; game = false: no game window, the screen.
 export interface StashShow {
   clientW: number;
   clientH: number;
   game: boolean;
+  // Physical px of the empty side band on an ultrawide screen (the stash panel starts after it).
+  bandX?: number;
 }
 // In the page's CSS px.
 export interface StashRect {
@@ -1065,6 +1114,8 @@ export type CharacterImportResult =
 export interface ExiladoCharacterApi {
   // Main window. input = PoB2 code or PoB2 paste link; saved as pob-builds/character.xml.
   import(input: string): Promise<CharacterImportResult>;
+  // Main window. Items, gems and tree active in the pasted PoB, as one stage; null without a readable character.
+  stage(): Promise<FollowStage | null>;
 }
 
 export interface ExiladoFollowApi {
@@ -1111,6 +1162,45 @@ export interface ExiladoRunesApi {
   // False when Windows refused.
   focus(): Promise<boolean>;
   blur(): void;
+}
+
+// --- slot: rewards --- (experimental Ritual / Well of Souls reading, #/rewards; only with experimental.json)
+// Box in pixels of the captured game picture (imgW x imgH).
+export interface RewardsScanLine {
+  t: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface RewardsScanItem {
+  // Lower-case name from the app's icon list; cat = poe.ninja page in lower case.
+  name: string;
+  cat: string;
+  score: number;
+  x: number;
+  y: number;
+  size: number;
+}
+export interface RewardsScanPayload {
+  at: number;
+  // text = no Ritual header: the page looks for Well of Souls modifiers in the lines; progress = still reading (step).
+  kind: 'ritual' | 'text' | 'error' | 'progress';
+  error: string;
+  imgW: number;
+  imgH: number;
+  lines: RewardsScanLine[];
+  items: RewardsScanItem[];
+  step?: RewardsScanStep;
+  // The key was pressed again while reading.
+  busy?: boolean;
+}
+export type RewardsScanStep = 'read' | 'items' | 'tiers';
+export interface ExiladoRewardsScanApi {
+  // True only when experimental.json turns the feature on.
+  available(): Promise<boolean>;
+  onShow(cb: (payload: RewardsScanPayload) => void): Unsub;
+  close(): void;
 }
 
 // --- slot: live --- (live search: Ferramentas › Busca ao vivo, the price check button and the card #/live-card)
@@ -1280,6 +1370,46 @@ export interface CastlesCardState {
   counts: Record<CastleFaction, number>;
   account: string;
   mine: { index: number; faction: CastleFaction; underAttack: boolean }[];
+}
+
+// --- slot: treq --- (trade requests read from the Client.txt: card #/trade-requests-card)
+export type TradeRequestAction = 'invite' | 'wait' | 'trade' | 'thanks' | 'kick' | 'sold';
+export interface TradeRequest {
+  id: string;
+  kind: 'item' | 'bulk';
+  // Whisper language; checked = false while the shape was never seen in a real PoE 2 line.
+  lang: 'en' | 'pt';
+  checked: boolean;
+  player: string;
+  guild: string;
+  item: string;
+  priceText: string;
+  price: { amount: number; currency: string } | null;
+  league: string;
+  tab: string;
+  left: number | null;
+  top: number | null;
+  note: string;
+  at: number;
+}
+export interface TradeRequestsCard {
+  requests: TradeRequest[];
+  sound: boolean;
+  ding: boolean;
+}
+export interface ExiladoTradeRequestsApi {
+  // One click = one chat line; error 'no-game' | 'busy' | 'failed' | 'gone' | 'invalid'.
+  act(id: string, action: TradeRequestAction): Promise<{ ok: boolean; error?: string }>;
+  onCard(cb: (card: TradeRequestsCard) => void): Unsub;
+  size(width: number, height: number): void;
+  close(): void;
+  dragStart(): void;
+  dragEnd(): void;
+  pin(pinned: boolean): void;
+  // The seller's own listing, read once per request; error 'account' | 'not-found' | 'failed' | 'gone' | 'invalid'.
+  item(id: string): Promise<{ ok: boolean; item?: unknown; error?: string }>;
+  // Item box beside the card (same window as the price check's); null closes it.
+  tip(item: unknown | null, rowTop: number): void;
 }
 
 export interface ExiladoCastlesApi {

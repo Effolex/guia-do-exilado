@@ -26,7 +26,7 @@ export const CASTLES = '/castelos';
 // The screen each tabbed page opens with no (or an unknown) ?tab=.
 const DEFAULT_TAB: Readonly<Record<string, string>> = { [TOOLS]: 'macros', [SERVICES]: 'services' };
 // The tabs shown inside the Tools screen; Craft, Anoints and Live search have their own menu entries.
-export const TOOLS_PAGE_TABS: readonly string[] = ['macros', 'alarm', 'notes'];
+export const TOOLS_PAGE_TABS: readonly string[] = ['macros', 'alarm', 'notes', 'wheel'];
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
@@ -73,7 +73,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     id: 'more',
     label: 'nav.group.more',
     links: [
-      { path: TOOLS, tab: 'macros', alsoTabs: ['alarm', 'notes'], icon: 'wrench', label: 'nav.tools' },
+      { path: TOOLS, tab: 'macros', alsoTabs: ['alarm', 'notes', 'wheel'], icon: 'wrench', label: 'nav.tools' },
     ],
   },
 ];

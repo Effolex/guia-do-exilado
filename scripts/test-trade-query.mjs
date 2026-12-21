@@ -2,6 +2,7 @@
 // Queries from the real items need the trade lists the app saved (open one price check before running); without them that part is skipped.
 // Usage: node --no-warnings scripts/test-trade-query.mjs
 import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
 import { checkQuery, EMPTY_DATA, fixtureText, LISTINGS, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner } from './item-fixtures.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
@@ -269,13 +270,17 @@ test('câmbio: estoque mínimo só ligado e com pilha maior que 1', () => {
 test('links do site: busca com id, busca sem id (falhou) e câmbio com a moeda escolhida', () => {
   assert.equal(searchSiteUrl('Rise of the Abyssal', 'AbC123', {}), 'https://pathofexile2.com/trade/search/poe2/Rise%20of%20the%20Abyssal/AbC123');
   const body = { query: { status: { option: 'online' }, type: 'Breach Ring' }, sort: { price: 'asc' } };
-  const failed = new URL(searchSiteUrl('Standard', '', body));
-  assert.equal(failed.pathname, '/trade/search/poe2/Standard');
-  assert.deepEqual(JSON.parse(failed.searchParams.get('q')), body);
-  const x = new URL(exchangeSiteUrl('Standard', 'chaos', 'exalted', 'securable', 10));
-  assert.equal(x.pathname, '/trade/exchange/poe2/Standard');
-  assert.deepEqual(JSON.parse(x.searchParams.get('q')), { exchange: { status: { option: 'online' }, have: ['exalted'], want: ['chaos'], minimum: 10 } });
-  assert.equal(JSON.parse(new URL(exchangeSiteUrl('Standard', 'chaos', 'divine', 'any')).searchParams.get('q')).exchange.minimum, undefined);
+  // The site ignores "?q=" since 18/12/2026: the search goes in the path as base64url gzip of the query.
+  const inPath = (url, prefix) => {
+    const u = new URL(url);
+    assert.equal(u.search, '');
+    assert.ok(u.pathname.startsWith(prefix), u.pathname);
+    return JSON.parse(zlib.gunzipSync(Buffer.from(u.pathname.slice(prefix.length), 'base64url')).toString('utf8'));
+  };
+  assert.deepEqual(inPath(searchSiteUrl('Standard', '', body), '/trade/search/poe2/Standard/'), body.query);
+  const x = inPath(exchangeSiteUrl('Standard', 'chaos', 'exalted', 'securable', 10), '/trade/exchange/poe2/Standard/');
+  assert.deepEqual(x, { status: { option: 'online' }, have: ['exalted'], want: ['chaos'], minimum: 10 });
+  assert.equal(inPath(exchangeSiteUrl('Standard', 'chaos', 'divine', 'any'), '/trade/exchange/poe2/Standard/').minimum, undefined);
 });
 
 // ---------- every real item, with the site lists ----------

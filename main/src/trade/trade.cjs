@@ -10,6 +10,7 @@ const checkWindow = require('./trade-check-window.cjs');
 const site = require('./trade-site.cjs');
 
 const API = site.API;
+const { siteDataLang } = site;
 const NINJA = 'https://poe.ninja';
 const ALLOWED_HOSTS = new Set([site.SITE_HOST, site.LEGACY_HOST, 'poe.ninja']);
 const MAX_WAIT_MS = 1500;
@@ -225,7 +226,7 @@ class TradeClient {
     if (res.status === 429) g.blockedUntil = Math.max(g.blockedUntil, Date.now() + (Number(res.headers.get('retry-after')) || 10) * 1000);
   }
 
-  async http(url, { method = 'GET', body, gate, fresh, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {}, reserve = 0, signal } = {}) {
+  async http(url, { method = 'GET', body, gate, fresh, noStore = false, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {}, reserve = 0, signal } = {}) {
     const host = new URL(url).host;
     if (!ALLOWED_HOSTS.has(host)) throw new TradeError(tr('Host não permitido', 'Host not allowed'));
     const hostWait = (this.hostBlockedUntil.get(host) || 0) - Date.now();
@@ -267,7 +268,7 @@ class TradeClient {
         method,
         headers: { Accept: 'application/json', 'User-Agent': userAgent, ...(ggg ? site.EN_HEADERS : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
         body: body ? JSON.stringify(body) : undefined,
-        ...(fresh ? { cache: 'no-cache' } : {}),
+        ...(noStore ? { cache: 'no-store' } : fresh ? { cache: 'no-cache' } : {}),
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (err) {
@@ -360,39 +361,42 @@ class TradeClient {
   }
 
   data() {
-    return this.siteData('data', {}, 'trade-data-en.json', true);
+    return this.siteData('data', {}, 'trade-data-en.json', true, 'en');
   }
 
   // Same lists in the same order as the English site (same ids).
   statsPt() {
-    return this.siteData('data-pt', site.PT_HEADERS, 'trade-data-pt.json', false);
+    return this.siteData('data-pt', site.PT_HEADERS, 'trade-data-pt.json', false, 'pt');
   }
 
   // The start-up warm-up and the window ask at the same time: one download serves both.
-  siteData(key, headers, name, stamp) {
+  siteData(key, headers, name, stamp, lang) {
     const mem = this.cached(key, DATA_TTL_MS);
     if (mem) return Promise.resolve(mem);
     let pending = this.loading.get(key);
     if (!pending) {
-      pending = this.loadSiteData(key, headers, name, stamp).finally(() => this.loading.delete(key));
+      pending = this.loadSiteData(key, headers, name, stamp, lang).finally(() => this.loading.delete(key));
       this.loading.set(key, pending);
     }
     return pending;
   }
 
-  async loadSiteData(key, headers, name, stamp) {
+  async loadSiteData(key, headers, name, stamp, lang) {
     const file = path.join(this.dataDir, name);
     try {
       const st = fs.statSync(file);
-      if (Date.now() - st.mtimeMs < DATA_TTL_MS) return this.remember(key, JSON.parse(fs.readFileSync(file, 'utf8')));
+      const disk = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (Date.now() - st.mtimeMs < DATA_TTL_MS && siteDataLang(disk, lang)) return this.remember(key, disk);
     } catch {
       /* no disk cache */
     }
     let failure = this.recentFailure(key);
     if (!failure) {
       try {
-        const [stats, items, stat] = await Promise.all(['stats', 'items', 'static'].map((p) => this.http(`${API}/data/${p}`, { forceAnonymous: true, headers })));
+        // English and Portuguese share the URL and the site does not vary its cache by language: a cached copy would mix them.
+        const [stats, items, stat] = await Promise.all(['stats', 'items', 'static'].map((p) => this.http(`${API}/data/${p}`, { forceAnonymous: true, noStore: true, headers })));
         const data = { stats: stats.result, items: items.result, static: stat.result, ...(stamp ? { at: Date.now() } : {}) };
+        if (!siteDataLang(data, lang)) throw new TradeError(tr('O site de trade mandou as listas no idioma errado. Tente de novo.', 'The trade site sent the lists in the wrong language. Try again.'));
         try {
           fs.mkdirSync(this.dataDir, { recursive: true });
           fs.writeFileSync(file, JSON.stringify(data));
@@ -411,6 +415,7 @@ class TradeClient {
     } catch {
       throw failure;
     }
+    if (!siteDataLang(old, lang)) throw failure;
     // Kept only until the failure expires, so the site is asked again then.
     this.cache.set(key, { at: Date.now() - DATA_TTL_MS + FAIL_TTL_MS, value: old });
     return old;

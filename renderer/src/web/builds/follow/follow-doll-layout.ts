@@ -18,6 +18,10 @@ export const DOLL_AREA: Readonly<Record<string, string>> = {
 
 export const FLASK_SLOTS: readonly string[] = ['flask1', 'flask2'];
 
+// Wide panel: the slot list split on both sides of the doll, like the game inventory; other slots go right.
+export const LEFT_SLOTS: readonly string[] = ['weapon', 'helmet', 'body', 'gloves', 'ring1', 'flask1', 'charm1', 'charm3'];
+export const RIGHT_SLOTS: readonly string[] = ['offhand', 'amulet', 'belt', 'boots', 'ring2', 'ring3', 'flask2', 'charm2'];
+
 const SLOT_ICON: Readonly<Record<string, string>> = {
   weapon: 'swords',
   offhand: 'shield',

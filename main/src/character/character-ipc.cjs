@@ -10,7 +10,8 @@ const { parseBuildMeta, isPobXml } = require('../pob/pob-build-data.cjs');
 const { classifyInput } = require('../follow/import-input.cjs');
 const { pobXmlFromText, xmlFromPaste } = require('../follow/import-paste.cjs');
 const { FollowError } = require('../follow/follow-errors.cjs');
-const { CHARACTER_FILE } = require('./character-profile.cjs');
+const { CHARACTER_FILE, characterProfile } = require('./character-profile.cjs');
+const { activeStageFromPobXml } = require('../follow/pob-follow.cjs');
 
 // Same cap as the follow PoB files, so the file is never refused when read back.
 const MAX_POB_BYTES = 16 * 1024 * 1024;
@@ -102,8 +103,24 @@ async function guarded(input) {
   }
 }
 
-function registerCharacterIpc() {
-  ipcMain.handle('character:import', (e, input) => (fromMain(e) ? guarded(input) : refuse('invalid')));
+// The pasted character as one stage (items, gems, tree) for the My character page; null when its file is gone or unreadable.
+async function characterStage(config = shared.config) {
+  const profile = characterProfile(config);
+  if (!profile) return null;
+  try {
+    const st = await fs.promises.stat(profile.xmlPath);
+    if (st.size > MAX_POB_BYTES) return null;
+    const xml = await fs.promises.readFile(profile.xmlPath, 'utf8');
+    return isPobXml(xml) ? activeStageFromPobXml(xml) : null;
+  } catch (err) {
+    dlog('meu personagem: leitura falhou', { code: err?.code || 'erro' });
+    return null;
+  }
 }
 
-Object.assign(exports, { registerCharacterIpc, importCharacter });
+function registerCharacterIpc() {
+  ipcMain.handle('character:import', (e, input) => (fromMain(e) ? guarded(input) : refuse('invalid')));
+  ipcMain.handle('character:stage', (e) => (fromMain(e) ? characterStage() : null));
+}
+
+Object.assign(exports, { registerCharacterIpc, importCharacter, characterStage });

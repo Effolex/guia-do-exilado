@@ -299,10 +299,12 @@ local function encode_trade_url(league, query_table)
 		return s_format("%%%02X", string.byte(c))
 	end):gsub(" ", "+")
 	local json_str = dkjson.encode(query_table)
-	if tradeHelpers and type(tradeHelpers.B64GzipEncode) == "function" then
-		local encoded_q = tradeHelpers.B64GzipEncode(json_str)
+	-- The site's own search ids are gzip of the query alone, base64url without padding (checked 20/12/2026).
+	local inner = type(query_table) == "table" and query_table.query or nil
+	if type(inner) == "table" and tradeHelpers and type(tradeHelpers.B64GzipEncode) == "function" then
+		local encoded_q = tradeHelpers.B64GzipEncode(dkjson.encode(inner))
 		if encoded_q then
-			return "https://pathofexile2.com/trade/search/poe2/" .. encoded_league .. "/" .. encoded_q
+			return "https://pathofexile2.com/trade/search/poe2/" .. encoded_league .. "/" .. encoded_q:gsub("=+$", "")
 		end
 	end
 	return "https://pathofexile2.com/trade/search/poe2/" .. encoded_league .. "?q=" .. url_encode_str(json_str)
@@ -1333,6 +1335,24 @@ local function tiers_by_text(api_item)
 end
 -- card tiers: end
 
+-- requirement level: begin
+-- The site tags the level requirement with type 62 in every language; the name check covers listings without a type.
+local function requirement_level(api_item)
+	if type(api_item) ~= "table" or type(api_item.requirements) ~= "table" then
+		return nil
+	end
+	for _, r in ipairs(api_item.requirements) do
+		if type(r) == "table" and (r.type == 62 or r.name == "Level") then
+			local v = tonumber(r.values and r.values[1] and r.values[1][1])
+			if v and v > 0 then
+				return m_floor(v)
+			end
+		end
+	end
+	return nil
+end
+-- requirement level: end
+
 local function build_item_card(parsed_item, api_item)
 	local props = {}
 	local wd = parsed_item.weaponData and parsed_item.weaponData[1]
@@ -1426,6 +1446,7 @@ local function build_item_card(parsed_item, api_item)
 		rarity = tostring(parsed_item.rarity or "RARE"):lower(),
 		icon = icon,
 		ilvl = api_item.ilvl or parsed_item.itemLevel or nil,
+		req_level = requirement_level(api_item),
 		sockets = sockets_count,
 		properties = props,
 		requirements = table.concat(reqs, ", "),
@@ -1440,7 +1461,7 @@ local function build_item_card(parsed_item, api_item)
 end
 
 local function build_exact_search_url(entry, parsed_item, last_query, league)
-	-- The site's ?q= wants the whole search body ({ query = ..., sort = ... }), like PoB's own "Search" button.
+	-- Built as the whole search body ({ query = ..., sort = ... }); encode_trade_url packs the query into the link path.
 	local body = nil
 	if type(last_query) == "table" then
 		body = copyTable(last_query, true)
@@ -1683,6 +1704,10 @@ function M.parse_url(params)
 	for p in path_only:gmatch("[^/]+") do
 		t_insert(paths, p)
 	end
+	-- A link copied from a live search tab ends in "/live".
+	if #paths > 0 and paths[#paths]:lower() == "live" then
+		paths[#paths] = nil
+	end
 	local league
 	local json_str
 	local q_param = query_part and query_part:match("q=([^&]+)")
@@ -1703,11 +1728,15 @@ function M.parse_url(params)
 		end
 	end
 	if not json_str or json_str == "" then
-		error({ code = "INVALID_URL", message = "URL query payload could not be decoded (paste a ?q= or encoded query URL)." })
+		error({ code = "INVALID_URL", message = "URL search code could not be decoded." })
 	end
 	local decoded = dkjson.decode(json_str)
 	if type(decoded) == "table" and type(decoded.query) == "table" then
 		decoded = decoded.query
+	end
+	-- Searches with no stat filter may leave "stats" out of the site's packed id.
+	if type(decoded) == "table" and (decoded.stats == nil or (type(decoded.stats) == "table" and decoded.stats[1] == nil)) then
+		decoded.stats = { { type = "and", filters = {} } }
 	end
 	if type(decoded) ~= "table" or type(decoded.stats) ~= "table" or type(decoded.stats[1]) ~= "table" then
 		error({ code = "INVALID_URL", message = "Decoded URL query is malformed." })

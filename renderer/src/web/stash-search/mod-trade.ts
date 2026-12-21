@@ -1,7 +1,8 @@
 // Trade search for a saved Tablets/Relics/Bases search (the same choices that make its stash regex). No request is made here:
-// the site reads the query from the URL. Tests: npm run test:mod-trade.
+// the site reads the search from the link. Tests: npm run test:mod-trade.
 import { CLASS_TO_CATEGORY } from '../price-check/filters/item-classes';
-import { TRADE_SEARCH_BASE, flipWords, statKey } from '../map-check/waystone-trade';
+import { flipWords, statKey } from '../map-check/waystone-trade';
+import { tradeSearchUrl } from '../background/trade-link';
 import type { PriceCurrency, TradeStatGroup } from '../map-check/waystone-trade';
 import { BASE_CLASSES } from './base-classes';
 import { type RegexModData, statLines } from './mod-regex';
@@ -192,5 +193,5 @@ export function buildModTradeQuery(kind: ModKind, sel: ModSelection, ctx: ModTra
 }
 
 export function buildModTradeUrl(league: string, query: Record<string, unknown>): string {
-  return TRADE_SEARCH_BASE + encodeURIComponent(league.trim() || 'Standard') + '?q=' + encodeURIComponent(JSON.stringify(query));
+  return tradeSearchUrl(league, query);
 }

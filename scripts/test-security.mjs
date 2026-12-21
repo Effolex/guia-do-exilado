@@ -186,6 +186,17 @@ test('config: other sections pass untouched', () => {
   const cfg = { hud: { enabled: true, scale: 1 }, price: { enabled: true } };
   assert.deepEqual(sanitizeConfig(cfg, {}), cfg);
 });
+test('config: trade request replies are one short plain line', () => {
+  const prev = { tradeRequests: { card: false, notify: true, sound: true, waitText: '', thanksText: '' } };
+  const legit = { card: true, notify: false, sound: true, waitText: 'um minuto', thanksText: 'valeu!', pos: { x: 1, y: 2 }, pinned: true };
+  assert.deepEqual(sanitizeConfig({ tradeRequests: legit }, prev).tradeRequests, legit);
+  const bad = sanitizeConfig({ tradeRequests: { card: 'no', notify: 1, waitText: 'oi\n/kick Fulano\u0007', thanksText: 'x'.repeat(500) } }, prev).tradeRequests;
+  assert.deepEqual([bad.card, bad.notify, bad.sound], [false, true, true], 'bad flags keep the previous value');
+  assert.equal(bad.waitText, 'oi/kick Fulano');
+  assert.equal(bad.thanksText.length, 120);
+  assert.equal(sanitizeConfig({ tradeRequests: { waitText: ['x'] } }, {}).tradeRequests.waitText, '');
+  assert.equal(sanitizeConfig({ tradeRequests: 'x' }, {}).tradeRequests.card, true);
+});
 
 // --- PoB folders ---
 const memStore = (data = null) => ({ data, read() { return this.data; }, write(d) { this.data = d; return true; } });

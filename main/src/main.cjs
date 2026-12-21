@@ -72,11 +72,20 @@ const tradeLiveIpc = require('./trade/trade-live-ipc.cjs');
 // --- slot: castles ---
 const castlesIpc = require('./castles/castles-ipc.cjs');
 
+// --- slot: treq ---
+const tradeRequestsIpc = require('./trade/trade-requests-ipc.cjs');
+
 // --- slot: services ---
 const servicesIpc = require('./services/services-ipc.cjs');
 
 // --- slot: patrimony ---
 const patrimonyIpc = require('./patrimony/patrimony-ipc.cjs');
+
+// --- slot: whiteboard ---
+const whiteboardWindow = require('./windowing/whiteboard-window.cjs');
+
+// --- slot: rewards ---
+const rewardsScan = require('./rewards-scan/rewards-scan.cjs');
 
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) security.stripTestEnv(process.env);
@@ -152,11 +161,20 @@ function registerIpc() {
   // --- slot: castles ---
   castlesIpc.registerCastlesIpc();
 
+  // --- slot: treq ---
+  tradeRequestsIpc.registerTradeRequestsIpc();
+
   // --- slot: services ---
   servicesIpc.registerServicesIpc();
 
   // --- slot: patrimony ---
   patrimonyIpc.registerPatrimonyIpc();
+
+  // --- slot: whiteboard ---
+  whiteboardWindow.registerWhiteboardIpc();
+
+  // --- slot: rewards ---
+  rewardsScan.registerRewardsIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
@@ -258,6 +276,7 @@ app.on('will-quit', () => {
   tradeLiveIpc.stopTradeLive();
   castlesIpc.stopCastles();
   logSession.stopWatcher();
+  rewardsScan.stopRewardsScan();
 });
 
 app.on('window-all-closed', () => app.quit());

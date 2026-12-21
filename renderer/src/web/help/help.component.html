@@ -99,7 +99,7 @@
     <h1 class="sr-only">{{ 'nav.help' | t }}</h1>
     <nav class="tabs" [attr.aria-label]="'nav.help' | t" appSlideInd=".on">
       @for (t of tabs; track t) {
-        <button type="button" [class.on]="!searching() && tab() === t" [attr.aria-current]="!searching() && tab() === t ? 'page' : null" (click)="setTab(t)">{{ 'help.tab.' + t | t }}</button>
+        <button type="button" [class.on]="!searching() && tab() === t" [attr.aria-current]="!searching() && tab() === t ? 'page' : null" (click)="setTab(t)">{{ tabLabel(t) | t }}</button>
       }
     </nav>
     <div class="head-right">
@@ -127,6 +127,9 @@
     @switch (tab()) {
       @case ('inicio') {
         <app-help-start />
+      }
+      @case ('iniciantes') {
+        <app-help-beginners />
       }
       @case ('telas') {
         @if (section(); as s) {

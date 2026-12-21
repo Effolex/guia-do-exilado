@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('exilado', {
     pick: () => ipcRenderer.invoke('log:pick'),
   },
   env: { onUpdate: on('env:update'), keyCapture: (on) => ipcRenderer.send('env:key-capture', !!on) },
+  sessions: { reveal: () => ipcRenderer.send('sessions:reveal') },
   clipboard: { write: (text) => ipcRenderer.invoke('clipboard:write', text) },
   files: {
     saveExport: (fileName, content) => ipcRenderer.invoke('export:save', { fileName, content }),
@@ -145,6 +146,19 @@ contextBridge.exposeInMainWorld('exilado', {
     resetPosition: () => ipcRenderer.send('tree:reset-position'),
   },
 
+  // --- slot: whiteboard ---
+  whiteboard: {
+    onShow: on('whiteboard:show'),
+    onMode: on('whiteboard:mode'),
+    onKey: on('whiteboard:key'),
+    setMode: (play) => ipcRenderer.send('whiteboard:set-mode', play === true),
+    setRects: (rects) => ipcRenderer.send('whiteboard:rects', rects),
+    savePrefs: (prefs) => ipcRenderer.send('whiteboard:prefs', prefs),
+    resetPosition: () => ipcRenderer.send('whiteboard:reset-position'),
+    savePng: (dataUrl) => ipcRenderer.invoke('whiteboard:save-png', String(dataUrl ?? '')),
+    close: () => ipcRenderer.send('whiteboard:close'),
+  },
+
   // --- slot: stash ---
   stash: {
     onShow: on('stash:show'),
@@ -163,6 +177,13 @@ contextBridge.exposeInMainWorld('exilado', {
     resetPosition: () => ipcRenderer.send('runes:reset-position'),
     focus: () => ipcRenderer.invoke('runes:focus'),
     blur: () => ipcRenderer.send('runes:blur'),
+  },
+
+  // --- slot: rewards ---
+  rewardsScan: {
+    available: () => ipcRenderer.invoke('rscan:available'),
+    onShow: on('rscan:show'),
+    close: () => ipcRenderer.send('rscan:close'),
   },
 
   // --- slot: follow ---
@@ -192,6 +213,7 @@ contextBridge.exposeInMainWorld('exilado', {
   // --- slot: character ---
   character: {
     import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
+    stage: () => ipcRenderer.invoke('character:stage'),
   },
 
   // --- slot: live ---
@@ -232,6 +254,19 @@ contextBridge.exposeInMainWorld('exilado', {
     dragEnd: () => ipcRenderer.send('castles:card-drag-end'),
     pin: (pinned) => ipcRenderer.send('castles:card-pin', !!pinned),
     openTab: () => ipcRenderer.send('castles:open-tab'),
+  },
+
+  // --- slot: treq ---
+  treq: {
+    act: (id, action) => ipcRenderer.invoke('treq:act', String(id ?? ''), String(action ?? '')),
+    onCard: on('treq:card'),
+    size: (w, h) => ipcRenderer.send('treq:card-size', w, h),
+    close: () => ipcRenderer.send('treq:card-close'),
+    dragStart: () => ipcRenderer.send('treq:card-drag-start'),
+    dragEnd: () => ipcRenderer.send('treq:card-drag-end'),
+    pin: (pinned) => ipcRenderer.send('treq:card-pin', !!pinned),
+    item: (id) => ipcRenderer.invoke('treq:item', String(id ?? '')),
+    tip: (item, rowTop) => ipcRenderer.send('treq:tip', item ?? null, Number(rowTop) || 0),
   },
 
   // --- slot: services ---
@@ -308,6 +343,7 @@ contextBridge.exposeInMainWorld('exilado', {
     fetch: (ids, queryId) => ipcRenderer.invoke('price:fetch', ids, queryId),
     exchange: (league, query) => ipcRenderer.invoke('price:exchange', league, query),
     ninja: (league, type, force) => ipcRenderer.invoke('price:ninja', league, type, force),
+    history: (league, force) => ipcRenderer.invoke('price:history', league, force),
     authStatus: (force) => ipcRenderer.invoke('trade:auth-status', force),
     login: () => ipcRenderer.invoke('trade:auth-login'),
     logout: () => ipcRenderer.invoke('trade:auth-logout'),

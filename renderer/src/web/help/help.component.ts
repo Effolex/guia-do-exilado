@@ -14,15 +14,17 @@ import { hotkeyState, type HotkeyId } from '../ui/hotkey-state';
 import { HELP_EN } from './help-content.en';
 import { HELP_PT } from './help-content.pt';
 import { HelpDemoComponent } from './help-demo.component';
+import { HelpBeginnersComponent } from './help-beginners.component';
 import { HelpFixComponent } from './help-fix.component';
-import { HOTKEY_MOMENTS } from './help-hotkeys';
+import { EXPERIMENTAL_HOTKEYS, HOTKEY_MOMENTS } from './help-hotkeys';
 import { HelpStartComponent } from './help-start.component';
 import { HelpStatusComponent, type StatusFix } from './help-status.component';
 import { blockText, helpSegments, plain, type Seg } from './help-text';
 import { HelpWelcomeComponent } from './help-welcome.component';
 
-export type HelpTab = 'inicio' | 'telas' | 'problemas' | 'contato';
-const TABS: HelpTab[] = ['inicio', 'telas', 'problemas', 'contato'];
+export type HelpTab = 'inicio' | 'iniciantes' | 'telas' | 'problemas' | 'contato';
+const TABS: HelpTab[] = ['inicio', 'iniciantes', 'telas', 'problemas', 'contato'];
+const TAB_LABEL: Partial<Record<HelpTab, string>> = { iniciantes: 'start2.tab' };
 // Answers the "Something is not working" tab shows under the questions (not a screen card).
 const FAQ_ID = 'problemas';
 const COPIED_MS = 2500;
@@ -39,7 +41,7 @@ const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 
 @Component({
   selector: 'app-help',
-  imports: [NgTemplateOutlet, TPipe, IconComponent, HelpDemoComponent, HelpStartComponent, HelpStatusComponent, HelpFixComponent, HelpWelcomeComponent, SlideIndicatorDirective],
+  imports: [NgTemplateOutlet, TPipe, IconComponent, HelpDemoComponent, HelpStartComponent, HelpBeginnersComponent, HelpStatusComponent, HelpFixComponent, HelpWelcomeComponent, SlideIndicatorDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help.component.html',
   styleUrl: './help.component.scss',
@@ -56,6 +58,9 @@ export class HelpComponent {
   private copiedTimer = 0;
 
   protected readonly tabs = TABS;
+  protected tabLabel(t: HelpTab): string {
+    return TAB_LABEL[t] ?? 'help.tab.' + t;
+  }
   protected readonly tab = signal<HelpTab>('inicio');
   protected readonly sectionId = signal('');
   protected readonly fixFlow = signal('');
@@ -78,7 +83,7 @@ export class HelpComponent {
     const q = fold(this.query().trim());
     const out: Hit[] = [];
     for (const m of HOTKEY_MOMENTS)
-      for (const id of m.keys) {
+      for (const id of m.keys.filter((k) => !EXPERIMENTAL_HOTKEYS.has(k))) {
         const title = this.i18n.t('help.hk.' + id);
         const keys = this.cfg.config().hotkeys[id] ?? '';
         if (fold(title).includes(q) || fold(keys) === q) out.push({ icon: 'keyboard', title, snippet: keys || this.i18n.t('help.unset'), key: id });

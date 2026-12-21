@@ -225,6 +225,16 @@
   }
 }
 
+// Ready items for the last whisper.
+.ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 4px 0;
+  font-size: var(--fs-sm);
+}
+
 .safety {
   display: flex;
   align-items: center;

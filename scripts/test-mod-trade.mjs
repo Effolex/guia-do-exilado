@@ -2,6 +2,7 @@
 // Trade search made from a saved Tablets/Relics/Bases search: query shape for every mode, ids per tablet type, and every
 // tablet/relic line against the site's stat list (TRADE_STATS_EN or the app's cache; skipped without it).
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -136,9 +137,11 @@ test('base: ilvl mínimo, preço, status e URL', () => {
   assert.deepEqual(r.query.query.filters.type_filters.filters, { category: { option: 'accessory.ring' }, ilvl: { min: 82 } });
   assert.deepEqual(r.query.query.filters.trade_filters, { filters: { price: { option: 'divine', min: 1 } } });
   assert.deepEqual(r.query.query.status, { option: 'online' });
-  assert.ok(r.url.startsWith(TRADE_SEARCH_BASE + 'Rise%20of%20the%20Abyssal?q='));
-  assert.doesNotMatch(r.url, /[\s{}"]/);
-  assert.equal(buildModTradeUrl('', r.query), TRADE_SEARCH_BASE + 'Standard?q=' + encodeURIComponent(JSON.stringify(r.query)));
+  // The site ignores "?q=" since 18/12/2026: the query goes in the path as base64url gzip.
+  assert.ok(r.url.startsWith(TRADE_SEARCH_BASE + 'Rise%20of%20the%20Abyssal/H4sI'));
+  assert.doesNotMatch(r.url, /[\s{}"?=+]/);
+  const code = buildModTradeUrl('', r.query).slice((TRADE_SEARCH_BASE + 'Standard/').length);
+  assert.deepEqual(JSON.parse(zlib.gunzipSync(Buffer.from(code, 'base64url')).toString('utf8')), r.query.query);
 });
 
 test('ids por tipo de tábua: Supervisor tem o seu, as outras o comum, sem tipo os dois', () => {

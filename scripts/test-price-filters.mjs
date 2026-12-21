@@ -3,6 +3,7 @@
 // Usage: node --no-warnings scripts/test-price-filters.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { EMPTY_DATA, fixtureText, loadFixtures, loadTradeData, makePriceData, ptTranslator, runner } from './item-fixtures.mjs';
 
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
@@ -141,6 +142,21 @@ test('emptyModifierFilter: anel raro com 2 prefixos = 1 prefixo vazio; cheio, co
   assert.equal(emptyModifierFilter(ring, [], true, false), null);
   assert.equal(emptyModifierFilter(parseItem(byName('gemas-emocoes-reliquias#9')), [], false, false), null);
   assert.equal(emptyModifierFilter(parseItem(byName('EXEMPLOS_ITENS#1')), [], false, false), null);
+});
+
+// Site texts of "+# to maximum Life" (/api/trade/data/stats, 21/12/2026): English and Portuguese share the URL since 18/12.
+test('listas do site: idioma trocado (cache do HTTP) é recusado; o certo passa', () => {
+  const { siteDataLang } = createRequire(import.meta.url)('../main/src/trade/trade-site.cjs');
+  const lists = (text) => ({ stats: [{ id: 'explicit', entries: [{ id: 'explicit.stat_3299347043', text, type: 'explicit' }] }] });
+  const en = lists('# to maximum Life');
+  const pt = lists('# de vida máxima');
+  assert.equal(siteDataLang(en, 'en'), true);
+  assert.equal(siteDataLang(pt, 'pt'), true);
+  assert.equal(siteDataLang(pt, 'en'), false, 'português salvo como inglês');
+  assert.equal(siteDataLang(en, 'pt'), false, 'inglês salvo como português');
+  assert.equal(siteDataLang({ stats: [] }, 'en'), false, 'lista vazia');
+  const trade = loadTradeData();
+  if (trade?.en) assert.equal(siteDataLang(trade.en, 'en'), true, 'trade-data-en.json salvo pelo app está em inglês');
 });
 
 test('emptyModifierFilter: runa "+1 Suffix Modifier allowed" abre um sufixo a mais', () => {

@@ -1,7 +1,7 @@
 // No request is made here: the site reads the query from the URL. Tests: npm run test:trade.
 
 export { TRADE_SEARCH_BASE } from '../background/trade-site';
-import { TRADE_SEARCH_BASE } from '../background/trade-site';
+import { tradeSearchUrl } from '../background/trade-link';
 export const DELIRIOUS_STAT = 'enchant.stat_1715784068';
 export const TIER_MIN = 1;
 export const TIER_MAX = 16;
@@ -96,8 +96,7 @@ export function buildWaystoneTradeQuery(o: WaystoneTradeOptions = {}): Record<st
 }
 
 export function buildWaystoneTradeUrl(league: string, o: WaystoneTradeOptions = {}): string {
-  const q = JSON.stringify(buildWaystoneTradeQuery(o));
-  return TRADE_SEARCH_BASE + encodeURIComponent(league.trim() || 'Standard') + '?q=' + encodeURIComponent(q);
+  return tradeSearchUrl(league, buildWaystoneTradeQuery(o));
 }
 
 export function statKey(text: string): string {

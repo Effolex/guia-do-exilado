@@ -1,4 +1,5 @@
 import { TRADE_SEARCH_BASE } from '../../background/trade-site';
+import { tradeSearchUrl } from '../../background/trade-link';
 import type { Listing, NumFilter, PricePlan, RarityOption, StatFilter } from '../filters/interfaces';
 
 const STATUS: Record<Listing, string> = { securable: 'securable', available: 'available', online: 'online', any: 'any' };
@@ -110,6 +111,5 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
 
 // Without a search id (the search failed) the site still opens the same search from the address.
 export function searchSiteUrl(league: string, id: string, body: unknown): string {
-  const base = `${TRADE_SEARCH_BASE}${encodeURIComponent(league)}`;
-  return id ? `${base}/${encodeURIComponent(id)}` : `${base}?q=${encodeURIComponent(JSON.stringify(body))}`;
+  return id ? `${TRADE_SEARCH_BASE}${encodeURIComponent(league)}/${encodeURIComponent(id)}` : tradeSearchUrl(league, body);
 }
