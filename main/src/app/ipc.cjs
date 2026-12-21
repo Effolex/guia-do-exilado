@@ -3,7 +3,7 @@ const path = require('node:path');
 const { app, ipcMain, clipboard, shell } = require('electron');
 const fs = require('node:fs');
 const shared = require('./shared.cjs');
-const { sanitizeConfig } = require('./security.cjs');
+const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
 const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
@@ -198,7 +198,7 @@ function registerAppIpc() {
     return true;
   });
   ipcMain.handle('shell:openExternal', (_e, url) => {
-    if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);
+    openExternalHttps(url);
     return true;
   });
   ipcMain.handle('channel:get', () => shared.channel?.status ?? null);

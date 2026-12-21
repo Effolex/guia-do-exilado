@@ -53,6 +53,7 @@
     "test:items": "node --no-warnings scripts/test-item-route.mjs",
     "test:anoints": "node --no-warnings scripts/test-anoints.mjs",
     "test:pob-data": "node --no-warnings scripts/test-pob-build-data.mjs",
+    "test:pob-discovery": "node --no-warnings scripts/test-pob-discovery-async.mjs",
     "test:gems": "node --no-warnings scripts/test-gems.mjs",
     "test:follow": "node --no-warnings scripts/test-follow.mjs",
     "test:follow-import": "node --no-warnings scripts/test-follow-import.mjs",

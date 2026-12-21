@@ -219,7 +219,19 @@ function safeTick(name, fn) {
 process.on('uncaughtException', (err) => dlog('erro não tratado', { msg: String(err?.message || err), at: String(err?.stack || '').split(/\r?\n/)[1]?.trim() || '' }));
 process.on('unhandledRejection', (err) => dlog('promessa rejeitada sem tratamento', { msg: String(err?.message || err) }));
 
+const errorAt = (err) => String(err?.stack || '').split(/\r?\n/)[1]?.trim() || '';
+
+// One broken start step is logged and the next ones still run (hotkeys, timers, updater).
+function safeStep(name, fn) {
+  try {
+    fn();
+  } catch (err) {
+    dlog('erro ao iniciar', { etapa: name, msg: String(err?.message || err), at: errorAt(err) });
+  }
+}
+
 app.whenReady().then(() => {
+  // Config, IPC and the main window are what every later step builds on: a failure there still stops the start.
   splashWindow.showSplash();
   const dataDir = app.getPath('userData');
   shared.configStore = new JsonStore(dataDir, 'config', storeProblem.report);
@@ -230,38 +242,46 @@ app.whenReady().then(() => {
   storeProblem.ready();
   dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available });
 
-  logSession.createWatcher();
+  safeStep('logWatcher', () => logSession.createWatcher());
 
   registerIpc();
   overlays.registerOverlayProtocol();
   mainWindow.createMainWindow();
-  trayMenu.createTray();
-  hudWindow.createHudWindow();
-  pobIpc.initPobWorker();
-  shared.trade = new TradeClient(dlog);
-  if (shared.config?.price?.enabled !== false) setTimeout(() => shared.trade.warmUp(shared.config?.price?.league || '', shared.config?.ui?.gameNames === 'pt').catch((err) => dlog('preço: aquecimento falhou', { msg: err.message })), 4000);
-  hotkeys.registerHotkeys();
+  safeStep('tray', () => trayMenu.createTray());
+  safeStep('hud', () => hudWindow.createHudWindow());
+  safeStep('pobWorker', () => pobIpc.initPobWorker());
+  safeStep('trade', () => {
+    shared.trade = new TradeClient(dlog);
+    if (shared.config?.price?.enabled !== false) setTimeout(() => shared.trade.warmUp(shared.config?.price?.league || '', shared.config?.ui?.gameNames === 'pt').catch((err) => dlog('preço: aquecimento falhou', { msg: err.message })), 4000);
+  });
+  safeStep('hotkeys', () => hotkeys.registerHotkeys());
   // --- slot: castles ---
-  castlesIpc.startCastles();
+  safeStep('castles', () => castlesIpc.startCastles());
 
-  shared.updater = new Updater((st) => overlays.send(shared.mainWin, 'update:status', st), dlog);
-  const autoCheck = () => {
-    if (shared.config?.updates?.autoCheck !== false) void shared.updater.check();
-  };
-  setTimeout(autoCheck, 8000);
-  updateTimer = setInterval(autoCheck, 6 * 60 * 60 * 1000);
-  shared.channel = new ChannelWatcher((st) => overlays.send(shared.mainWin, 'channel:status', st), dlog, () => true);
-  shared.channel.start();
-  obsMirror.startObs();
-  clipboardWatch.startClipboardWatch();
+  safeStep('updater', () => {
+    shared.updater = new Updater((st) => overlays.send(shared.mainWin, 'update:status', st), dlog);
+    const autoCheck = () => {
+      if (shared.config?.updates?.autoCheck !== false) void shared.updater.check();
+    };
+    setTimeout(autoCheck, 8000);
+    updateTimer = setInterval(autoCheck, 6 * 60 * 60 * 1000);
+  });
+  safeStep('channel', () => {
+    shared.channel = new ChannelWatcher((st) => overlays.send(shared.mainWin, 'channel:status', st), dlog, () => true);
+    shared.channel.start();
+  });
+  safeStep('obs', () => obsMirror.startObs());
+  safeStep('clipboardWatch', () => clipboardWatch.startClipboardWatch());
 
   // Log reading starts when the UI calls `log:restart` (ready to receive events).
-  envTimer = setInterval(safeTick('pollEnv', () => gameFocus.pollEnv()), 1000);
-  focusTimer = setInterval(safeTick('syncHotkeys', () => gameFocus.syncHotkeys()), 250);
-  // Instant foreground-change notice; the two timers above stay as a fallback.
-  dlog('aviso de troca de janela', { ativo: watchForeground(safeTick('foreground', () => gameFocus.syncHotkeys())) });
+  safeStep('focusTimers', () => {
+    envTimer = setInterval(safeTick('pollEnv', () => gameFocus.pollEnv()), 1000);
+    focusTimer = setInterval(safeTick('syncHotkeys', () => gameFocus.syncHotkeys()), 250);
+    // Instant foreground-change notice; the two timers above stay as a fallback.
+    dlog('aviso de troca de janela', { ativo: watchForeground(safeTick('foreground', () => gameFocus.syncHotkeys())) });
+  });
 
-  if (process.env.GDE_SNAPSHOT_DIR) snapshot.runSnapshot();
+  if (process.env.GDE_SNAPSHOT_DIR) safeStep('snapshot', () => snapshot.runSnapshot());
 });
 
 app.on('will-quit', () => {

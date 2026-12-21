@@ -3375,6 +3375,7 @@ export const PT_BR: Record<string, string> = {
   'svc.league': 'Liga',
   'svc.refresh': 'Atualizar',
   'svc.retry': 'Tentar de novo',
+  'svc.noLeague': 'Não deu para carregar as ligas. Tente de novo daqui a pouco.',
   'svc.rule': 'Só moeda do jogo. Venda por dinheiro real é proibida.',
   'svc.type.label': 'Tipo de serviço',
   'svc.type.all': 'Todos',

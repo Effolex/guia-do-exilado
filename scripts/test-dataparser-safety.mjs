@@ -1,6 +1,8 @@
 // Image download guard of the dataParser scripts (no network: fetch is faked).
 import assert from 'node:assert/strict';
 import { checkHost, isImage, downloadImage } from '../dataParser/lib/safe-download.mjs';
+import { checkRegexData } from '../dataParser/import-poe2db-regex.mjs';
+import { checkCraftData } from '../dataParser/import-poe2db-craft.mjs';
 
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -55,5 +57,20 @@ await test('refuses bytes that are not webp/png', async () => {
 });
 await test('refuses an HTTP error', async () => {
   await assert.rejects(downloadImage('https://cdn.poe2db.tw/a.webp', { hosts: HOSTS, fetchImpl: fakeFetch(WEBP, undefined, 404) }), /HTTP 404/);
+});
+await test('regex importer never saves an empty read', () => {
+  const ok = { bases: [{ en: 'Ring' }], mods: [{ en: ['x'] }] };
+  checkRegexData('rings', ok);
+  assert.throws(() => checkRegexData('rings', { ...ok, mods: [] }), /no mods/);
+  assert.throws(() => checkRegexData('rings', { ...ok, bases: [] }), /no bases/);
+  // Claws: every base left out on purpose (not on the trade site).
+  checkRegexData('claws', { ...ok, bases: [] }, { noBases: true });
+  assert.throws(() => checkRegexData('claws', { bases: [], mods: [] }, { noBases: true }), /no mods/);
+});
+await test('craft importer never saves an empty read', () => {
+  const ok = { slug: 'Rings', bases: [{ name: 'Ring' }], mods: [{ en: 'x' }] };
+  checkCraftData(ok);
+  assert.throws(() => checkCraftData({ ...ok, mods: [] }), /nenhum modificador/);
+  assert.throws(() => checkCraftData({ ...ok, bases: [] }), /nenhuma base/);
 });
 console.log(`${n} testes ok`);

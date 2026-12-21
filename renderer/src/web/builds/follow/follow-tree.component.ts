@@ -210,13 +210,17 @@ export class FollowTreeComponent {
     return t ? stagePoints(t, fresh).main : fresh.size;
   });
 
-  // Another stage hands a new tree object with the same version: no reload (no loading flash).
-  private readonly version = computed(() => this.tree().version);
+  // Another stage hands a new tree object with the same version: no reload (no loading flash), unless the last load failed.
+  private loadedVersion: string | null = null;
 
   constructor() {
     effect(() => {
-      const version = this.version();
-      untracked(() => void this.load(version));
+      const version = this.tree().version;
+      untracked(() => {
+        if (version === this.loadedVersion && this.state().kind !== 'none') return;
+        this.loadedVersion = version;
+        void this.load(version);
+      });
     });
     const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0]?.contentRect.width ?? 0)));
     inject(DestroyRef).onDestroy(() => ro.disconnect());

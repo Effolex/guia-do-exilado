@@ -1,5 +1,6 @@
 'use strict';
-const { BrowserWindow, app, shell } = require('electron');
+const { BrowserWindow, app } = require('electron');
+const { openExternalHttps } = require('../app/security.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -127,7 +128,7 @@ function createMainWindow() {
     app.quit();
   });
   shared.mainWin.webContents.setWindowOpenHandler(({ url }) => {
-    if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);
+    openExternalHttps(url);
     return { action: 'deny' };
   });
 }

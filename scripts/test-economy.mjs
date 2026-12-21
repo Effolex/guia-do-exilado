@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import Module, { registerHooks } from 'node:module';
 import * as m from '../dataParser/status-economy/economy-math.mjs';
-import { readState, stateOrFresh, summary } from '../dataParser/status-economy/economy-hourly.mjs';
+import { keepRetries, lastTraded, loadImages, pendingRetries, pickLeagues, previousLeagues, readState, stateOrFresh, summary } from '../dataParser/status-economy/economy-hourly.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
@@ -359,6 +359,83 @@ test('action: estado da conta antiga é refeito do zero', () => {
   assert.equal(stateOrFresh(cur, 'L'), cur);
   assert.equal(stateOrFresh(null, 'L').league, 'L');
 });
+
+test('action: liga publicada não some por uma hora parcial', () => {
+  const big = { 'Rise of the Abyssal': 400, 'Standard': 60, 'Tiny': 3, 'Private (PL123)': 500 };
+  assert.deepEqual(pickLeagues(big, [], () => true), ['Rise of the Abyssal', 'Standard']);
+  assert.deepEqual(pickLeagues({ Standard: 10 }, ['Rise of the Abyssal', 'Standard', 'Gone'], (l) => l !== 'Gone'), ['Rise of the Abyssal', 'Standard']);
+  assert.deepEqual(pickLeagues({}, ['Rise of the Abyssal'], () => false), []);
+  assert.deepEqual(pickLeagues({}, ['X (PL9)'], () => true), []);
+  const s = m.emptyState('L');
+  const t0 = 900_000 * HOUR;
+  assert.equal(lastTraded(s), 0);
+  m.addHour(s, t0, m.readMarkets([market(DIV, EX, 10, 3000)]));
+  m.addHour(s, t0 + HOUR, []);
+  assert.equal(lastTraded(s), t0);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-eco-'));
+  try {
+    assert.deepEqual(previousLeagues(path.join(dir, 'none.json')), []);
+    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ leagues: [{ name: 'A' }, { name: 3 }, null, { name: 'B' }] }));
+    assert.deepEqual(previousLeagues(path.join(dir, 'index.json')), ['A', 'B']);
+    fs.writeFileSync(path.join(dir, 'bad.json'), '{');
+    const log = console.log;
+    console.log = () => {};
+    const bad = previousLeagues(path.join(dir, 'bad.json'));
+    console.log = log;
+    assert.deepEqual(bad, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('action: hora que falhou é lida de novo na próxima execução', () => {
+  const newest = 900_100 * HOUR;
+  const s = m.emptyState('L');
+  m.addHour(s, newest - 2 * HOUR, []);
+  keepRetries(s, [newest - 3 * HOUR, newest - 2 * HOUR, newest - 40 * DAY], newest);
+  assert.deepEqual(s.retry, [newest - 3 * HOUR]);
+  assert.deepEqual(pendingRetries([s, { hours: [], retry: [newest - 3 * HOUR, newest - 5 * HOUR] }], newest), [newest - 3 * HOUR, newest - 5 * HOUR]);
+  m.addHour(s, newest - 3 * HOUR, []);
+  keepRetries(s, [], newest);
+  assert.equal(s.retry, undefined);
+});
+
+await (async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-eco-'));
+  const log = console.log;
+  console.log = () => {};
+  try {
+    const file = path.join(dir, 'images.json');
+    const now = Date.now();
+    // No cache: an empty download is never cached; a partial one is cached so a dead category is not fetched every hour.
+    assert.deepEqual(await loadImages(file, async () => ({ images: {}, failed: ['Runes'] }), now), {});
+    assert.equal(fs.existsSync(file), false);
+    assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'x' }, failed: ['Runes'] }), now), { a: 'x' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'x' });
+    // Fresh cache: no download.
+    assert.deepEqual(await loadImages(file, async () => assert.fail('downloaded'), now), { a: 'x' });
+    const later = now + 2 * DAY * 1000;
+    fs.utimesSync(file, now / 1000, now / 1000);
+    assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'x', b: 'y' }, failed: [] }), later), { a: 'x', b: 'y' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'x', b: 'y' });
+    // Stale cache: a failed category keeps its old pictures, an empty or failed download keeps the old file.
+    fs.utimesSync(file, now / 1000, now / 1000);
+    assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'z' }, failed: ['Currency'] }), later), { a: 'z', b: 'y' });
+    fs.utimesSync(file, now / 1000, now / 1000);
+    assert.deepEqual(await loadImages(file, async () => ({ images: {}, failed: [] }), later), { a: 'z', b: 'y' });
+    assert.deepEqual(await loadImages(file, async () => { throw new Error('offline'); }, later), { a: 'z', b: 'y' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'z', b: 'y' });
+    assert.deepEqual(await loadImages(file, async () => ({ images: { c: 'w' }, failed: [] }), later), { c: 'w' });
+    checks++;
+  } catch (err) {
+    console.log = log;
+    console.log(`ERRO: action: imagens do poe.ninja sem cache vazio\n${err.message}`);
+    process.exitCode = 1;
+  } finally {
+    console.log = log;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+})();
 
 test('busca sem acento e pelo nome em português', () => {
   assert.equal(view.fold('  Mjölner '), 'mjolner');

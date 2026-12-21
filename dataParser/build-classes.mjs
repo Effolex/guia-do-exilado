@@ -23,7 +23,9 @@ const decode = (s) =>
 async function ptName(en) {
   const res = await fetch(BASE + encodeURIComponent(en.replace(/ /g, '_')), { headers: UA });
   await sleep(600);
-  if (!res.ok) return en;
+  // 404 is a page PoE2DB does not have; any other error (429, 5xx) stops the run so good names are never replaced by English.
+  if (res.status === 404) return en;
+  if (!res.ok) throw new Error(`poe2db ${en}: HTTP ${res.status} (classes.json não foi regravado)`);
   const title = /<title>([^<]+?) - PoE2DB/.exec(await res.text());
   const pt = title ? decode(title[1]) : '';
   // PoE2DB answers unknown pages with the slug itself as the title.

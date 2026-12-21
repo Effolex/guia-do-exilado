@@ -63,16 +63,27 @@ export class ServicesState {
   async start(): Promise<void> {
     this.timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
     void this.loadMe();
-    const l = await bridge.price.leagues();
+    await this.loadLeagues();
+    await this.ensure();
+  }
+
+  // Without a league nothing can be listed: the lists show an error and Refresh or Try again asks again.
+  private async loadLeagues(): Promise<void> {
+    const l = await bridge.price.leagues().catch(() => null);
     const wanted = this.cfg.config().price.league;
-    if (l.ok) {
+    if (l?.ok) {
       this.leagues.set(l.data.list.map((x) => ({ value: x.id, label: x.text })));
       this.league.set(wanted && l.data.list.some((x) => x.id === wanted) ? wanted : l.data.suggested);
-    } else {
-      this.league.set(wanted || DEMO_LEAGUE);
+    } else if (wanted) this.league.set(wanted);
+    // Browser preview only: the sample lists need a league name.
+    else if (!bridge.isElectron) this.league.set(DEMO_LEAGUE);
+    if (!this.league()) {
+      const err = this.i18n.t('svc.noLeague');
+      this.errors.set({ service: err, sell: err });
+      return;
     }
+    this.errors.set({ service: '', sell: '' });
     void this.loadRates();
-    await this.ensure();
   }
 
   stop(): void {
@@ -95,8 +106,9 @@ export class ServicesState {
   }
 
   async refresh(): Promise<void> {
-    const own = this.ownView();
-    await Promise.all([own ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
+    if (!this.league()) await this.loadLeagues();
+    const skipList = this.ownView() || !this.league();
+    await Promise.all([skipList ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
   }
 
   // Loads the list of the open screen once per league.
@@ -110,6 +122,7 @@ export class ServicesState {
   private inFlight = '';
 
   async loadList(kind: ServiceKind, force: boolean): Promise<void> {
+    if (!this.league()) await this.loadLeagues();
     const wanted = this.league();
     if (!wanted) return;
     const key = `${wanted}|${kind}`;

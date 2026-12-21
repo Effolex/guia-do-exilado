@@ -69,6 +69,7 @@ async function main() {
   starts.sort((a, b) => a.start - b.start);
   console.log(starts.map((s) => `${s.name}: ${new Date(s.start * 1000).toISOString()}`).join('\n'));
   const done = starts.filter((s) => s.start + DAYS * DAY <= now).slice(-LEAGUES);
+  if (!done.length) throw new Error(`nenhuma liga com ${DAYS} dias encontrada: ${path.relative(root, OUT)} mantido como estava`);
   const perLeague = [];
   for (const l of done) {
     const hours = [];
@@ -95,6 +96,7 @@ async function main() {
     items.push({ id, name: meta.n, cat: meta.c, img: images[meta.n.toLowerCase()] || '', per, avg: round(avg, 3), up: have.filter((x) => x.chg > 0).length, of: have.length, vol: volumeLevel(vx) });
   }
   items.sort((a, b) => b.avg - a.avg);
+  if (!items.length) throw new Error(`nenhum item lido: ${path.relative(root, OUT)} mantido como estava`);
   const out = { generated: new Date().toISOString().slice(0, 10), days: DAYS, leagues: done.map((l) => ({ name: l.name, start: l.start, div1: l.div1, div7: l.div7 })), items };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(`${items.length} itens em ${path.relative(root, OUT)}`);

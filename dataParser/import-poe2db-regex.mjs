@@ -361,7 +361,8 @@ async function build(id, pages) {
   await supplement(id, data.mods);
   if (id === 'tablet') fixTablet(data);
   for (const m of data.mods) if (EQUIP_SINGULAR[m.en[0]]) m.alt = [EQUIP_SINGULAR[m.en[0]]];
-  save(id, data);
+  // Every base left out because the trade site does not list it (Claws) is a real empty list, not a failed read.
+  save(id, data, { noBases: !data.bases.length && dropped.size > 0 });
 }
 
 // Classes whose modifiers come from poe.re: the PoE2DB pages still give the affix names and the implicit lines ("Used when you become Frozen").
@@ -390,7 +391,13 @@ async function pageNames(id, data) {
   };
 }
 
-function save(id, data) {
+export function checkRegexData(id, data, { noBases = false } = {}) {
+  if (!data?.mods?.length) throw new Error(`${id}: no mods read, ${id}.json kept as it was`);
+  if (!data.bases?.length && !noBases) throw new Error(`${id}: no bases read, ${id}.json kept as it was`);
+}
+
+function save(id, data, opts) {
+  checkRegexData(id, data, opts);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(data));
   console.log(`${id}: ${data.bases.length} bases, ${data.mods.length} mods`);

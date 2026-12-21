@@ -206,6 +206,8 @@ export class EconomyState {
       this.times.update((t) => Object.fromEntries(Object.entries(t).filter(([k]) => need.has(k))));
       await this.loadView(true);
       await this.loadAllForSearch();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
       this.loads.update((n) => Math.max(0, n - 1));
     }

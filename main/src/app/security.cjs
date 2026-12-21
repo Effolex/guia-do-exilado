@@ -207,7 +207,30 @@ function liveCookieHeader(cookies, now = Date.now()) {
     .join('; ');
 }
 
+// --- links opened in the browser ----------------------------------------------------------------
+
+/** Normalized https address, or '' (other schemes and addresses with a user or password are refused). */
+function externalHttpsUrl(raw) {
+  if (typeof raw !== 'string' || !raw) return '';
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return '';
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || !u.hostname) return '';
+  return u.href;
+}
+
+function openExternalHttps(raw) {
+  const href = externalHttpsUrl(raw);
+  if (href) void require('electron').shell.openExternal(href);
+  return Boolean(href);
+}
+
 module.exports = {
+  externalHttpsUrl,
+  openExternalHttps,
   isAllowedNavigation,
   isTrustedSender,
   sanitizeConfig,

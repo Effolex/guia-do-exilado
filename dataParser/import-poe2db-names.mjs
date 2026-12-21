@@ -20,7 +20,9 @@ const decode = (s) =>
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .trim();
-const slugToName = (slug) => decodeURIComponent(slug).replace(/_/g, ' ').trim();
+// Gem links on category pages are absolute ("/pt/Jagged_Edge").
+const slugToName = (slug) => decodeURIComponent(slug).replace(/^\/pt\//, '').replace(/_/g, ' ').trim();
+const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f']/g, '').toLowerCase();
 
 // PoE2DB page addresses drop the apostrophe ("Alphas_Howl"); the game name has it, so the key comes from the app's catalogs.
 const dataFile = (name) => JSON.parse(fs.readFileSync(path.resolve('renderer/public/data', name), 'utf8'));
@@ -45,7 +47,12 @@ function gameName(name) {
   }
   return out;
 }
-const rekey = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([en, pt]) => [gameName(en), pt]));
+const rekey = (obj) =>
+  Object.fromEntries(
+    Object.entries(obj || {})
+      .filter(([, pt]) => !String(pt).startsWith('[DNT'))
+      .map(([en, pt]) => [gameName(slugToName(en)), pt]),
+  );
 const OFFLINE = process.argv.includes('--offline');
 
 async function get(page) {
@@ -71,7 +78,7 @@ for (const cat of OFFLINE ? [] : CATEGORIES) {
   for (const m of html.matchAll(/<a class="(?:whiteitem|uniqueitem|currencyitem|gemitem|item_currency)[^"]*"[^>]*href="([^"#?]+)"[^>]*>([^<]{2,80})<\/a>/g)) {
     const en = gameName(slugToName(m[1]));
     const pt = decode(m[2]);
-    if (en && pt && !bases[en]) {
+    if (en && pt && !pt.startsWith('[DNT') && !bases[en]) {
       bases[en] = pt;
       n++;
     }
@@ -87,6 +94,25 @@ if (uhtml) {
     const en = gameName(slugToName(m[1]));
     if (!uniques[en]) uniques[en] = decode(m[2]);
   }
+}
+// The catalog spells some names without accents ("Mjolner") and the list page skips a few uniques: match folded names,
+// then read the missing ones from their own page, whose title is "<name> <base>".
+const catalogUniques = Object.values(dataFile('item-catalog.json').uniques || {});
+const oldNames = fs.existsSync('renderer/public/data/names-pt.json') ? dataFile('names-pt.json') : {};
+const byFold = new Map(Object.entries(uniques).map(([en, pt]) => [fold(en), pt]));
+for (const u of OFFLINE ? [] : catalogUniques) {
+  if (uniques[u.name] || oldNames.uniques?.[u.name]) continue;
+  if (byFold.has(fold(u.name))) {
+    uniques[u.name] = byFold.get(fold(u.name));
+    continue;
+  }
+  const basePt = bases[u.base] || oldNames.bases?.[u.base];
+  if (!basePt) continue;
+  const html = await get(encodeURIComponent(u.name.replace(/'/g, '').replace(/ /g, '_')));
+  await sleep(600);
+  const title = html && /<title>([^<]+?) - PoE2DB/.exec(html);
+  const full = title ? decode(title[1]) : '';
+  if (full.endsWith(' ' + basePt)) uniques[u.name] = full.slice(0, -basePt.length - 1).trim();
 }
 console.log('únicos', Object.keys(uniques).length);
 

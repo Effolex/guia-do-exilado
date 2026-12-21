@@ -3381,6 +3381,7 @@ export const EN: Record<string, string> = {
   'svc.league': 'League',
   'svc.refresh': 'Refresh',
   'svc.retry': 'Try again',
+  'svc.noLeague': 'Could not load the leagues. Try again in a moment.',
   'svc.rule': 'In-game currency only. Selling for real money is forbidden.',
   'svc.type.label': 'Service type',
   'svc.type.all': 'All',
