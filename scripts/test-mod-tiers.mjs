@@ -91,6 +91,22 @@ same(mt.lookupLine(daggers, 'Grants 9 Life per Enemy Hit'), null, 'valor fixo fo
 same(view.rawModBlocks('Item Class: Jewels\n--------\n{ Prefix Modifier "Gale" }\nUpgrades Radius to Large — Unscalable Value\n10(8-12)% increased Damage'), [['Upgrades Radius to Large', '10% increased Damage']], 'card: sem "Unscalable Value"');
 same(view.rawModBlocks('Classe do Item: Joias\n--------\n{ Modificador Prefixo }\nAumenta o Raio para Grande — Valor não escalável'), [['Aumenta o Raio para Grande']], 'card: sem "Valor não escalável"');
 
+// Portuguese client (21/12/2026, scripts/fixtures/itens-pt-21-12.txt): rows in Portuguese, also when a rune section comes before the mods.
+{
+  const fx = await import('./item-fixtures.mjs');
+  const translate = await fx.ptTranslator(fx.loadTradeData());
+  if (translate) {
+    const real = fs.readFileSync(path.join(root, 'scripts/fixtures/itens-pt-21-12.txt'), 'utf8').replace(/\r/g, '').split(/^=====$/m).map((b) => b.trim());
+    const bows = mt.buildIndex([craft('Bows')]);
+    const veiled = view.tierView(parseItem(translate(real[0])), real[0], bows);
+    same(veiled.rows.map((r) => r.text), ['Adiciona de 53 a 83 de dano de fogo', 'Dano elemental com ataques aumentado em 80%', '+25 à Destreza', 'Ganha 68 de vida por inimigo morto'], 'card PT: arco com sufixo profanado');
+    same(veiled.rows.map((r) => r.tier), [3, 2, 3, 2], 'card PT: tiers de "Nível"');
+    const rune = view.tierView(parseItem(translate(real[1])), real[1], bows);
+    same(rune.rows.map((r) => r.text.split('\n')[0]), ['Adiciona de 64 a 113 de dano de fogo', 'Adiciona de 24 a 40 de dano físico', 'Dano físico aumentado em 154%', 'Ganha 67 de vida por inimigo morto', 'Velocidade de ataque aumentada em 14%', '+2 ao nível de todas as habilidades de ataque'], 'card PT: arco com runa');
+    same(rune.rows.map((r) => r.tier), [2, 3, 3, 2, 1, 1], 'card PT: tiers do arco com runa');
+  } else console.log('(sem as listas do trade: card em português pulado)');
+}
+
 // Well of Souls: the three choices from screen lines, best first.
 const all = mt.buildIndex(['Rings', 'Amulets', 'Body_Armours_str', 'Belts'].map(craft));
 const lines = [

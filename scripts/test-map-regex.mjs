@@ -338,6 +338,73 @@ if (tradeDir && fs.existsSync(path.join(tradeDir, 'trade-data-pt.json'))) {
     check(mp.ids.join() === d.id && !mp.unknown.length, `card PT: ${d.id} lido como [${mp.ids}], desconhecido [${mp.unknown}]`);
   }
   console.log(`card em português: ${tried} mods conferidos`);
+
+  // 11. Real waystones copied on the Portuguese client (21/12/2026): the stash search lights exactly what the card reads.
+  // The client sends some lines in English ("Monsters have 28% chance to Poison on Hit") and writes "Efetividade dos Monstros".
+  const realPt = fs
+    .readFileSync(path.join(root, 'scripts/fixtures/itens-pt-21-12.txt'), 'utf8')
+    .replace(/\r/g, '')
+    .split(/^=====$/m)
+    .map((b) => b.trim())
+    .filter((b) => b.includes('Classe do Item: Pedras-guia'));
+  check(realPt.length >= 4, `poucas pedras-guia em português (${realPt.length})`);
+  const tokensPt = buildMapTokens(defs, 'pt');
+  const shownPt = (b) =>
+    b
+      .split('\n')
+      .filter((l) => l && l !== '--------' && !/^(Classe do Item|Raridade):/.test(l) && !l.startsWith('{'))
+      .map((l) => l.replace(/ \(augmented\)/g, '').replace(/(\d+)\([^)]*\)/g, '$1'));
+  const PROP_EN = { rarity: 'Item Rarity', pack: 'Monster Pack Size', monsterRarity: 'Monster Rarity', waystones: 'Waystone Drop Chance', effectiveness: 'Monster Effectiveness' };
+  for (const raw of realPt) {
+    const lines = shownPt(raw);
+    const item = parseItem(LANG.translateItemText(raw, dicts));
+    const ids = new Set(rateMap(item, appDefs, none, false).mods.map((m) => m.id));
+    for (const id of ids) check(tokensPt.has(id), `PT real ${lines[0]}: mod ${id} sem busca`);
+    for (const [id, tok] of tokensPt) {
+      const hit = lines.filter((l) => new RegExp(tok, 'i').test(l));
+      check(ids.has(id) === hit.length > 0, `PT real ${lines[0]}: ${id} ("${tok}") card=${ids.has(id)} busca=${JSON.stringify(hit)}`);
+    }
+    for (const p of MAP_PROPS.filter((x) => PROP_EN[x.key])) {
+      const v = item.properties.find((x) => x.label === PROP_EN[p.key]);
+      const want = v ? parseInt(v.value.replace(/[^\d-]/g, ''), 10) : 0;
+      for (const min of [1, want, want + 1]) {
+        if (min < 1) continue;
+        const hit = lines.some((l) => new RegExp(p.ptPrefix + atLeastNum(min) + '%', 'i').test(l));
+        check(hit === want >= min, `PT real ${lines[0]}: mínimo ${p.key} ${min} (tem ${want}) busca=${hit}`);
+      }
+    }
+  }
+  // Same profiles as part 9, now with the Portuguese search: the card agrees with what the search shows.
+  const profilePt = (mi) => ({
+    rank: (id) => (id.startsWith('p-') ? 0 : (mi.ranks?.[id] ?? MAP_MOD_DEFAULT_RANKS[id] ?? 0)),
+    hidden: () => false,
+    interest: (id) => mi.interest?.[id] ?? 0,
+    mins: mi.mins ?? {},
+    label: (id) => id,
+  });
+  const authorPt = profilePt({ ranks: { '048': 4, '033': 2, '047': 2, '050': 2, '000': 2, 'p-rarity': 1 }, interest: { 'p-pack': 1, 'p-quantity': 3 } });
+  const profilesPt = [
+    [authorPt, DEFAULT_SEARCH_PREFS],
+    [authorPt, { ...DEFAULT_SEARCH_PREFS, all: true }],
+    [profilePt({ interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-effectiveness': 2 }, mins: { rarity: 30, effectiveness: 13 } }), { ...DEFAULT_SEARCH_PREFS, all: true }],
+    [profilePt({ interest: { '037': 2, 'p-waystones': 1 }, mins: { waystones: 100 } }), DEFAULT_SEARCH_PREFS],
+    [profilePt({ ranks: { '037': 4, '058': 3 } }), { ...DEFAULT_SEARCH_PREFS, avoidSkulls: 3 }],
+  ];
+  for (const [p, o] of profilesPt) {
+    const findOnly = searchFor(appDefs, p, { ...o, avoid: false }, tokensPt, 'pt').text;
+    const avoidOnly = searchFor(appDefs, p, { ...o, find: false }, tokensPt, 'pt').text;
+    for (const raw of realPt) {
+      const lines = shownPt(raw);
+      const mp = rateMap(parseItem(LANG.translateItemText(raw, dicts)), appDefs, p, o.round);
+      const v = mapVerdict(mp, p, o, searchFor(appDefs, p, o, tokensPt, 'pt'));
+      check(gameShows(findOnly, lines) === !v.missing.length, `PT real card × busca (procurar ${findOnly}): "${lines[0]}" falta [${v.missing.map((m) => m.id)}]`);
+      const avoided = v.key.some((m) => m.rank >= rankOfSkulls(o.avoidSkulls));
+      check(gameShows(avoidOnly, lines) === !avoided, `PT real card × busca (evitar ${avoidOnly}): "${lines[0]}"`);
+      // The author's case: no Pack Size on these, so the card says it is missing.
+      if (p === authorPt && !o.all && !v.key.length && !/^Tamanho de Grupos de Monstros:/m.test(raw)) check(v.kind === 'miss' && v.missing.map((m) => m.id).join() === 'p-pack', `PT real caso do autor: "${lines[0]}" (${v.kind}, ${v.missing.map((m) => m.id)})`);
+    }
+  }
+  console.log(`pedras-guia reais em português: ${realPt.length}`);
 } else {
   console.log('(sem a lista do trade em português neste PC: conferência do card PT pulada)');
 }

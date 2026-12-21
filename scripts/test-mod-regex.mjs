@@ -187,6 +187,44 @@ notHit('charms', 'en', ['Used when you become Poisoned', 'Used automatically whe
 notHit('tablet', 'en', ['Void Abyss', 'Interdimensional Provocation', 'Celestial Emblem', 'Mythical Edict', 'Delirium Tablet of Madness', 'Crystallised Essence Tablet'], 'tábua');
 notHit('tablet', 'pt', ['Abismo Tocado pelo Vazio', 'Abismo Interdimensional', 'EncargoLegendário'], 'tábua');
 
+// Real items copied on the Portuguese client (21/12/2026): each token lights only lines of its own stat, and every one of them.
+// The rare name line is left out: the Portuguese words of rare names are not known yet.
+{
+  const real = fs
+    .readFileSync(path.join(import.meta.dirname, 'fixtures', 'itens-pt-21-12.txt'), 'utf8')
+    .replace(/\r/g, '')
+    .split(/^=====$/m)
+    .map((b) => b.trim().split('\n'));
+  const files = fs.readdirSync(dir).map((f) => ({ f, data: JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) }));
+  const escPt = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const formRx = (t) => new RegExp('^' + escPt(t).replace(/\\\+#|#/g, '[-+]?\\d+(?:\\.\\d+)?') + '$', 'i');
+  let items = 0;
+  for (const raw of real) {
+    const rare = raw[1] === 'Raridade: Raro';
+    const hits = files.filter(({ data }) => data.bases.some((b) => b.pt === raw[3] || (!rare && raw[2].includes(b.pt))));
+    if (!hits.length || /Único/.test(raw[1])) continue;
+    items++;
+    const lines = raw
+      .filter((l, i) => l !== '--------' && !l.startsWith('{') && !(rare && i === 2))
+      .map((l) => l.replace(/ㅤ/g, '').replace(/ \((augmented|rune|fire|cold|lightning|chaos|unmet)\)/g, '').replace(/(\d+)\([^)]*\)/g, '$1'));
+    for (const { f, data } of hits) {
+      const tokens = modTokens(data, 'pt');
+      for (const l of statLines(data)) {
+        const term = tokens.term(l.key);
+        if (!term) continue;
+        const rx = new RegExp(term, 'i');
+        const own = [l.pt, ...l.alt.map((a) => a.pt)].map(formRx);
+        for (const line of lines) {
+          checked++;
+          const mine = own.some((o) => o.test(line));
+          if (rx.test(line) !== mine) fail(`${f} pt real "${raw[2]}": "${term}" de "${l.pt}" ${mine ? 'não acha' : 'acha'} "${line}"`);
+        }
+      }
+    }
+  }
+  if (items < 5) fail(`poucos itens reais em português para o regex (${items})`);
+}
+
 // Bases: the chosen one only, not the Runeforged/Runemastered one nor a name that holds it.
 const baseCases = [
   ['gloves', 'en', 'Stocky Mitts', ['Stocky Mitts', 'Burnished Stocky Mitts of the Lynx'], ['Runeforged Stocky Mitts', 'Runemastered Stocky Mitts', 'Burnished Runeforged Stocky Mitts']],

@@ -59,7 +59,9 @@ export function rawModBlocks(raw: string): string[][] {
 export function tierView(item: ParsedItem, raw: string, index: TierIndex | null): TierView {
   if (item.rarity !== 'Magic' && item.rarity !== 'Rare') return { rows: [], room: null };
   const blocks = rawModBlocks(raw);
-  const sameOrder = blocks.length === item.mods.length;
+  // Sections without a header (runes, "(rune)" lines) come first and have no block: the blocks match the last mods.
+  const skip = item.mods.length - blocks.length;
+  const sameOrder = skip >= 0 && item.mods.slice(0, skip).every((m) => !m.name && !m.tier && !m.tags);
   const rows: TierRow[] = [];
   item.mods.forEach((m: ItemMod, i) => {
     if (!SHOWN.has(m.kind) || !m.lines.length) return;
@@ -69,7 +71,8 @@ export function tierView(item: ParsedItem, raw: string, index: TierIndex | null)
     if (m.kind === 'explicit' && !tier) return;
     const tiers = tier && index ? (found?.tiers ?? tierCount(index, en[0], tier)) : null;
     const roll = m.roll ?? (found && found.min !== found.max ? found.roll : null);
-    const text = (sameOrder && blocks[i].length ? blocks[i] : en).join('\n');
+    const block = sameOrder ? blocks[i - skip] : undefined;
+    const text = (block?.length ? block : en).join('\n');
     rows.push({ text, tier, tiers, roll, cls: tier ? tierClass(tier, tiers) : 'mid', side: m.kind === 'prefix' ? 'prefix' : m.kind === 'suffix' ? 'suffix' : 'other' });
   });
   const room = item.advanced && item.maxAffixes ? { ...affixRoom(item.prefixes, item.suffixes, item.maxAffixes), max: item.maxAffixes } : null;

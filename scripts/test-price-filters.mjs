@@ -652,6 +652,24 @@ if (!trade) {
       }
       assert.deepEqual([...plan('itens-pt#4').unmatched, ...plan('itens-pt#5').unmatched], []);
     });
+
+    // itens-pt-21-12: copied on the Portuguese client (21/12/2026).
+    test('itens PT de 21/12: todos os mods acham id do site (tábua com ouro, Pragmatismo, moeda, pedras)', () => {
+      for (const f of usable.filter((x) => x.name.startsWith('itens-pt-21-12#'))) assert.deepEqual(plan(f.name).unmatched, [], f.name);
+      assert.ok(plan('itens-pt-21-12#10').stats.some((s) => s.tradeId === 'explicit.stat_554899692' && s.value === 3), 'Pragmatismo: +3 espaços de patuá');
+      assert.ok(plan('itens-pt-21-12#6').stats.some((s) => s.tradeId === 'explicit.stat_1276056105' && s.value === 32), 'tábua: ouro no mapa');
+    });
+
+    test('arco PT com "Sufixo Profanado": pseudo de mod não revelado; único PT com "reduzida" negativo', () => {
+      assert.ok(plan('itens-pt-21-12#1').stats.some((s) => s.tradeId === 'pseudo.pseudo_number_of_unrevealed_mods' && s.value === 1));
+      const aspd = plan('itens-pt-21-12#4').stats.find((s) => s.tradeId === 'explicit.stat_681332047');
+      assert.deepEqual([aspd?.value, aspd?.text], [-10, '10% reduced Attack Speed']);
+    });
+
+    test('mágicos PT: espada pela base do trade e moeda de Prospero pelo tipo', () => {
+      assert.equal(buildSearchQuery(plan('itens-pt-21-12#11'), 'online').query.type, 'Ornate Longsword');
+      assert.equal(buildSearchQuery(plan('itens-pt-21-12#12'), 'online').query.type, "Prospero's Coin");
+    });
   }
 
   test('variações quebradas dos itens reais: plano criado sem erro e com faixas válidas', () => {

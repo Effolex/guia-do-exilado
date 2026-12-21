@@ -464,7 +464,7 @@
    ],
    "ptPatterns": [
     [
-     "Monstros têm uma chance de envenenar ao atingir"
+     "Monsters have # chance to Poison on Hit"
     ]
    ]
   },

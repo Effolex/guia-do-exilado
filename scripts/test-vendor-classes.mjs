@@ -44,6 +44,13 @@ const lineCases = [
   ['rarity', 'normal', 'pt', ['Raridade: Normal'], ['Concede Habilidade: Nível 17']],
   ['damage', 'spelldmg', 'en', ['40% increased Spell Damage', '20% more Spell Damage'], ['+25% to Critical Spell Damage Bonus']],
   ['defmods', 'mana', 'en', ['+40 to maximum Mana', '12% increased maximum Mana'], ['20% of Damage is taken from Mana before Life']],
+  // Lines copied on the Portuguese client (21/12/2026, scripts/fixtures/itens-pt-21-12.txt).
+  ['speed', 'crit', 'pt', ['+15% à chance de golpe crítico', 'Chance de golpe crítico aumentada em 44%'], ['Chance de Golpe Crítico: 20.00% (augmented)', 'Mutila ao causar golpe crítico — Valor não escalável']],
+  ['defence', 'ar', 'pt', ['Armadura: 1200 (augmented)'], ['Armadura de Placas Maji', 'Armadura e evasão aumentadas em 230(200-260)%', 'Armadura, evasão e escudo de energia aumentados em 18% (rune)']],
+  ['defence', 'ev', 'pt', ['Evasão: 1093 (augmented)'], ['Evasão e escudo de energia aumentados em 20%']],
+  ['attr', 'dex', 'pt', ['+25 à Destreza', '+13 a todos os atributos'], ['Requer: Nível 78, 163 Des']],
+  ['damage', 'flatfire', 'pt', ['Adiciona de 53 a 83 de dano de fogo'], ['Dano de Fogo: 53-83 (fire)']],
+  ['rarity', 'rare', 'pt', ['Raridade: Raro'], ['Raridade de Itens: +37% (augmented)', 'Raridade de Monstros: +85% (augmented)']],
 ];
 for (const [group, id, lang, yes, no] of lineCases) {
   const p = optPattern(opt(group, id), lang);
@@ -57,6 +64,10 @@ for (const [key, cls] of [['defmods:mana', 'wands'], ['defmods:mana', 'staves'],
 // Old saved searches: still open in "Personalizar" and get the new patterns (F6 pastes the saved text).
 assert.deepEqual(recoverVendorSel('"s: da" "l hit c"')?.options, ['speed:crit'], 'busca antiga de crítico');
 assert.deepEqual(recoverVendorSel('"m: ad" "de: r"')?.options, ['rarity:rare'], 'busca antiga de raridade em português');
+assert.deepEqual(recoverVendorSel('"m: arc" "golpe cr.tico( |$)"')?.options, ['speed:crit'], 'busca antiga de crítico em português');
+assert.deepEqual(recoverVendorSel('"m: arc" "^armad"')?.options, ['defence:ar'], 'busca antiga de armadura em português');
+assert.equal(refreshSavedText('"m: arc" "golpe cr.tico( |$)" "^eva"'), '"m: arc" "nce de golpe cr.tico( |$)" "^eva"', 'busca antiga em português ganha o crítico novo; "^eva" do inglês fica');
+assert.ok(hits(optPattern(VENDOR_CLASSES.flatMap((g) => g.options).find((x) => x.id === 'bows'), 'pt'), 'Classe do Item: Arcos'), 'classe Arcos');
 assert.equal(refreshSavedText('"s: cr|s: bow" "l hit c"'), '"s: cro|s: bow" "(d|o) critical hit c"', 'busca escrita à mão troca só os trechos antigos');
 const tower = { classes: ['tower'], options: ['rarity:rare'], modMode: 'any', moveSpeed: 0, minItemLevel: 0, maxReqLevel: 0 };
 assert.equal(refreshSavedText('"m: esc" "de: r"', tower), buildVendorRegex({ ...tower, classes: new Set(['tower']), options: new Set(['rarity:rare']), lang: 'pt' }).text, 'escudo torre em português refeito pelas escolhas');

@@ -51,6 +51,9 @@ const COMMON_PT = [
   'tamanho de grupos de monstros',
   'raridade de monstros',
   'efetividade do monstro',
+  'efetividade dos monstros',
+  'sem identificação',
+  'pode ser usada em um dispositivo de mapas para acessar um mapa. pedras-guia só podem ser usadas uma vez.',
   'renascimentos disponíveis',
   'nível do item',
   'corrompido',
@@ -227,7 +230,7 @@ export const MAP_PROPS: { key: string; label: string; prefix: string; ptPrefix: 
   { key: 'pack', label: 'Monster Pack Size', prefix: 'k s.*', ptPrefix: 'grupos de monstros: .*' },
   { key: 'monsterRarity', label: 'Monster Rarity', prefix: 'r rar.*', ptPrefix: 'raridade de monstros: .*' },
   { key: 'waystones', label: 'Waystone Drop Chance', prefix: 'p c.*', ptPrefix: 'o de pedra-guia: .*' },
-  { key: 'effectiveness', label: 'Monster Effectiveness', prefix: 'r ef.*', ptPrefix: 'efetividade do monstro: .*' },
+  { key: 'effectiveness', label: 'Monster Effectiveness', prefix: 'r ef.*', ptPrefix: 'efetividade dos? monstros?: .*' },
 ];
 
 const range = (a: number, b = 9) => (a === b ? String(a) : `[${a}-${b}]`);

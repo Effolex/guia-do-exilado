@@ -27,7 +27,11 @@ export const LEGACY_CLASS_PATTERNS: Record<string, string> = {
   's: ta': 's: tal',
   // Hit "Critical Hit Chance: 5.00%", which every weapon shows.
   'l hit c': '(d|o) critical hit c',
-  'chance de golpe cr.tico': 'golpe cr.tico( |$)',
+  'chance de golpe cr.tico': 'nce de golpe cr.tico( |$)',
+  // Hit "Mutila ao causar golpe crítico" (Portuguese client, 21/12/2026).
+  'golpe cr.tico( |$)': 'nce de golpe cr.tico( |$)',
+  // Portuguese mods start with the word: hit "Armadura e evasão aumentadas" and the rune "Armadura, evasão e escudo de energia".
+  '^armad': '^armadura:',
   // Hit "Concede Habilidade: Malícia".
   'de: r': 'ridade: r',
   'de: m': 'ridade: m',
@@ -132,8 +136,8 @@ export const VENDOR_GROUPS: VendorGroup[] = [
     en: 'Base defence',
     pt: 'Defesa da base',
     options: [
-      o('ar', 'Armour', 'Armadura', '^armo', '^armad'),
-      o('ev', 'Evasion Rating', 'Evasão', '^eva', '^eva'),
+      o('ar', 'Armour', 'Armadura', '^armo', '^armadura:'),
+      o('ev', 'Evasion Rating', 'Evasão', '^eva', '^evas.o:'),
       o('es', 'Energy Shield', 'Escudo de Energia', '^ene', '^escudo de energia:'),
     ],
   },
@@ -197,7 +201,7 @@ export const VENDOR_GROUPS: VendorGroup[] = [
       o('aspd', 'Attack Speed', 'Velocidade de ataque', 'ck sp', 'velocidade de ataque'),
       o('cspd', 'Cast Speed', 'Velocidade de conjuração', 'st sp', 'velocidade.*conjura'),
       // Only the modifier lines: every weapon shows "Critical Hit Chance: 5.00%".
-      o('crit', 'Critical Hit Chance', 'Chance de acerto crítico', '(d|o) critical hit c', 'golpe cr.tico( |$)'),
+      o('crit', 'Critical Hit Chance', 'Chance de acerto crítico', '(d|o) critical hit c', 'nce de golpe cr.tico( |$)'),
     ],
   },
   {

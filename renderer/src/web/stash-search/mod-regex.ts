@@ -91,6 +91,8 @@ const COMMON: Record<ModLang, string[]> = {
     'place this item on the relic altar at the start of the trial of the sekhemas',
     'used automatically when condition is met. can only hold charges while in belt. refill at wells or by killing monsters.',
     'right click to drink. can only hold charges while in belt. refill at wells or by killing monsters.',
+    // Essence, rune, desecrated and jewel lines outside the class mod lists, seen on real items.
+    '+# to level of all attack skills', '#% increased armour, evasion and energy shield', 'companions have #% increased attack speed', '#% increased sand disk travel distance',
   ],
   pt: [
     'classe do item: #', ...CLASS_NAMES.pt.map((c) => 'classe do item: ' + c), 'raridade: normal', 'raridade: mágico', 'raridade: raro', 'raridade: único', 'nível do item: #',
@@ -102,6 +104,14 @@ const COMMON: Record<ModLang, string[]> = {
     'coloque este item no altar de relíquias no início da provação das sekhemas',
     'usado automaticamente quando a condição é cumprida. só pode manter cargas enquanto estiver no cinto. recarrega em poços ou ao matar monstros.',
     'clique com o botão direito para beber. só pode manter cargas enquanto estiver no cinto. recarrega em poços ou ao matar monstros.',
+    // Wording of the real client (21/12/2026).
+    'usado automaticamente quando a condição é atendida. só pode armazenar cargas enquanto estiver no cinto. recarrega em poços ou ao matar monstros.',
+    'clique com o botão direito para beber. só pode armazenar cargas enquanto estiver no cinto. recarrega em poços ou ao matar monstros.',
+    'insira-a em um encaixe de joias atribuída à árvore de habilidades passivas. clique com o botão direito para removê-la do encaixe.',
+    'pode ser usada em um dispositivo de mapas pessoal para adicionar modificadores em um mapa.',
+    'consome # de # cargas ao usar', 'recupera # de vida em # segundos', 'recupera # de mana em # segundos',
+    '+# ao nível de todas as habilidades de ataque', 'armadura, evasão e escudo de energia aumentados em #%', 'companheiros têm a velocidade de ataque aumentada em #%',
+    'distância de deslocamento do disco de areia aumentado em #%',
   ],
 };
 
