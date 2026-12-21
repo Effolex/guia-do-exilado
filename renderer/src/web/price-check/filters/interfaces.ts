@@ -142,6 +142,8 @@ export interface PricePlan {
   statsIgnored?: boolean;
   preset: PricePreset;
   canBase: boolean;
+  // Automatic search: at least `min` of these unchecked filters (by key) in one "count" group.
+  countGroup?: { min: number; keys: string[] };
   // i18n key; `reasonArg` replaces {cls}.
   reason?: string;
   reasonArg?: string;

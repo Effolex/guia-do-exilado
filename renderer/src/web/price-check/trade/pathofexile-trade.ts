@@ -74,7 +74,9 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   set('trade_filters', 'collapse', { option: 'true' });
 
   const list = (query['stats'] as { filters: unknown[] }[])[0].filters;
+  const inCount = new Set(plan.countGroup?.keys ?? []);
   for (const s of plan.stats) {
+    if (!s.enabled && inCount.has(s.key) && s.kind === 'stat') continue;
     if (!s.enabled) {
       if (withDisabled && s.kind === 'stat' && s.tradeId && !s.hidden) {
         const v: Record<string, number | string> = {};
@@ -103,6 +105,17 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
     }
     else if (s.kind === 'prop') set('equipment_filters', s.propKey!, value);
     else set('map_filters', s.propKey!, value);
+  }
+  // Automatic search: "at least N of these" (every id of a filter goes in; an item carries only one of them).
+  if (plan.countGroup) {
+    const members = plan.stats.filter((s) => !s.enabled && s.kind === 'stat' && inCount.has(s.key));
+    const filters = members.flatMap((s) => {
+      const value: Record<string, number | string> = {};
+      if (s.min !== null) value['min'] = s.min;
+      if (s.max !== null) value['max'] = s.max;
+      return (simple ? [s.anyOrigin && s.alt ? s.alt : s.tradeId] : statIds(s)).map((id) => ({ id, value, disabled: false }));
+    });
+    if (members.length >= plan.countGroup.min) (query['stats'] as unknown[]).push({ type: 'count', value: { min: plan.countGroup.min }, filters });
   }
   return { query, sort: { price: 'asc' } };
 }

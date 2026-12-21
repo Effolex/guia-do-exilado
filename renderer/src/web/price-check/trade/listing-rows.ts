@@ -7,6 +7,7 @@ export interface ListingContext {
   lang: string;
   currency(id: string): { text: string; image: string } | undefined;
   toDiv(id: string, amount: number): number | null;
+  values?(item: FetchedItem['item']): Record<string, number> | undefined;
 }
 
 export function timeAgo(iso: string, lang: string): string {
@@ -75,6 +76,8 @@ export function toListingRows(items: FetchedItem[], ctx: ListingContext): Listin
       demand: !!r.listing.in_demand,
       whisper: typeof r.listing.whisper === 'string' && r.listing.whisper ? r.listing.whisper : buildWhisper(r, price, cur?.text, ctx.league),
       hideoutToken: typeof r.listing.hideout_token === 'string' ? r.listing.hideout_token : '',
+      indexedAt: Number.isFinite(new Date(r.listing.indexed).getTime()) ? new Date(r.listing.indexed).getTime() : 0,
+      values: ctx.values?.(r.item),
     };
   });
 }

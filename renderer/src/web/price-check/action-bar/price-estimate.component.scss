@@ -64,3 +64,30 @@
   color: var(--muted);
   min-height: 25px;
 }
+
+.est2 .ers {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.est2 .erb {
+  padding: 2px 10px;
+  border: 1px solid #3a3027;
+  border-radius: 6px;
+  background: #1f1912;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.est2 .erb:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.est2 .bad {
+  color: var(--bad, #e06c5a);
+}

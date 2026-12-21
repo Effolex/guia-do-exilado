@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
 import { suggestPrice } from '../filters/auto-price';
@@ -6,7 +7,7 @@ import { PriceService } from '../trade/price.service';
 
 @Component({
   selector: 'app-price-estimate',
-  imports: [TPipe],
+  imports: [TPipe, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './price-estimate.component.html',
   styleUrl: './price-estimate.component.scss',
@@ -15,19 +16,24 @@ export class PriceEstimateComponent {
   protected state = inject(PriceCheckState);
   protected svc = inject(PriceService);
 
-  // Computed only from listings the site already returned; no item data goes to third parties.
-  private readonly shown = computed(() => {
+  // Computed only from listings the site already returned and poe.ninja; no item data goes to third parties.
+  protected readonly shown = computed(() => {
     const p = this.state.plan();
-    return !!p && p.mode === 'search' && (p.rarity === 'Rare' || p.rarity === 'Magic') && !p.unique;
+    return !!p && p.mode === 'search' && (p.rarity === 'Rare' || p.rarity === 'Magic' || !!p.unique);
   });
   // The box shows "loading" while the modifiers are picked and the first search runs, so the window does not grow when the price arrives.
   protected readonly loading = computed(() => this.shown() && (this.state.autoBusy() || (this.svc.busy() && !this.svc.listings().length)));
 
   protected readonly estimate = computed(() => {
     if (!this.shown() || this.state.autoBusy()) return null;
-    const s = suggestPrice(this.svc.listings());
+    const s = suggestPrice(this.svc.listings(), this.state.compare());
     if (!s) return null;
     const total = this.svc.total();
-    return { ...s, level: total >= 20 && s.n >= 8 ? 'high' : total >= 5 && s.n >= 3 ? 'mid' : 'low' };
+    const close = s.basis === 'similar' ? s.similar : s.basis === 'price' ? s.n : 0;
+    return { ...s, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
   });
+
+  // Unique without listings on the market: only the poe.ninja reference.
+  protected readonly refOnly = computed(() => this.shown() && !this.state.autoBusy() && !this.svc.busy() && this.svc.searched() && !this.estimate() && this.state.uniqueRef() !== null);
+  protected readonly canResearch = computed(() => this.shown() && this.state.compare().length > 0);
 }

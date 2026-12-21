@@ -10,6 +10,7 @@ import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
 import { DIV_FROM, PAGE_SIZE, fullDate, groupListings, needMorePages, normalizedPrice, sellerStatus, timeAgo, toListingRows } from './listing-rows';
 import { ninjaLeagueSlug } from '../../background/ninja-slug';
+import { listingValues } from './listing-values';
 
 export type { BulkRow, ListingRow, NinjaRef } from './price.models';
 
@@ -297,7 +298,7 @@ export class PriceService {
     return tradeSiteUrl(url, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en');
   });
 
-  async run(plan: PricePlan, listing: Listing): Promise<void> {
+  async run(plan: PricePlan, listing: Listing, itemClass = ''): Promise<void> {
     const my = ++this.token;
     this.busy.set(true);
     this.travelMsg.set(null);
@@ -313,7 +314,7 @@ export class PriceService {
     this.simplified.set(false);
     try {
       if (plan.mode === 'bulk' && plan.bulk) await this.runBulk(plan, listing, my);
-      else if (plan.mode === 'search') await this.runSearch(plan, listing, my);
+      else if (plan.mode === 'search') await this.runSearch(plan, listing, my, itemClass);
       if (my === this.token) this.searched.set(true);
     } catch {
       // A malformed answer must end in a message, not in a search that never finishes.
@@ -323,7 +324,7 @@ export class PriceService {
     }
   }
 
-  private async runSearch(plan: PricePlan, listing: Listing, my: number): Promise<void> {
+  private async runSearch(plan: PricePlan, listing: Listing, my: number, itemClass: string): Promise<void> {
     const league = this.league();
     let body = buildSearchQuery(plan, listing);
     this.lastRequest.set({ mode: 'search', body });
@@ -347,6 +348,13 @@ export class PriceService {
       lang: this.i18n.lang(),
       currency: (id) => this.data.currency(id),
       toDiv: (id, amount) => this.toDiv(id, amount),
+      values: (item) => {
+        try {
+          return listingValues(item, (text, types, ctx) => this.data.matchStat(text, types, ctx), itemClass);
+        } catch {
+          return undefined;
+        }
+      },
     });
     // The first two pages go together; the list shows as soon as the first arrives.
     const pages = [ids.slice(0, PAGE_SIZE), ids.slice(PAGE_SIZE, 2 * PAGE_SIZE)].filter((p) => p.length);

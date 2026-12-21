@@ -12,23 +12,58 @@
       }
       <span class="evn">{{ ev.id === 'divine' ? 'div' : svc.core() === 'exalted' ? 'ex' : 'c' }}</span>
     </div>
+    <div class="ei">{{ 'price.basis.' + est.basis | t }}</div>
+    @if (est.basis !== 'price') {
+      <div class="ei">{{ 'price.likeness' | t: { better: est.better, similar: est.similar, worse: est.worse } }}</div>
+    }
     <div class="ei">{{ 'price.interval' | t }}: {{ svc.format(est.low) }} – {{ svc.format(est.high) }} · {{ 'price.median' | t }} {{ svc.format(est.mid) }}</div>
+    @if (state.uniqueRef(); as ref) {
+      <div class="ei">{{ 'price.ninjaRef' | t: { v: svc.format(ref) } }}</div>
+    }
     @if (est.skipped) {
       <div class="ei">{{ 'price.skippedFixers' | t: { n: est.skipped } }}</div>
     }
-    @if (state.auto(); as a) {
-      <div class="ei">{{ 'price.autoUsed' | t: { used: a.used, of: a.of, total: svc.total() } }}</div>
-      @if (a.used < a.of) {
-        <div class="ei">{{ 'price.autoFewer' | t }}</div>
-      }
+    @if (est.stale) {
+      <div class="ei">{{ 'price.skippedStale' | t: { n: est.stale } }}</div>
     }
+    @if (state.auto(); as a) {
+      <div class="ei">{{ 'price.autoUsed' | t: { used: a.used, of: a.of, total: svc.total() } }}{{ a.rest ? (' ' + ('price.autoRest' | t: { n: a.rest })) : '' }}{{ a.relaxed ? (' · ' + ('price.autoRelaxed' | t)) : '' }}</div>
+    }
+    <ng-container *ngTemplateOutlet="research" />
   </div>
 } @else if (loading()) {
   <div class="est2 loading" role="status">
     <div class="eh">
       <span class="rel-t">{{ 'price.suggested' | t }}</span>
     </div>
-    <div class="ev">{{ (state.autoBusy() ? 'price.autoPicking' : 'price.loadingEstimate') | t }}</div>
+    <div class="ev">{{ (state.autoWait() ? 'price.autoWaiting' : state.autoBusy() ? 'price.autoPicking' : 'price.loadingEstimate') | t: { s: state.autoWait() } }}</div>
     <div class="ei">&nbsp;</div>
   </div>
+} @else if (refOnly()) {
+  <div class="est2 lv-low">
+    <div class="eh">
+      <span class="rel-t">{{ 'price.suggested' | t }}</span>
+      <span class="ec">{{ 'price.conf.low' | t }}</span>
+    </div>
+    <div class="ev"><b>{{ svc.format(state.uniqueRef()) }}</b></div>
+    <div class="ei">{{ 'price.ninjaOnly' | t }}</div>
+    <ng-container *ngTemplateOutlet="research" />
+  </div>
 }
+
+<ng-template #research>
+  @if (canResearch()) {
+    <div class="ers">
+      @if (state.research(); as r) {
+        <span class="ei">{{ (state.autoWait() ? 'price.researchWait' : 'price.researching') | t: { done: r.done, of: r.of, s: state.autoWait() } }}</span>
+      } @else {
+        <button class="erb" (click)="state.researchWeights()" [disabled]="state.autoBusy() || svc.busy()" [title]="'price.researchHint' | t">{{ 'price.research' | t }}</button>
+        @if (state.researchMsg(); as m) {
+          <span class="ei" [class.bad]="!m.ok">{{ m.text }}</span>
+        } @else if (state.learned()) {
+          <span class="ei">{{ 'price.researchUsed' | t }}</span>
+        }
+      }
+    </div>
+  }
+</ng-template>

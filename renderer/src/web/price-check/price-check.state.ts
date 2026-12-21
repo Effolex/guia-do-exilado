@@ -6,7 +6,9 @@ import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
-import { autoEligible, autoTune, type AutoResult } from './filters/auto-price';
+import { autoEligible, autoTune, compareKeys, planWithTop, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
+import { loadWeights, rarityWeight, saveWeights, weightScope } from './filters/learned-weights';
+import { CLASS_TO_CATEGORY, canonicalClass } from './filters/item-classes';
 import { buildSearchQuery } from './trade/pathofexile-trade';
 import { GameTextService } from './game-text.service';
 import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
@@ -14,6 +16,23 @@ import { CATALYSTS, applyCatalyst, catalystAmounts, type CatalystType } from './
 import { socketedAugments } from './item-editor/price-extraction';
 import { PriceDataService, type AnointData, type Augment } from './trade/price-data.service';
 import { PriceService } from './trade/price.service';
+
+// Automatic search: one wait for the limit at most; the weight research waits as long as the site asks.
+const AUTO_WAIT_S = 11;
+const RESEARCH_WAIT_S = 60;
+
+// Trade category → poe.ninja unique page.
+function ninjaUniqueType(category: string): string {
+  if (category.startsWith('weapon.')) return 'UniqueWeapons';
+  if (category === 'flask.charm') return 'UniqueCharms';
+  if (category.startsWith('flask.')) return 'UniqueFlasks';
+  if (category.startsWith('armour.')) return 'UniqueArmours';
+  if (category.startsWith('accessory.')) return 'UniqueAccessories';
+  if (category === 'jewel') return 'UniqueJewels';
+  if (category === 'sanctum.relic') return 'UniqueRelics';
+  if (category === 'map.tablet') return 'UniqueTablets';
+  return '';
+}
 
 // 100% takes the minimum of its defense and damage down to 0.
 const NORMAL_ITEM_RANGE_PCT = 100;
@@ -45,7 +64,19 @@ export class PriceCheckState {
   // Automatic search: running while the site is asked which modifiers still bring comparable listings.
   readonly autoBusy = signal(false);
   // What the automatic search kept; cleared as soon as the player changes a filter.
-  readonly auto = signal<Omit<AutoResult, 'plan'> | null>(null);
+  readonly auto = signal<Omit<AutoResult, 'plan' | 'compare'> | null>(null);
+  // Seconds left waiting for the trade site's search limit (automatic search and weight research).
+  readonly autoWait = signal(0);
+  // What each listing is compared on (the item's ranked filters), kept while the item is on screen.
+  readonly compare = signal<CompareKey[]>([]);
+  // The plan before the automatic search changed it: the weight research and a new tuning start from it.
+  private autoBase: PricePlan | null = null;
+  // Weight research progress; `learned` = weights in use for this item came from research.
+  readonly research = signal<{ done: number; of: number } | null>(null);
+  readonly researchMsg = signal<{ ok: boolean; text: string } | null>(null);
+  readonly learned = signal(false);
+  // poe.ninja price of the unique (divine): reference next to the market.
+  readonly uniqueRef = signal<number | null>(null);
 
   readonly catOpen = signal(false);
   readonly catSel = signal<{ id: string; amount: number } | null>(null);
@@ -147,6 +178,13 @@ export class PriceCheckState {
     this.catSel.set(null);
     this.auto.set(null);
     this.autoBusy.set(false);
+    this.autoWait.set(0);
+    this.compare.set([]);
+    this.autoBase = null;
+    this.research.set(null);
+    this.researchMsg.set(null);
+    this.learned.set(false);
+    this.uniqueRef.set(null);
     bridge.price.tip(null, 0);
     this.svc.reset();
     this.game.prepare();
@@ -193,34 +231,119 @@ export class PriceCheckState {
       this.problem.set(plan.reason ? this.i18n.t(plan.reason, { cls: plan.reasonArg ?? '?' }) : this.i18n.t('price.unsupported'));
       return;
     }
-    if (this.cfg.config().price.auto !== false && autoEligible(plan, parsed.itemClass)) {
-      await this.autoSearch(plan, check);
-      if (check !== this.checkNo) return;
+    if (autoEligible(plan, parsed.itemClass)) {
+      this.autoBase = plan;
+      const learned = loadWeights(weightScope(plan, parsed.itemClass));
+      this.learned.set(!!learned);
+      this.compare.set(compareKeys(plan, learned));
+      if (plan.unique) void this.loadUniqueRef(plan, parsed.itemClass, check);
+      if (this.cfg.config().price.auto !== false) {
+        await this.autoSearch(plan, check, learned);
+        if (check !== this.checkNo) return;
+      }
     }
     await this.search();
   }
 
+  // One search, waiting for the site's limit when it asks for at most `maxWaitS` seconds.
+  private async probeTotal(p: PricePlan, league: string, listing: Listing, alive: () => boolean, maxWaitS: number): Promise<number | null> {
+    for (let attempt = 0; attempt < 3 && alive(); attempt++) {
+      let s = await bridge.price.search(league, buildSearchQuery(p, listing));
+      // Same fallback as the normal search when the site finds the query too complex.
+      if (!s.ok && /too complex/i.test(s.error)) s = await bridge.price.search(league, buildSearchQuery(p, listing, undefined, true));
+      if (s.ok) return s.data.total;
+      const retry = s.retry ?? 0;
+      if (!retry || retry > maxWaitS) return null;
+      for (let left = retry; left > 0 && alive(); left--) {
+        this.autoWait.set(left);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      this.autoWait.set(0);
+    }
+    return null;
+  }
+
   // Picks the modifiers by asking the site how many listings each set brings; the final search then comes from the cache.
-  private async autoSearch(plan: PricePlan, check: number): Promise<void> {
+  private async autoSearch(plan: PricePlan, check: number, learned?: Record<string, number>): Promise<void> {
     const league = this.svc.league();
     const listing = this.listing();
+    const alive = () => check === this.checkNo;
     this.autoBusy.set(true);
     try {
-      const probe = async (p: PricePlan): Promise<number | null> => {
-        if (check !== this.checkNo) return null;
-        let s = await bridge.price.search(league, buildSearchQuery(p, listing));
-        // Same fallback as the normal search when the site finds the query too complex.
-        if (!s.ok && /too complex/i.test(s.error)) s = await bridge.price.search(league, buildSearchQuery(p, listing, undefined, true));
-        return s.ok ? s.data.total : null;
-      };
-      const r = await autoTune(plan, probe);
-      if (check !== this.checkNo || !r) return;
+      // One wait for the limit at most (a sixth search in 10 s), so the price does not take long.
+      const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned });
+      if (!alive() || !r) return;
       this.plan.set(r.plan);
-      this.auto.set({ used: r.used, of: r.of, total: r.total, probes: r.probes });
+      this.auto.set({ used: r.used, of: r.of, total: r.total, probes: r.probes, relaxed: r.relaxed, rest: r.rest });
     } catch {
       // Without the tuning the search runs with the default filters.
     } finally {
-      if (check === this.checkNo) this.autoBusy.set(false);
+      if (alive()) {
+        this.autoBusy.set(false);
+        this.autoWait.set(0);
+      }
+    }
+  }
+
+  // "Research weights": how many listings of this type have each modifier at the item's value, one search each (the
+  // site's limit is waited for). Rarer = weighs more; saved for this type and used in the next checks.
+  async researchWeights(): Promise<void> {
+    const base = this.autoBase;
+    const it = this.item();
+    if (!base || !it || this.research() || this.autoBusy()) return;
+    const check = this.checkNo;
+    const alive = () => check === this.checkNo;
+    const league = this.svc.league();
+    const listing = this.listing();
+    const order = rankCandidates(base);
+    if (!order.length) return;
+    this.researchMsg.set(null);
+    this.research.set({ done: 0, of: order.length + 1 });
+    try {
+      const total = await this.probeTotal(planWithTop(base, order, 0), league, listing, alive, RESEARCH_WAIT_S);
+      if (total === null) return this.researchFail(alive);
+      const weights: Record<string, number> = {};
+      for (let i = 0; i < order.length; i++) {
+        if (!alive()) return;
+        this.research.set({ done: i + 1, of: order.length + 1 });
+        const n = await this.probeTotal(planWithTop(base, [order[i], ...order.filter((x) => x !== order[i])], 1), league, listing, alive, RESEARCH_WAIT_S);
+        if (n === null) return this.researchFail(alive);
+        weights[base.stats[order[i]].key] = rarityWeight(total, n);
+      }
+      if (!alive()) return;
+      saveWeights(weightScope(base, it.itemClass), weights);
+      const learned = loadWeights(weightScope(base, it.itemClass));
+      this.learned.set(true);
+      this.compare.set(compareKeys(base, learned));
+      this.researchMsg.set({ ok: true, text: this.i18n.t('price.researchDone', { n: order.length }) });
+      this.research.set(null);
+      // The search again with the new order.
+      this.plan.set(base);
+      await this.autoSearch(base, check, learned);
+      if (alive()) await this.search(true);
+    } finally {
+      if (alive()) this.research.set(null);
+    }
+  }
+
+  private researchFail(alive: () => boolean): void {
+    if (alive()) this.researchMsg.set({ ok: false, text: this.i18n.t('price.researchFail') });
+  }
+
+  // Unique: the poe.ninja price of the same name (and base, when the name has several).
+  private async loadUniqueRef(plan: PricePlan, itemClass: string, check: number): Promise<void> {
+    const type = ninjaUniqueType(CLASS_TO_CATEGORY[canonicalClass(itemClass)] ?? '');
+    const u = plan.unique;
+    if (!type || !u) return;
+    try {
+      const r = await bridge.price.ninja(this.svc.league(), type);
+      if (check !== this.checkNo || !r.ok || !r.data) return;
+      const lines = Object.values(r.data.lines) as { name: string; base?: string; value: number }[];
+      const same = lines.filter((l) => l.name.toLowerCase() === u.name.toLowerCase());
+      const hit = same.find((l) => !l.base || l.base.toLowerCase() === u.type.toLowerCase()) ?? same[0];
+      if (hit && hit.value > 0) this.uniqueRef.set(hit.value);
+    } catch {
+      // The market price still shows without the reference.
     }
   }
 
@@ -255,12 +378,13 @@ export class PriceCheckState {
     }
     this.dirty.set(false);
     bridge.price.tip(null, 0);
-    await this.svc.run(plan, this.listing());
+    await this.svc.run(plan, this.listing(), this.item()?.itemClass ?? '');
   }
 
   touch(): void {
     this.auto.set(null);
-    this.plan.update((p) => (p ? { ...p, filters: { ...p.filters }, stats: [...p.stats] } : p));
+    // A filter changed by hand: the automatic "at least N of the others" group no longer applies.
+    this.plan.update((p) => (p ? { ...p, filters: { ...p.filters }, stats: [...p.stats], countGroup: undefined } : p));
     this.dirty.set(true);
   }
 

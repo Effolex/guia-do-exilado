@@ -1,8 +1,15 @@
 // Automatic price check (price-check/filters/auto-price.ts): modifier ranking, the search tuning and the suggested price.
 // Usage: node --no-warnings scripts/test-auto-price.mjs
 import assert from 'node:assert/strict';
+import './item-fixtures.mjs'; // registers the hook that resolves the app's extensionless TypeScript imports
 
-const { autoEligible, autoTune, rankCandidates, planWithTop, suggestPrice, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
+const { autoEligible, autoTune, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
+const { rarityWeight, weightScope } = await import('../renderer/src/web/price-check/filters/learned-weights.ts');
+const { listingValues } = await import('../renderer/src/web/price-check/trade/listing-values.ts');
+const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
+
+const NUM = { enabled: false, min: null, max: null };
+const FILTERS = { byBase: false, rarity: { enabled: false, value: 'rare' }, ilvl: NUM, quality: NUM, gemLevel: NUM, tier: NUM, sockets: NUM, gemSockets: NUM, unidTier: NUM, areaLevel: NUM, reqLevel: NUM, corrupted: 'any', twiceCorrupted: 'any', mirrored: 'any', sanctified: 'any', foil: 'any', noFractured: false, listed: '', currency: '' };
 
 let failed = 0;
 let ran = 0;
@@ -32,10 +39,9 @@ const item = () =>
     { key: 'ench', kind: 'stat', tradeId: 'enchant.x', tag: 'enchant', text: 'anoint', value: null, option: 3, enabled: true, min: null, max: null },
   ]);
 
-await test('só mágicos e raros fora dos presets próprios entram', () => {
+await test('mágicos e raros fora dos presets próprios entram', () => {
   assert.ok(autoEligible(item(), 'Boots'));
   assert.ok(autoEligible(plan([], { rarity: 'Magic' }), 'Rings'));
-  assert.ok(!autoEligible(plan([], { rarity: 'Unique', unique: { name: 'x', type: 'y' } }), 'Boots'));
   assert.ok(!autoEligible(plan([], { statsIgnored: true }), 'Boots'));
   assert.ok(!autoEligible(plan([], { preset: 'base' }), 'Boots'));
   assert.ok(!autoEligible(item(), 'Life Flasks'));
@@ -58,13 +64,15 @@ await test('planWithTop liga só os k primeiros e mantém o resto como estava', 
   assert.equal(p.stats[0].enabled, true, 'o plano original não muda');
 });
 
-// Fake site: each checked candidate cuts the listings by `cut`.
+// Fake site: each checked candidate cuts the listings by `cut`; loosened values double them; a "count" group halves them.
 const site = (base, cut) => {
   const calls = [];
   const probe = async (p) => {
-    const k = rankCandidates(item()).filter((i) => p.stats[i].enabled).length;
-    calls.push(k);
-    return Math.floor(base / cut ** k);
+    const ranked = rankCandidates(item());
+    const k = ranked.filter((i) => p.stats[i].enabled).length;
+    const loose = p.stats.some((s) => s.enabled && s.value !== null && s.min !== null && s.min < s.value);
+    calls.push({ k, loose, rest: p.countGroup?.min ?? 0 });
+    return Math.floor((base / cut ** k) * (loose ? 2 : 1) * (p.countGroup ? 0.5 : 1));
   };
   return { probe, calls };
 };
@@ -73,22 +81,46 @@ await test('com todos dando anúncios suficientes basta uma pesquisa', async () 
   const s = site(100000, 2);
   const r = await autoTune(item(), s.probe);
   assert.equal(r.used, 5);
-  assert.deepEqual(s.calls, [5]);
+  assert.equal(r.relaxed, false);
+  assert.equal(s.calls.length, 1);
 });
 
-await test('busca binária acha o maior k com pelo menos 10 anúncios', async () => {
-  // 2000 / 4^k: k=1 500, k=2 125, k=3 31, k=4 7, k=5 1
-  const s = site(2000, 4);
+await test('valores a 85% antes de tirar um modificador', async () => {
+  // exact k=5: 64/2^5 = 2; loose: 4... with base 200: exact 6, loose 12
+  const s = site(200, 2);
+  const r = await autoTune(item(), s.probe);
+  assert.equal(r.used, 5);
+  assert.equal(r.relaxed, true);
+  assert.equal(s.calls.length, 2);
+  const t1 = r.plan.stats.find((x) => x.key === 't1');
+  assert.ok(t1.min < t1.value, 'mínimo afrouxado');
+});
+
+await test('busca binária (valores afrouxados) acha o maior k com 10 anúncios e tenta "pelo menos N dos outros"', async () => {
+  // loose: 2*1000/4^k: k=1 500, k=2 125, k=3 31, k=4 7
+  const s = site(1000, 4);
   const r = await autoTune(item(), s.probe);
   assert.equal(r.used, 3);
-  assert.equal(r.total, 31);
   assert.ok(r.probes <= AUTO_MAX_PROBES);
+  // rest = ceil(2/2) = 1, count group halves: 15 >= 10 → kept
+  assert.equal(r.rest, 1);
+  assert.deepEqual(r.plan.countGroup.keys, ['t3', 'low']);
   assert.equal(r.plan.stats.filter((x) => x.enabled && x.tag !== 'enchant').length, 3);
 });
 
+await test('"pelo menos N dos outros" que derruba demais não entra', async () => {
+  // loose: 2*300/4^k: k=1 150, k=2 37, k=3 9 → best 2; rest ceil(3/2)=2 → 18 >= 10 kept... use 200: k=2 25, rest → 12
+  const s = site(120, 4);
+  const r = await autoTune(item(), s.probe);
+  // loose k=2: 15, rest → 7 < 10 → dropped
+  assert.equal(r.used, 2);
+  assert.equal(r.rest, 0);
+  assert.equal(r.plan.countGroup, undefined);
+});
+
 await test('nada chega a 10: fica com o maior k que ainda teve anúncio', async () => {
-  // 30 / 4^k: k=1 7, k=2 1, k=3+ 0
-  const s = site(30, 4);
+  // loose: 2*12/4^k: k=1 6, k=2 1, k=3+ 0
+  const s = site(12, 4);
   const r = await autoTune(item(), s.probe);
   assert.equal(r.used, 2);
   assert.equal(r.total, 1);
@@ -98,11 +130,11 @@ await test('primeira pesquisa falhou (limite): sem ajuste', async () => {
   assert.equal(await autoTune(item(), async () => null), null);
 });
 
-await test('falha no meio: usa o melhor que já sabia', async () => {
+await test('falha na segunda: fica com todos nos valores do item', async () => {
   let n = 0;
-  const r = await autoTune(item(), async () => (++n === 1 ? 3 : n === 2 ? 50 : null));
-  // k=5 → 3, k=3 → 50, k=4 failed
-  assert.equal(r.used, 3);
+  const r = await autoTune(item(), async () => (++n === 1 ? 3 : null));
+  assert.equal(r.used, 5);
+  assert.equal(r.relaxed, false);
 });
 
 await test('sem candidatos: sem ajuste e sem pesquisa', async () => {
@@ -111,29 +143,144 @@ await test('sem candidatos: sem ajuste e sem pesquisa', async () => {
   assert.equal(n, 0);
 });
 
-await test('preço sugerido: o mais barato, ignorando price fixer e os meus anúncios', () => {
-  const rows = [0.2, 2, 2.2, 2.5, 3, 4, 10].map((div) => ({ div }));
-  rows.push({ div: 0.1, mine: true }, { div: null });
-  const s = suggestPrice(rows);
-  assert.equal(s.price, 2);
-  assert.equal(s.skipped, 1);
-  assert.equal(s.n, 6);
-  assert.equal(s.high, 10);
-  assert.equal(s.mid, 2.75);
+await test('pesos pesquisados mudam a ordem', () => {
+  const p = item();
+  const keys = rankCandidates(p, { low: 3.5 }).map((i) => p.stats[i].key);
+  assert.equal(keys[0], 'low');
 });
 
-await test('preço sugerido: poucos anúncios não descartam nada', () => {
+await test('único: só mods com faixa e roll bom, ordenados pelo roll; variante sempre ligada', () => {
+  const u = plan(
+    [
+      stat({ key: 'hi', ranged: true, roll: 0.9 }),
+      stat({ key: 'mid', ranged: true, roll: 0.5 }),
+      stat({ key: 'lowroll', ranged: true, roll: 0.1 }),
+      stat({ key: 'fixed' }),
+      stat({ key: 'legacy', variant: true, value: null }),
+    ],
+    { rarity: 'Unique', unique: { name: 'X', type: 'Y' } },
+  );
+  assert.ok(autoEligible(u, 'Rings'));
+  assert.ok(autoEligible(u, 'Life Flasks'), 'frasco único também');
+  const keys = rankCandidates(u).map((i) => u.stats[i].key);
+  assert.deepEqual(keys, ['hi', 'mid']);
+  const q = planWithTop(u, rankCandidates(u), 1);
+  assert.deepEqual(q.stats.filter((s) => s.enabled).map((s) => s.key), ['hi', 'legacy']);
+});
+
+const keys = [
+  { key: 'a', value: 100, weight: 2 },
+  { key: 'b', value: 50, weight: 1 },
+];
+await test('comparação: igual, melhor e pior', () => {
+  assert.equal(likeness(likenessScore(keys, { a: 100, b: 50 })), 'similar');
+  assert.equal(likeness(likenessScore(keys, { a: 130, b: 60 })), 'better');
+  assert.equal(likeness(likenessScore(keys, { a: 100 })), 'worse');
+  assert.equal(likenessScore(keys, undefined), null);
+  // one huge roll does not hide a missing mod: (2*1.5 + 0)/3 = 1
+  assert.equal(likenessScore(keys, { a: 1000 }), 1);
+});
+
+const NOW = Date.UTC(2026, 11, 21);
+const DAY = 86400000;
+await test('preço: do mais barato parecido, ignorando price fixer e os meus anúncios', () => {
+  const rows = [0.2, 2, 2.2, 2.5, 3, 4, 10].map((div) => ({ div, values: { a: 100, b: 50 } }));
+  rows.push({ div: 0.1, mine: true }, { div: null });
+  const s = suggestPrice(rows, keys, NOW);
+  assert.equal(s.price, 2);
+  assert.equal(s.skipped, 1);
+  assert.equal(s.basis, 'similar');
+  assert.equal(s.similar, 6);
+});
+
+await test('preço: só melhores e piores fica entre os dois', () => {
+  const rows = [
+    { div: 1, values: { a: 60, b: 20 } },
+    { div: 2, values: { a: 70, b: 30 } },
+    { div: 8, values: { a: 150, b: 80 } },
+  ];
+  const s = suggestPrice(rows, keys, NOW);
+  assert.equal(s.basis, 'between');
+  assert.equal(s.price, 4); // sqrt(8 * 2)
+  assert.equal(s.better, 1);
+  assert.equal(s.worse, 2);
+});
+
+await test('preço: só melhores = um pouco abaixo do mais barato; só piores = um pouco acima', () => {
+  assert.equal(suggestPrice([{ div: 10, values: { a: 200, b: 100 } }], keys, NOW).price, 8.5);
+  const f = suggestPrice([{ div: 1, values: { a: 10 } }, { div: 2, values: { a: 20 } }], keys, NOW);
+  assert.equal(f.basis, 'floor');
+  assert.ok(Math.abs(f.price - 2.2) < 1e-9);
+});
+
+await test('preço sem comparação: o mais barato', () => {
   const s = suggestPrice([{ div: 0.1 }, { div: 5 }]);
   assert.equal(s.price, 0.1);
-  assert.equal(s.skipped, 0);
+  assert.equal(s.basis, 'price');
   assert.equal(suggestPrice([]), null);
 });
 
-await test('preço sugerido: iscas isoladas saem; um grupo barato é mercado e fica', () => {
+await test('preço: iscas isoladas saem; um grupo barato é mercado e fica', () => {
   assert.equal(suggestPrice([0.1, 0.2, 5, 5, 5, 5, 5, 5, 5].map((div) => ({ div }))).skipped, 2);
   assert.equal(suggestPrice([0.1, 0.1, 0.1, 0.1, 5, 5, 5, 5, 5].map((div) => ({ div }))).skipped, 0);
-  // never more than a third
   assert.equal(suggestPrice([0.01, 0.02, 0.04, 0.08, 5, 5].map((div) => ({ div }))).skipped, 2);
+});
+
+await test('preço: anúncio velho e barato cai como isca mais cedo; velhos saem quando há recentes', () => {
+  // 3 vs median 5: 0.6 share — fresh stays, stale (>7 days) is bait
+  const fresh = suggestPrice([3, 5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY })), [], NOW);
+  assert.equal(fresh.skipped, 0);
+  const old = suggestPrice([{ div: 3, indexedAt: NOW - 20 * DAY }, ...[5, 5, 5, 5].map((div) => ({ div, indexedAt: NOW - DAY }))], [], NOW);
+  assert.equal(old.skipped, 1);
+  const mixed = suggestPrice([...[4, 4.5].map((div) => ({ div, indexedAt: NOW - 30 * DAY })), ...[5, 5, 6].map((div) => ({ div, indexedAt: NOW - DAY }))], [], NOW);
+  assert.equal(mixed.stale, 2);
+  assert.equal(mixed.price, 5);
+});
+
+await test('preço: vendedores offline saem quando há 3 online', () => {
+  const s = suggestPrice([{ div: 1, status: 'offline' }, ...[3, 3, 3].map((div) => ({ div, status: 'online' }))]);
+  assert.equal(s.price, 3);
+});
+
+await test('pesos: raridade em log10 e escopo por único ou categoria', () => {
+  assert.equal(rarityWeight(9999, 9999), 0);
+  assert.equal(rarityWeight(9999, 99), 2);
+  assert.equal(weightScope({ unique: { name: 'Headhunter' }, category: 'accessory.belt' }, 'Belts'), 'u:Headhunter');
+  assert.equal(weightScope({ unique: null, category: 'armour.boots' }, 'Boots'), 'c:armour.boots');
+});
+
+await test('valores do anúncio: mods somados, totais (pseudo) e propriedades com as mesmas chaves do item', () => {
+  const match = (text) => {
+    const m = /^\+?(\d+)% to (Fire|Cold) Resistance$/.exec(text);
+    if (m) return { key: `#% to ${m[2].toLowerCase()} resistance`, values: [Number(m[1])] };
+    const l = /^\+?(\d+) to maximum Life$/.exec(text);
+    return l ? { key: '# to maximum life', values: [Number(l[1])] } : null;
+  };
+  const v = listingValues(
+    {
+      explicitMods: ['+30% to Fire Resistance', { description: '+20% to [Resistances|Cold Resistance]' }, '+50 to maximum Life'],
+      fracturedMods: ['+10% to Fire Resistance'],
+      properties: [{ name: '[Armour]', values: [['412', 1]] }],
+      extended: { dps: 210.5 },
+    },
+    match,
+    'Boots',
+  );
+  assert.equal(v['#% to fire resistance'], 40);
+  assert.equal(v['pseudo.pseudo_total_elemental_resistance'], 60);
+  assert.equal(v['pseudo.pseudo_total_life'], 50);
+  assert.equal(v['prop:ar'], 412);
+  assert.equal(v['prop:dps'], 210.5);
+});
+
+await test('busca: "pelo menos N" vira grupo count e os membros não repetem como desligados', () => {
+  const p = planWithTop(item(), rankCandidates(item()), 2, 1);
+  const body = buildSearchQuery({ ...p, filters: FILTERS, category: 'armour.boots', rarity: 'Rare' }, 'securable');
+  const groups = body.query.stats;
+  const count = groups.find((g) => g.type === 'count' && g.value.min === 1 && g.filters.some((f) => f.id === 'explicit.low'));
+  assert.ok(count, 'grupo count');
+  assert.deepEqual(count.filters.map((f) => f.id).sort(), ['explicit.low', 'explicit.t3', 'pseudo.pseudo_total_life'].sort());
+  assert.ok(!groups[0].filters.some((f) => f.id === 'explicit.low'), 'não repete como desligado');
 });
 
 console.log(failed ? `\n${failed}/${ran} testes do preço automático falharam.` : `\n${ran} testes do preço automático passaram.`);
