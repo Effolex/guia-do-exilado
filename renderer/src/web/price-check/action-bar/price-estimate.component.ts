@@ -5,8 +5,6 @@ import { suggestPrice } from '../filters/auto-price';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 
-const FAR_ABOVE_REF = 5;
-
 @Component({
   selector: 'app-price-estimate',
   imports: [TPipe, NgTemplateOutlet],
@@ -36,10 +34,8 @@ export class PriceEstimateComponent {
     if (!s) return null;
     const total = this.bulkMode() ? this.svc.bulk().length : this.svc.total();
     const close = s.basis === 'similar' ? s.similar : s.basis === 'price' ? s.n : 0;
-    // Far above poe.ninja's price for the unique: worth a look at the listings before trusting it.
-    const ref = this.ninjaRef();
-    const farAbove = ref !== null && s.price > ref * FAR_ABOVE_REF;
-    return { ...s, farAbove, unique: !!this.state.plan()?.unique, level: farAbove ? 'low' : total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
+    // poe.ninja is shown next to it but never changes the price or the confidence: its average of a unique is often far off.
+    return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
   });
 
   // Unique without listings on the market: only the poe.ninja reference.
