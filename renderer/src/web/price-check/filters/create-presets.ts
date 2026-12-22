@@ -5,7 +5,9 @@ import { emptyModifierFilter } from './pseudo/empty-modifiers';
 import { applyQuality, propertyFilters } from './pseudo/item-property';
 import { mapFilters, mapModCountFilter } from './pseudo/map-property';
 import { applyAnointRules } from './pseudo/anointments';
+import { checkBest } from './mod-score';
 import { applyRange } from './adjust-filters';
+import { lineText } from './util';
 import type { ParsedItem } from '../../../parser/item-parser';
 import type { PriceDataService } from '../trade/price-data.service';
 
@@ -68,6 +70,7 @@ export function applyPreset(item: ParsedItem, plan: PricePlan, stats: StatFilter
     const pick = variable.length ? variable : visible;
     for (const s of visible) s.enabled = (pick.length <= 3 && pick.includes(s)) || s.tradeId === UNREVEALED;
   }
+  if (rarity === 'Rare' && !baseMode && !item.unidentified) plan.stats = checkBest(plan.stats);
   plan.stats = applyAnointRules(item, plan.stats, (text) => data.oilsOf(text));
   // Corruption enhancement is part of the price.
   for (const s of plan.stats) if (s.origin === 'corrupted' && !isWaystone && !s.hidden) s.enabled = true;
@@ -102,6 +105,8 @@ function unrevealedMods(item: ParsedItem, data: Pick<PriceDataService, 'statId'>
 function tabletUses(item: ParsedItem, stats: StatFilter[], data: Pick<PriceDataService, 'statId'>): StatFilter[] {
   const id = 'pseudo.pseudo_number_of_uses_remaining';
   if (item.itemClass !== 'Tablets' || stats.some((s) => s.tradeId === id) || !data.statId('# uses remaining (tablets)', ['pseudo'])) return [];
-  const n = Number(/(\d+) uses? remaining/i.exec(stats.find((s) => s.tag === 'implicit')?.text ?? '')?.[1]);
+  // An unidentified tablet has no filters from its mods, but the uses are already on it.
+  const text = item.unidentified ? item.mods.flatMap((m) => m.lines.map(lineText)).join('\n') : stats.find((s) => s.tag === 'implicit')?.text;
+  const n = Number(/(\d+) uses? remaining/i.exec(text ?? '')?.[1]);
   return n ? [{ key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text: `${n} uses remaining (Tablets)`, value: n, enabled: true, min: n, max: null }] : [];
 }

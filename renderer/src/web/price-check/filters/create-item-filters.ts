@@ -102,6 +102,9 @@ export function createItemPlan(item: ParsedItem, data: PriceDataService, base: P
   } else if (/^(Charms|Relics|Tablets)$/.test(item.itemClass) || /Flasks$/.test(item.itemClass)) {
     // Like EE2: charm, flask and tablet bases have their own implicit and relic bases differ in shape, so the base is the default.
     plan.filters.byBase = true;
+    // A magic copy brings the affix names in the name ("Overseer Tablet of Compartments"), which the site refuses as a type.
+    const known = knownType(item, data);
+    if (known && data.hasType(known)) plan.baseType = known;
   } else if (rarity === 'Magic' && plan.category && !isWaystone) {
     // The author asked: a magic item is priced like a normal one, by its base (its mods come checked in the preset).
     // Only a base the site knows: a plain copy keeps the affix names in the base and would find nothing.

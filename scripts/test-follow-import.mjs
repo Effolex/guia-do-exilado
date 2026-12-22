@@ -1030,7 +1030,9 @@ try {
   const editedInPob = { ...saved, id: store.newId(), pob: { ...pobFile, edited: true } };
   ok(store.saveBuild(editedInPob), 'salva build editada no PoB2');
   same(store.loadBuild(editedInPob.id).pob.edited, true, 'marca de editada no PoB2 fica salva');
-  const { checksOnStart } = require('../main/src/follow/follow-ipc.cjs');
+  const { checksOnStart, keepPlayerChanges } = require('../main/src/follow/follow-ipc.cjs');
+  const again = keepPlayerChanges({ ...saved, id: store.newId(), name: 'Nome do site' }, { ...saved, name: 'Meu arco' });
+  same([again.id, again.name], [saved.id, 'Meu arco'], 'importada de novo: fica o nome dado pelo jogador');
   same(
     [
       checksOnStart({ ...saved, pob: pobFile }),

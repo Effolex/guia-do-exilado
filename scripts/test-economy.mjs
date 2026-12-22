@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import Module, { registerHooks } from 'node:module';
 import * as m from '../dataParser/status-economy/economy-math.mjs';
 import { keepRetries, lastTraded, loadImages, pendingRetries, pickLeagues, previousLeagues, readState, stateOrFresh, summary } from '../dataParser/status-economy/economy-hourly.mjs';
+import { loadBaseItems } from '../dataParser/status-economy/exchange-api.mjs';
 
 registerHooks({
   resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
@@ -406,26 +407,38 @@ await (async () => {
   console.log = () => {};
   try {
     const file = path.join(dir, 'images.json');
+    // The date is the one inside the file: git gives every file the date of the last commit.
+    const stale = (f, at) => fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), at }));
     const now = Date.now();
     // No cache: an empty download is never cached; a partial one is cached so a dead category is not fetched every hour.
     assert.deepEqual(await loadImages(file, async () => ({ images: {}, failed: ['Runes'] }), now), {});
     assert.equal(fs.existsSync(file), false);
     assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'x' }, failed: ['Runes'] }), now), { a: 'x' });
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'x' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, { a: 'x' });
     // Fresh cache: no download.
     assert.deepEqual(await loadImages(file, async () => assert.fail('downloaded'), now), { a: 'x' });
     const later = now + 2 * DAY * 1000;
-    fs.utimesSync(file, now / 1000, now / 1000);
+    stale(file, now);
     assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'x', b: 'y' }, failed: [] }), later), { a: 'x', b: 'y' });
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'x', b: 'y' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, { a: 'x', b: 'y' });
     // Stale cache: a failed category keeps its old pictures, an empty or failed download keeps the old file.
-    fs.utimesSync(file, now / 1000, now / 1000);
+    stale(file, now);
     assert.deepEqual(await loadImages(file, async () => ({ images: { a: 'z' }, failed: ['Currency'] }), later), { a: 'z', b: 'y' });
-    fs.utimesSync(file, now / 1000, now / 1000);
+    stale(file, now);
     assert.deepEqual(await loadImages(file, async () => ({ images: {}, failed: [] }), later), { a: 'z', b: 'y' });
     assert.deepEqual(await loadImages(file, async () => { throw new Error('offline'); }, later), { a: 'z', b: 'y' });
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { a: 'z', b: 'y' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, { a: 'z', b: 'y' });
     assert.deepEqual(await loadImages(file, async () => ({ images: { c: 'w' }, failed: [] }), later), { c: 'w' });
+    const names = path.join(dir, 'base-items.json');
+    const one = { 'Metadata/Items/Currency/A': { name: 'A', item_class: 'x' } };
+    await assert.rejects(loadBaseItems(names, now, async () => ({})));
+    assert.deepEqual(await loadBaseItems(names, now, async () => one), one);
+    assert.deepEqual(await loadBaseItems(names, now + 1000, async () => assert.fail('downloaded')), one);
+    fs.utimesSync(names, later / 1000, later / 1000);
+    const two = { ...one, 'Metadata/Items/Currency/B': { name: 'B', item_class: 'x' } };
+    assert.deepEqual(await loadBaseItems(names, later, async () => ({})), one);
+    assert.deepEqual(await loadBaseItems(names, later, async () => { throw new Error('offline'); }), one);
+    assert.deepEqual(await loadBaseItems(names, later, async () => two), two);
     checks++;
   } catch (err) {
     console.log = log;

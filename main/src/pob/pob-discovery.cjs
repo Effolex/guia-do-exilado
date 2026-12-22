@@ -1,5 +1,5 @@
 'use strict';
-/** Local PoB2 discovery and path validation; build import is in pob-import.cjs. */
+/** Local PoB2 discovery and path validation. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile, execFileSync } = require('node:child_process');

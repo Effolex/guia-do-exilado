@@ -102,7 +102,6 @@ contextBridge.exposeInMainWorld('exilado', {
     validate: (pobPath) => ipcRenderer.invoke('pob:validate', pobPath),
     pickFolder: () => ipcRenderer.invoke('pob:pick-folder'),
     pickXml: () => ipcRenderer.invoke('pob:pick-xml'),
-    importCode: (input, profileId) => ipcRenderer.invoke('pob:import-code', input, profileId),
     loadBuild: (opts) => ipcRenderer.invoke('pob:load-build', opts),
     listPresets: () => ipcRenderer.invoke('pob:list-presets'),
     setPreset: (opts) => ipcRenderer.invoke('pob:set-preset', opts),
@@ -183,6 +182,7 @@ contextBridge.exposeInMainWorld('exilado', {
   rewardsScan: {
     available: () => ipcRenderer.invoke('rscan:available'),
     onShow: on('rscan:show'),
+    painted: () => ipcRenderer.send('rscan:painted'),
     close: () => ipcRenderer.send('rscan:close'),
   },
 
@@ -213,7 +213,8 @@ contextBridge.exposeInMainWorld('exilado', {
   // --- slot: character ---
   character: {
     import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
-    stage: () => ipcRenderer.invoke('character:stage'),
+    openFile: () => ipcRenderer.invoke('character:open-file'),
+    stage: (itemSetId, treeSetId) => ipcRenderer.invoke('character:stage', String(itemSetId ?? ''), String(treeSetId ?? '')),
   },
 
   // --- slot: live ---

@@ -82,7 +82,7 @@ function readPob(xmlPath) {
   }
 }
 
-// The imported PoB goes to the Upgrader builds folder; the page then lists it in Minhas builds (profile id = build id).
+// The imported PoB goes to the app's builds folder; the page then lists it in the saved builds (profile id = build id).
 function withPobFile(build) {
   const xml = pobXmlOf(build);
   // Same cap as reading it back, so a written file is never refused later.
@@ -107,7 +107,7 @@ function follow(build) {
   return build;
 }
 
-// The same link imported again updates that build (same id, same entry in Minhas builds); typed start levels stay.
+// The same link imported again updates that build (same id, same saved build); typed start levels and the name given by the player stay.
 function sameAsSaved(build) {
   const url = build.source.url;
   if (!url) return build;
@@ -115,13 +115,16 @@ function sameAsSaved(build) {
     .listBuilds()
     .map((b) => store.loadBuild(b.id))
     .find((b) => b && b.source.url === url && b.source.kind === build.source.kind);
-  if (!known) return build;
+  return known ? keepPlayerChanges(build, known) : build;
+}
+
+function keepPlayerChanges(build, known) {
   const mine = new Map(known.stages.map((s) => [s.id, s]));
   const stages = build.stages.map((s) => {
     const old = mine.get(s.id);
     return old ? { ...s, userLevel: old.userLevel ?? s.userLevel, skipped: old.skipped === true } : s;
   });
-  return withPobXml({ ...build, id: known.id, stages }, pobXmlOf(build));
+  return withPobXml({ ...build, id: known.id, name: known.name || build.name, stages }, pobXmlOf(build));
 }
 
 async function importAndFollow(input, deps) {
@@ -186,7 +189,7 @@ async function refreshActive() {
   return { build, changed: !oldXml || oldXml !== newXml };
 }
 
-// Upgrader › Minhas builds: picking a build follows it (the same saved build when it was followed before).
+// Trocar build › Builds salvas: picking a build follows it (the same saved build when it was followed before).
 function followProfile(profileId) {
   const id = String(profileId || '');
   // The player's own character is never followed: stop would leave it as the followed build.
@@ -203,7 +206,9 @@ function followProfile(profileId) {
   if (!known) build = followPob.fromProfile(profile, pob.xml, { id: store.newId(), importedAt: Date.now(), mtimeMs: pob.mtimeMs });
   else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath) build = known;
   else build = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
-  return follow(build);
+  // Renamed in the saved builds (its name there is cut at 50).
+  const renamed = profile.name && profile.name !== build.name.slice(0, 50);
+  return follow(renamed ? { ...build, name: profile.name } : build);
 }
 
 const unlink = (build) => {
@@ -351,4 +356,4 @@ function registerFollowIpc() {
   });
 }
 
-Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart, followProfile, stop });
+Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart, followProfile, keepPlayerChanges, stop });

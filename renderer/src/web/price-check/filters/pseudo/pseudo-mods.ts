@@ -1,4 +1,5 @@
 import type { StatFilter } from '../interfaces';
+import { totalScore } from '../mod-score';
 import { withRange } from '../util';
 
 const PSEUDO = {
@@ -73,10 +74,11 @@ export function pseudoFilters(stats: StatFilter[], range: number): StatFilter[] 
   // Strength → life and intelligence → mana only if the item has the life/mana mod.
   const lifeTotal = sum.life > 0 ? sum.life + sum.str * 2 : 0;
   const manaTotal = sum.mana > 0 ? sum.mana + sum.int * 2 : 0;
+  const scored = stats.some((s) => s.score !== undefined);
   const out: StatFilter[] = [];
   const push = (id: string, text: string, v: number, enabled: boolean, from: StatFilter[], hidden?: boolean) => {
     const r = withRange(v, range);
-    out.push({ key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: v, enabled, min: r.min, max: r.max, ...(hidden ? { hidden } : {}) });
+    out.push({ key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: v, enabled, min: r.min, max: r.max, ...(hidden ? { hidden } : {}), ...(scored ? { score: totalScore(from), sources: from.map((s) => s.tradeId) } : {}) });
     if (enabled) for (const x of from) x.hidden = true; // an unchecked pseudo does not hide the original mods
   };
   if (sum.ele > 0) push(PSEUDO.ele, `+${sum.ele}% total Elemental Resistance`, sum.ele, true, src.ele);

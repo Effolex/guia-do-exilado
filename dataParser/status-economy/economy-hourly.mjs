@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { DAY, DIVINE, CHAOS, HOUR, STATE_VERSION, addHour, emptyState, findLoops, hourPrices, itemSummary, marginPairs, readMarkets } from './economy-math.mjs';
-import { fetchHour, hourOf, itemMeta, leagueSlug, loadBaseItems, ninjaImagesReport } from './exchange-api.mjs';
+import { fetchHour, hourOf, itemMeta, leagueSlug, loadBaseItems, ninjaImagesReport, readDayCache, writeDayCache } from './exchange-api.mjs';
 
 const OUT = path.resolve(process.argv[2] || 'out');
 const STATE = path.join(OUT, 'state');
@@ -64,15 +64,8 @@ function hoursToRead(lastKnown, newest) {
 
 // Any non-empty download is cached for a day (merged with the old file when a category failed); an empty one keeps the old file.
 export async function loadImages(file, fetchReport, now = Date.now()) {
-  let cached = null;
-  if (fs.existsSync(file)) {
-    // A broken cache only costs a fresh download, never a failed run.
-    try {
-      const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (j && typeof j === 'object' && !Array.isArray(j)) cached = j;
-    } catch {}
-    if (cached && now - fs.statSync(file).mtimeMs < DAY * 1000) return cached;
-  }
+  const { data: cached, fresh } = readDayCache(file, now);
+  if (fresh) return cached;
   let report;
   try {
     report = await fetchReport();
@@ -86,7 +79,7 @@ export async function loadImages(file, fetchReport, now = Date.now()) {
   // A category that keeps failing keeps its old pictures; the rest is refreshed and cached for a day.
   if (report.failed.length) console.log(`imagens do poe.ninja incompletas (${report.failed.join(', ')}): junta com o arquivo anterior`);
   const images = report.failed.length ? { ...(cached ?? {}), ...report.images } : report.images;
-  fs.writeFileSync(file, JSON.stringify(images));
+  writeDayCache(file, images, now);
   return images;
 }
 

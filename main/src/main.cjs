@@ -1,7 +1,7 @@
 'use strict';
 // Anti-cheat: reads only Client.txt and the foreground window; no memory reads, injection or screen capture.
 // Keys and clipboard reads only come from ONE player action with PoE2 focused.
-const { app, protocol, globalShortcut } = require('electron');
+const { app, protocol, globalShortcut, Menu } = require('electron');
 // First: every IPC channel registered after this only answers the app's own pages.
 require('./app/ipc-guard.cjs').install();
 const path = require('node:path');
@@ -112,6 +112,9 @@ try {
 
 // One process fewer (~55 MB).
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
+
+// Electron's default menu brings Ctrl+R, and a reload leaves the main window blank (its address no longer has the file name).
+if (app.isPackaged) Menu.setApplicationMenu(null);
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'gde', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 

@@ -799,5 +799,19 @@ if (!trade) {
     assert.equal(buildSearchQuery(off, 'online').query.filters.misc_filters?.filters?.veiled, undefined);
   });
 
+  test('tábua mágica não identificada: os usos restantes entram na busca', () => {
+    const text = ['Item Class: Tablet', 'Rarity: Magic', 'Delirium Tablet', '--------', 'Item Level: 82', '--------', '{ Implicit Modifier }', 'Adds a Mirror of Delirium to a Map', '10 uses remaining', '--------', 'Unidentified (Tier 2)'].join('\n');
+    const uses = buildPlan(parseItem(text), data, BROAD).stats.filter((s) => s.tradeId === 'pseudo.pseudo_number_of_uses_remaining');
+    assert.deepEqual(uses.map((s) => [s.value, s.min, s.enabled]), [[10, 10, true]]);
+  });
+
+  test('joia histórica: procura pelo nome do verso, sem mínimo no número', () => {
+    const text = ['Item Class: Jewels', 'Rarity: Unique', 'Undying Hate', 'Timeless Jewel', '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', 'Glorifying the defilement of 23591(79-30977) souls in tribute to Ulaman', 'Passives in radius are Conquered by the Abyssals', 'Desecration makes this item unstable'].join('\n');
+    for (const range of [EXACT, BROAD]) {
+      const s = buildPlan(parseItem(text), data, range).stats.find((x) => x.tradeId === 'explicit.stat_3418580811|28');
+      assert.deepEqual([s?.enabled, s?.min, s?.max], [true, null, null]);
+    }
+  });
+
   done();
 }
