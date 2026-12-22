@@ -91,14 +91,15 @@ export class CompareTabComponent {
     this.test(text);
   }
 
-  test(text: string): void {
+  // pickSlot off: an item for sale is compared with the slot it was searched for.
+  test(text: string, pickSlot = true): void {
     this.runSeq++;
     const ok = !!readItemText(text);
     this.clipError.set(!ok);
     // Without an item the field is what is left on screen, never an older comparison.
     this.raw.set(ok ? text : '');
     this.result.set(null);
-    if (ok) void this.run(true);
+    if (ok) void this.run(pickSlot);
   }
 
   protected onInput(text: string): void {

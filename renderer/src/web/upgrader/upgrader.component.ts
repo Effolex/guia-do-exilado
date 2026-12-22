@@ -113,7 +113,7 @@ export class UpgraderComponent implements OnInit {
 
   protected testListing(raw: string): void {
     this.tab.set('compare');
-    this.compare()?.test(raw);
+    this.compare()?.test(raw, false);
   }
 
   protected findBetter(raw: string): void {
