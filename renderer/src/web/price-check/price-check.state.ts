@@ -16,6 +16,7 @@ import { CATALYSTS, applyCatalyst, catalystAmounts, type CatalystType } from './
 import { socketedAugments } from './item-editor/price-extraction';
 import { PriceDataService, type AnointData, type Augment } from './trade/price-data.service';
 import { PriceService } from './trade/price.service';
+import { PAGE_SIZE } from './trade/listing-rows';
 
 // Automatic search: one wait for the limit at most; the weight research waits as long as the site asks.
 const AUTO_WAIT_S = 11;
@@ -497,6 +498,15 @@ export class PriceCheckState {
     this.listing.set(l);
     this.dd.set('');
     void this.search(true);
+  }
+
+  // The rows already on screen change at once. Hiding searches again only when it left the list short of rows.
+  toggleHideMine(): void {
+    const hide = !this.svc.hideMine();
+    this.cfg.patch('price', { hideMine: hide });
+    if (hide) void this.svc.loadAccount();
+    const short = this.svc.hiddenMine() > 0 && this.svc.listings().length < PAGE_SIZE && this.svc.total() > PAGE_SIZE;
+    if (hide && short && this.plan()?.mode === 'search' && !this.svc.busy() && !this.dirty()) void this.search(true);
   }
 
   toggleMinStock(): void {

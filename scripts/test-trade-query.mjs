@@ -8,7 +8,7 @@ const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { buildPlan } = await import('../renderer/src/web/price-check/filters/create-plan.ts');
 const { buildSearchQuery, statIds, impliedRarity, searchSiteUrl } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
 const { buildExchangeQuery, exchangeMinimum, exchangeSiteUrl } = await import('../renderer/src/web/price-check/trade/pathofexile-bulk.ts');
-const { toListingRows, groupListings, needMorePages, timeAgo, sellerStatus, normalizedPrice } = await import('../renderer/src/web/price-check/trade/listing-rows.ts');
+const { toListingRows, groupListings, isMyAccount, ownRows, needMorePages, timeAgo, sellerStatus, normalizedPrice } = await import('../renderer/src/web/price-check/trade/listing-rows.ts');
 const { cleanMarkup, toTip } = await import('../renderer/src/web/price-check/trade/price-tip.ts');
 
 const { test, note, done } = runner('busca no trade');
@@ -359,6 +359,18 @@ const listing = (o = {}, item = {}) => ({
   gone: o.gone,
   listing: { indexed: ago(5), price: { amount: 2, currency: 'divine' }, account: { name: 'Seller#1', lastCharacterName: 'SellerChar', online: { status: 'online' } }, ...o.listing },
   item: { name: 'Golem Finger', typeLine: 'Breach Ring', ilvl: 79, ...item },
+});
+
+test('meus anúncios: reconhece a conta e tira da lista só quando pedido', () => {
+  assert.equal(isMyAccount('Me#1234', [' me#1234 ']), true);
+  // The site's profile link writes "Name-1234".
+  assert.equal(isMyAccount('Me#1234', ['Me-1234']), true);
+  assert.equal(isMyAccount('Me#9999', ['Me#1234']), false);
+  assert.equal(isMyAccount('', ['']), false);
+  const rows = toListingRows([listing({ id: 'a', listing: { account: { name: 'Me#1234' } } }), listing({ id: 'b' })], ctx({ accountName: '' }));
+  assert.deepEqual(ownRows(rows, ['Me-1234'], false).map((r) => [r.id, r.mine]), [['a', true], ['b', false]]);
+  assert.deepEqual(ownRows(rows, ['Me-1234'], true).map((r) => r.id), ['b']);
+  assert.equal(ownRows(rows, [], true).length, 2);
 });
 
 test('linha normal: preço, moeda, valor em divine, vendedor e sussurro montado', () => {

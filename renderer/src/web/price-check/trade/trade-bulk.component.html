@@ -68,5 +68,5 @@
     }
   </div>
 } @else if (svc.searched() && !svc.error()) {
-  <p class="note">{{ 'price.noResults' | t }}</p>
+  <p class="note">{{ (svc.hiddenMine() ? 'price.onlyMine' : 'price.noResults') | t }}</p>
 }

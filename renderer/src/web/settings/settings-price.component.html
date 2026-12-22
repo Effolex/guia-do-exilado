@@ -123,3 +123,11 @@
   </div>
   <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().price.showSeller" (change)="state.patchBool('price', 'showSeller', $event)" /></div>
 </label>
+
+<label class="set-row">
+  <div class="set-label">
+    <span class="t">{{ 'set.price.hideMine' | t }}</span>
+    <span class="d">{{ 'set.price.hideMine.d' | t }}</span>
+  </div>
+  <div class="set-ctrl"><input type="checkbox" class="toggle" [checked]="state.c().price.hideMine" (change)="state.patchBool('price', 'hideMine', $event)" /></div>
+</label>

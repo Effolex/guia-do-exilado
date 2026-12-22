@@ -42,8 +42,24 @@ function buildWhisper(r: FetchedItem, price: { amount: number; currency: string 
   return `@${ign} Hi, I would like to buy your ${name}${cost} in ${league}`;
 }
 
+// The site writes the account as "Name#1234" in listings and "Name-1234" in profile links.
+const accountKey = (name: string): string => name.trim().toLowerCase().replace(/-(\d+)$/, '#$1');
+
+export function isMyAccount(account: string, mine: readonly string[]): boolean {
+  const key = accountKey(account);
+  return !!key && mine.some((m) => accountKey(m) === key);
+}
+
+// Marks the player's own rows; with `hide` they are left out.
+export function ownRows<T extends { account: string; mine: boolean }>(rows: T[], mine: readonly string[], hide: boolean): T[] {
+  const marked = rows.map((r) => {
+    const own = isMyAccount(r.account, mine);
+    return own === r.mine ? r : { ...r, mine: own };
+  });
+  return hide ? marked.filter((r) => !r.mine) : marked;
+}
+
 export function toListingRows(items: FetchedItem[], ctx: ListingContext): ListingRow[] {
-  const mine = ctx.accountName.trim().toLowerCase();
   return items.map((r) => {
     const price = r.listing.price;
     const cur = price ? ctx.currency(price.currency) : undefined;
@@ -71,7 +87,7 @@ export function toListingRows(items: FetchedItem[], ctx: ListingContext): Listin
       stack: typeof r.item.stackSize === 'number' ? r.item.stackSize : null,
       dps: typeof r.item.extended?.dps === 'number' ? r.item.extended.dps : null,
       tip: toTip(r.item),
-      mine: !!mine && r.listing.account.name.toLowerCase() === mine,
+      mine: isMyAccount(r.listing.account.name, [ctx.accountName]),
       gone: !!r.gone,
       demand: !!r.listing.in_demand,
       whisper: typeof r.listing.whisper === 'string' && r.listing.whisper ? r.listing.whisper : buildWhisper(r, price, cur?.text, ctx.league),
