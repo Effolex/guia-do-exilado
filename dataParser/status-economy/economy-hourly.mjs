@@ -62,7 +62,7 @@ function hoursToRead(lastKnown, newest) {
   return want.slice(0, MAX_REQUESTS);
 }
 
-// Any non-empty download is cached for a day (merged with the old file when a category failed); an empty one keeps the old file.
+// poe.ninja lists only what traded lately: every download joins the old file, so no picture is lost.
 export async function loadImages(file, fetchReport, now = Date.now()) {
   const { data: cached, fresh } = readDayCache(file, now);
   if (fresh) return cached;
@@ -76,9 +76,8 @@ export async function loadImages(file, fetchReport, now = Date.now()) {
     console.log(`imagens do poe.ninja vazias (${report.failed.join(', ') || 'nenhuma'}): ${cached ? 'mantém o arquivo anterior' : 'sem arquivo anterior'}`);
     return cached ?? {};
   }
-  // A category that keeps failing keeps its old pictures; the rest is refreshed and cached for a day.
-  if (report.failed.length) console.log(`imagens do poe.ninja incompletas (${report.failed.join(', ')}): junta com o arquivo anterior`);
-  const images = report.failed.length ? { ...(cached ?? {}), ...report.images } : report.images;
+  if (report.failed.length) console.log(`imagens do poe.ninja incompletas (${report.failed.join(', ')})`);
+  const images = { ...cached, ...report.images };
   writeDayCache(file, images, now);
   return images;
 }

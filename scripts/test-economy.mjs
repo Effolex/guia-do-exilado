@@ -428,7 +428,7 @@ await (async () => {
     assert.deepEqual(await loadImages(file, async () => ({ images: {}, failed: [] }), later), { a: 'z', b: 'y' });
     assert.deepEqual(await loadImages(file, async () => { throw new Error('offline'); }, later), { a: 'z', b: 'y' });
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).data, { a: 'z', b: 'y' });
-    assert.deepEqual(await loadImages(file, async () => ({ images: { c: 'w' }, failed: [] }), later), { c: 'w' });
+    assert.deepEqual(await loadImages(file, async () => ({ images: { c: 'w' }, failed: [] }), later), { a: 'z', b: 'y', c: 'w' });
     const names = path.join(dir, 'base-items.json');
     const one = { 'Metadata/Items/Currency/A': { name: 'A', item_class: 'x' } };
     await assert.rejects(loadBaseItems(names, now, async () => ({})));
