@@ -62,9 +62,11 @@ export class MyCharacterComponent {
   });
 
   // Re-read when the code is pasted again or the followed build or its stage changes.
+  // The character info is a new object on every settings save; only a new paste loads the panels again.
+  private readonly pastedAt = computed(() => this.character.info()?.pastedAt ?? 0);
   private readonly diffData = resource({
     params: () => {
-      const pastedAt = this.character.info()?.pastedAt ?? 0;
+      const pastedAt = this.pastedAt();
       if (!this.active() || (!bridge.isElectron && !this.demo)) return undefined;
       return { pastedAt, stage: this.stage(), kind: this.follow.build()?.source.kind ?? null };
     },
@@ -78,7 +80,7 @@ export class MyCharacterComponent {
   });
   // Items, gems and tree of the pasted character, drawn by the Build do guia panels.
   private readonly mineData = resource({
-    params: () => (this.active() ? { pastedAt: this.character.info()?.pastedAt ?? 0 } : undefined),
+    params: () => (this.active() ? { pastedAt: this.pastedAt() } : undefined),
     loader: () => bridge.character.stage().catch(() => null),
   });
   protected readonly mine = computed(() => (this.mineData.hasValue() ? this.mineData.value() : null));

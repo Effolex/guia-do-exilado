@@ -43,12 +43,14 @@ const run = async (xml, name) => {
   const meta = await worker.traderGetMeta(build);
   assert.ok(meta.ok, JSON.stringify(meta).slice(0, 300));
   const deltas = [];
+  const lines = [];
   for (const itemRaw of [bow, mace]) {
     const r = await worker.evaluateItem({ ...build, itemRaw });
     assert.ok(r.ok, JSON.stringify(r).slice(0, 300));
+    lines.push(r.data.slots.map((s) => [s.pob_slot, s.presentation.pob_lines]));
     deltas.push(r.data.slots.map((s) => [s.pob_slot, s.presentation.verdict, s.presentation.rows.find((x) => x.key === 'primary_offense')?.percent_delta?.toFixed(1)]));
   }
-  return { weapons: meta.data.slots.filter((s) => /^Weapon/.test(s.slot_name)).map((s) => [s.slot_name, s.equipped?.name]), deltas };
+  return { weapons: meta.data.slots.filter((s) => /^Weapon/.test(s.slot_name)).map((s) => [s.slot_name, s.equipped?.name]), deltas, lines };
 };
 
 let failed = false;
@@ -57,6 +59,8 @@ try {
   const b = await run(second, 'set2');
   assert.deepEqual(b.weapons, a.weapons.map(([slot, name]) => [`${slot} Swap`, name]));
   assert.deepEqual(b.deltas, a.deltas);
+  assert.ok(a.lines.flat().some(([, l]) => l?.length), 'as linhas do PoB2 vêm');
+  assert.deepEqual(b.lines, a.lines);
   assert.ok(a.deltas.flat().some(([, , delta]) => delta && Number(delta) !== 0), 'a troca de arma tem que mudar o dano');
   console.log('conjunto de armas (motor real): OK', JSON.stringify(b.deltas));
 } catch (err) {

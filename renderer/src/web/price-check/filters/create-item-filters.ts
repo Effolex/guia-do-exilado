@@ -136,15 +136,18 @@ export function createItemPlan(item: ParsedItem, data: PriceDataService, base: P
     plan.filters.sanctified = 'any';
   }
   // Magic jewel: only magic ones enter the comparison.
-  if (item.itemClass === 'Jewels' && rarity === 'Magic') plan.filters.rarity = { enabled: true, value: 'magic' };
+  const magicJewel = item.itemClass === 'Jewels' && rarity === 'Magic';
+  if (magicJewel) plan.filters.rarity = { enabled: true, value: 'magic' };
   // The author asked for the item's own rarity selected by default (normal, magic or rare).
-  if (/^(Normal|Magic|Rare)$/.test(rarity) && !isWaystone) plan.filters.rarity.enabled = true;
+  if (/^(Normal|Magic|Rare)$/.test(rarity) && (!isWaystone || rarity === 'Normal')) plan.filters.rarity.enabled = true;
   plan.canToggleBase = !!plan.baseType && !!plan.category && !isUnique && !isWaystone && !item.unidentified;
   if (isUnique) plan.fixedLabel = plan.baseType ?? '';
   if (!plan.canToggleBase && !plan.fixedLabel) plan.fixedLabel = plan.baseType ?? plan.categoryLabel;
   // One "Corrupted" choice; set to yes it searches the item's own kind (twice or once, like EE2).
   // Like EE2 (waystones aside): a clean item only compares with clean ones; mirrored and sanctified copies stay out of rare, magic and normal.
   plan.filters.corrupted = !isWaystone && !item.corrupted && !item.sanctified ? 'no' : 'any';
+  // Like EE2: a corrupted magic jewel only compares with corrupted ones.
+  if (magicJewel && item.corrupted) plan.filters.corrupted = 'yes';
   if (/^(Normal|Magic|Rare)$/.test(rarity) && !isWaystone) {
     plan.filters.mirrored = item.mirrored ? 'any' : 'no';
     plan.filters.sanctified = item.sanctified ? 'any' : 'no';

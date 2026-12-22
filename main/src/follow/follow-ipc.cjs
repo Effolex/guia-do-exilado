@@ -110,7 +110,8 @@ function follow(build) {
 // The same link imported again updates that build (same id, same saved build); typed start levels and the name given by the player stay.
 function sameAsSaved(build) {
   const url = build.source.url;
-  if (!url) return build;
+  // A planner link that carries the whole build keeps only the site address: it does not say which build it is.
+  if (!url || classifyInput(url).error) return build;
   const known = store
     .listBuilds()
     .map((b) => store.loadBuild(b.id))
@@ -205,7 +206,11 @@ function followProfile(profileId) {
   let build;
   if (!known) build = followPob.fromProfile(profile, pob.xml, { id: store.newId(), importedAt: Date.now(), mtimeMs: pob.mtimeMs });
   else if (known.pob.mtimeMs === pob.mtimeMs && known.pob.xmlPath === profile.xmlPath) build = known;
-  else build = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
+  else {
+    const read = followPob.refreshFromXml({ ...known, pob: { ...known.pob, xmlPath: profile.xmlPath } }, pob.xml, pob.mtimeMs);
+    // Changed in PoB2 while it was not the followed one: the check on app start must not undo it.
+    build = known.pob.mtimeMs === pob.mtimeMs ? read : { ...read, pob: { ...read.pob, edited: true } };
+  }
   // Renamed in the saved builds (its name there is cut at 50).
   const renamed = profile.name && profile.name !== build.name.slice(0, 50);
   return follow(renamed ? { ...build, name: profile.name } : build);
@@ -356,4 +361,4 @@ function registerFollowIpc() {
   });
 }
 
-Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart, followProfile, keepPlayerChanges, stop });
+Object.assign(exports, { registerFollowIpc, followBuildData, activeBuild, checksOnStart, followProfile, sameAsSaved, keepPlayerChanges, stop });

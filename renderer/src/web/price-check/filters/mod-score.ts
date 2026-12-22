@@ -97,15 +97,16 @@ export function totalScore(from: readonly StatFilter[]): number {
 }
 
 const ELEMENTAL_HIT = /^adds # to # (fire|cold|lightning) damage$/;
-const DEFENCE = /^(#%? (increased|to) )(armour|evasion( rating)?|(maximum )?energy shield)( and (evasion( rating)?|energy shield))?$/;
+const DEFENCE = /^(#%? (increased|to) )(armour|evasion( rating)?|(maximum )?energy shield)(, evasion)?( and (evasion( rating)?|energy shield))?$/;
 
 // The number of these mods is already inside a checked DPS or defence.
-function insideProperty(key: string, on: ReadonlySet<string>): boolean {
+export function insideProperty(key: string, on: ReadonlySet<string>): boolean {
   const dps = on.has('dps');
   if (dps || on.has('pdps')) if (/^(#% increased|adds # to #) physical damage$/.test(key) || key === '#% increased attack speed') return true;
   if (dps && ELEMENTAL_HIT.test(key)) return true;
   if (on.has('spirit') && /^(# to|#% increased) spirit$/.test(key)) return true;
-  return (on.has('ar') || on.has('ev') || on.has('es')) && DEFENCE.test(key);
+  // "increased maximum Energy Shield" is for the whole character, not in the number of the piece.
+  return (on.has('ar') || on.has('ev') || on.has('es')) && DEFENCE.test(key) && key !== '#% increased maximum energy shield';
 }
 
 const MOD_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'crafted', 'desecrated']);
@@ -117,7 +118,8 @@ export function checkBest(stats: readonly StatFilter[]): StatFilter[] {
   const isMod = (s: StatFilter): boolean => s.kind === 'stat' && !s.hidden && !!s.tradeId && MOD_TAGS.has(s.tag);
   // A hybrid mod with one line inside a DPS or defence is already counted.
   const counted = new Set(stats.filter((s) => insideProperty(s.key, on)).flatMap((s) => s.modsAt ?? []));
-  const isFree = (s: StatFilter): boolean => !insideProperty(s.key, on) && !s.modsAt?.some((at) => counted.has(at));
+  // A line summed from several mods is counted only when all of them are.
+  const isFree = (s: StatFilter): boolean => !insideProperty(s.key, on) && !(s.modsAt?.length && s.modsAt.every((at) => counted.has(at)));
   const free = new Set(stats.filter(isFree).map((s) => s.tradeId));
   const isFreeTotal = (s: StatFilter): boolean => isTotal(s) && (!s.sources || s.sources.some((id) => free.has(id)));
   const best = stats

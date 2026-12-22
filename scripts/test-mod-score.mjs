@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadTradeData, makePriceData, root, runner } from './item-fixtures.mjs';
 
-const { checkBest, modScore, totalScore, weightsFor, MAX_CHECKED, MIN_SCORE } = await import('../renderer/src/web/price-check/filters/mod-score.ts');
+const { checkBest, insideProperty, modScore, totalScore, weightsFor, MAX_CHECKED, MIN_SCORE } = await import('../renderer/src/web/price-check/filters/mod-score.ts');
 const { CLASS_TO_CATEGORY } = await import('../renderer/src/web/price-check/filters/item-classes.ts');
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { translateItemText } = await import('../renderer/src/parser/item-lang.ts');
@@ -50,6 +50,17 @@ test('total só de linhas de um híbrido já contado na defesa não ocupa lugar'
   const totalLife = (sources) => ({ ...total('total life', 4), sources });
   assert.deepEqual(on([prop('ar'), defence, life('a', hybrid), totalLife(['explicit.a']), stat('fire', 3.5)]), ['prop:ar', 'fire']);
   assert.deepEqual(on([prop('ar'), defence, life('a', hybrid), life('b', { modsAt: [1] }), totalLife(['explicit.a', 'explicit.b'])]), ['prop:ar', 'total life']);
+});
+
+test('vida pura somada com a do híbrido na mesma linha continua podendo ser marcada', () => {
+  const defence = stat('#% increased armour', 3, { modsAt: [0] });
+  assert.deepEqual(on([prop('ar'), defence, stat('# to maximum life', 4, { modsAt: [0, 1] }), stat('fire', 3.5)]), ['prop:ar', '# to maximum life', 'fire']);
+  assert.deepEqual(on([prop('ar'), defence, stat('# to maximum life', 4, { modsAt: [0] }), stat('fire', 3.5)]), ['prop:ar', 'fire']);
+});
+
+test('Energy Shield máximo do personagem não está no número da peça', () => {
+  const on = new Set(['es']);
+  assert.deepEqual(['# to maximum energy shield', '#% increased energy shield', '#% increased armour, evasion and energy shield', '#% increased maximum energy shield'].map((k) => insideProperty(k, on)), [true, true, true, false]);
 });
 
 test('nota: sem a tabela de tiers ou sem tier continua valendo', () => {

@@ -118,7 +118,6 @@ function browserFallback(): ExiladoBridge {
       pickXml: async () => null,
       // Browser test: #/upgrader?demo=1 (upgrader-demo.ts).
       loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
-      listPresets: async () => ({ ok: false, error: appOnly() }),
       setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
       evaluate: async (o) => (upgraderDemo() ? { ok: true, data: demoEvaluate(o.itemRaw) } : { ok: false, error: appOnly() }),
       deleteXml: async () => false,

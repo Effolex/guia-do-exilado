@@ -326,10 +326,6 @@ class PobWorker {
     return res;
   }
 
-  listPresets() {
-    return this.request('list_presets');
-  }
-
   setPreset(opts = {}) {
     const params = {};
     if (opts.context !== undefined) params.context = opts.context;

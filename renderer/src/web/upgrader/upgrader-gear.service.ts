@@ -38,6 +38,8 @@ export class UpgraderGearService {
     params: () => this.stageParams(),
     loader: ({ params }) => bridge.character.stage(params.items, params.tree).catch(() => null),
   });
+  // Slot nobody clicked: the first one shown, or the one picked for the last item compared.
+  autoSlot = 'Weapon 1';
   readonly loading = computed(() => this.stage.isLoading());
   readonly slots = computed(() => gearSlots(this.stage.hasValue() ? this.stage.value() : null, this.search.meta()?.slots));
   readonly jewels = computed(() => this.slots().filter((s) => s.kind === 'jewel'));
@@ -48,6 +50,7 @@ export class UpgraderGearService {
   }
 
   pick(s: GearSlot): void {
+    this.autoSlot = '';
     this.search.pickSlot(s.slotName, s.nodeId);
   }
 

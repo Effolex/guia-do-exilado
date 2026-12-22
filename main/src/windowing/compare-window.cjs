@@ -285,15 +285,18 @@ function startCompareCheck() {
   }
   const accel = shared.config?.hotkeys?.pobCompare || 'Ctrl+Shift+C';
   compareState.pending = { since: now, until: now + COPY_WAIT_MS };
-  clipRestore.beforeCopy();
+  compareState.copyId = -1;
   // One key from the player = one Ctrl+C, sent once the letter is let go; the wait counts from then.
-  compareState.copyId = copyItemAfterRelease(
-    accel,
-    () => {
-      if (compareState.pending) compareState.pending = { ...compareState.pending, until: Date.now() + COPY_WAIT_MS };
-    },
-    () => foregroundInfo().poeFocused,
-  );
+  const sendCopy = () => {
+    compareState.copyId = copyItemAfterRelease(
+      accel,
+      () => {
+        if (compareState.pending) compareState.pending = { ...compareState.pending, until: Date.now() + COPY_WAIT_MS };
+      },
+      () => foregroundInfo().poeFocused,
+    );
+  };
+  clipRestore.copySaved(sendCopy, () => compareState.pending?.since === now);
   if (comparePoll) clearInterval(comparePoll);
   comparePoll = setInterval(() => {
     // Keys still held: the game may only copy when they are let go, so the wait goes on.

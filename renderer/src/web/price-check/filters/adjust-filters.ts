@@ -1,6 +1,6 @@
 import type { PricePlan, StatFilter } from './interfaces';
 import { DECIMAL_PROPS } from './item-classes';
-import { propRange, uniqueRange, withRange } from './util';
+import { propRange, spreadRange, uniqueRange, withRange } from './util';
 
 // Counts (uses remaining, empty affixes, charm slots) are always searched at the exact value.
 const isCount = (s: StatFilter): boolean => s.tradeId.startsWith('pseudo.pseudo_number_of_') || /charm slot/i.test(s.key);
@@ -15,6 +15,7 @@ export function applyRange(plan: PricePlan, percent: number): PricePlan {
   const stats = plan.stats.map((s) => {
     if (s.value === null || s.option !== undefined || isCount(s)) return s;
     if (isSeed(s)) return { ...s, min: null, max: null };
+    if (s.kind === 'prop' && s.lo !== undefined && s.hi !== undefined) return { ...s, ...spreadRange(s.value, pct, { lo: s.lo, hi: s.hi }) };
     if (s.kind === 'prop' && s.propKey && DECIMAL_PROPS.has(s.propKey))
       return { ...s, ...propRange(s.propKey, s.value, pct) };
     const b = s.lo !== undefined && s.hi !== undefined ? { lo: s.lo, hi: s.hi } : null;

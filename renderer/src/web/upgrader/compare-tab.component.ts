@@ -31,9 +31,6 @@ export class CompareTabComponent {
   protected readonly result = signal<PobEvaluateData | null>(null);
   protected readonly clipError = signal(false);
   private runSeq = 0;
-  // Slot this tab picked by itself for the last item.
-  private autoSlot = '';
-
   private readonly slots = computed<CompareSlotEntry[]>(() => this.result()?.slots ?? []);
   protected readonly slotNames = computed(() => this.slots().map((s) => s.pob_slot));
   // The slot picked in the row; an item that does not fit there is measured in its best slot.
@@ -122,8 +119,9 @@ export class CompareTabComponent {
     if (!res.ok || !pickSlot) return;
     const picked = this.gear.selected()?.slotName ?? '';
     const best = this.gear.slots().find((s) => s.slotName === res.data.recommended_slot);
-    const keep = !best || keepsPickedSlot(picked, this.autoSlot, res.data.slots);
-    this.autoSlot = keep ? '' : best.slotName;
-    if (!keep) this.gear.pick(best);
+    const keep = !best || keepsPickedSlot(picked, this.gear.autoSlot, res.data.slots);
+    if (keep) return;
+    this.gear.pick(best);
+    this.gear.autoSlot = best.slotName;
   }
 }

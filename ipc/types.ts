@@ -215,7 +215,6 @@ export interface ExiladoPobApi {
   pickFolder(): Promise<string | null>;
   pickXml(): Promise<string | null>;
   loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string }): Promise<PobReply<PobLoadBuildData>>;
-  listPresets(): Promise<PobReply<PobPresetsData>>;
   setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string }): Promise<PobReply<PobLoadBuildData>>;
   evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
   deleteXml(filePath: string): Promise<boolean>;

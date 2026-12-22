@@ -103,7 +103,6 @@ contextBridge.exposeInMainWorld('exilado', {
     pickFolder: () => ipcRenderer.invoke('pob:pick-folder'),
     pickXml: () => ipcRenderer.invoke('pob:pick-xml'),
     loadBuild: (opts) => ipcRenderer.invoke('pob:load-build', opts),
-    listPresets: () => ipcRenderer.invoke('pob:list-presets'),
     setPreset: (opts) => ipcRenderer.invoke('pob:set-preset', opts),
     evaluate: (opts) => ipcRenderer.invoke('pob:evaluate', opts),
     deleteXml: (filePath) => ipcRenderer.invoke('pob:delete-xml', filePath),

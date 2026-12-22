@@ -244,13 +244,6 @@ const HANDLERS = {
     });
   },
 
-  list_presets(state) {
-    if (!state.host || !state.buildPath) {
-      throw new PobError('NO_BUILD_LOADED', 'Load a PoB2 build before listing presets.');
-    }
-    return { ...state._collectPresets(state.host), context: state.context };
-  },
-
   set_preset(state, params) {
     return state.setPreset({
       context: params?.context,

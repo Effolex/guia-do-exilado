@@ -93,7 +93,9 @@ function tierIn(byKey: ReadonlyMap<string, Row[]>, key: string | null, text: str
     const fit = ladder.flatMap((ranges, i) => (ranges.length === values.length && ranges.every((r, k) => inside(values[k], r)) ? [i] : []));
     if (!fit.length) continue;
     const info = { ...tierInfo(ladder, fit[0], values, PAIR.test(text)), low: fit[fit.length - 1] + 1 };
-    if (!best || info.tier < best.tier) best = info;
+    // Two ladders hold the value: the span covers both.
+    const low = Math.max(info.low, best?.low ?? 0);
+    best = { ...(!best || info.tier < best.tier ? info : best), low };
   }
   return best;
 }

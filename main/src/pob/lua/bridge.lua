@@ -200,6 +200,7 @@ local function active_weapon_slot(slot_name)
 	end
 	return slot_name
 end
+gde_active_weapon_slot = active_weapon_slot
 
 local function slot_item_raw(slot_name)
 	local slot = build.itemsTab.slots[active_weapon_slot(slot_name)]

@@ -1868,6 +1868,7 @@ function M.compare_lines(params)
 	local raw = tostring(params.item_raw or "")
 	local slot_name = tostring(params.slot_name or "")
 	local node_id = slot_name:match("^Jewel (%d+)$")
+	if gde_active_weapon_slot then slot_name = gde_active_weapon_slot(slot_name) end
 	local _, phys_slot = resolve_slot_and_item(node_id and nil or slot_name, node_id)
 	local ok_parse, item = pcall(function() return parse_item_raw(raw) end)
 	if not ok_parse or not item or not item.base then

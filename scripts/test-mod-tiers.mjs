@@ -141,6 +141,14 @@ const three = [0, 1, 2].map((i) => ({ text: String(i), x: 0, y: i, w: 1, h: 1 })
   same(read('9% increased Flosk Effect Duration').includes('a'), true, 'well: letra lida errado ainda acha');
 }
 same(wm.wellChoices(three, [{ slug: 'a', art: [], tiers: [mk(3, 10, 1), mk(2, 3, 0), mk(2, 3, 0.5)] }]).map((c) => c.option.text), ['2', '1', '0'], 'well: tier mais alto primeiro, depois a rolagem');
+{
+  // The value fits tier 1 of a short ladder and tier 2 of a longer one: both are shown.
+  const row = (en, fam, lvl) => ({ en, pt: '', fam, gen: 1, own: false, lvl });
+  const two = [{ slug: 'a', art: [], rows: [row('+(10—20) to Armour', 'f1', 1), row('+(1—9) to Armour', 'f2', 1), row('+(15—25) to Armour', 'f2', 20), row('+(30—40) to Armour', 'f2', 40)] }];
+  const opts = wm.wellOptions([L('+18 to Armour', 0, 0, 9, 9)]);
+  const info = wm.wellChoices(opts, wm.classFits(opts, two, 'en'))[0].info;
+  same([info.tier, info.tierMax], [1, 2], 'well: duas famílias servem, mostra os dois tiers');
+}
 const bow = [L('43% INCREASED CRITICAL HIT CHANCE', 945, 1049, 619, 31), L('10% INCREASED SPIRIT RESERVATION EFFICIENCY OF SKILLS', 790, 1211, 932, 28), L('GAIN 32 MANA PER ENEMY KILLED', 984, 1373, 544, 31)];
 const bOpts = wm.wellOptions(bow);
 const bFits = wm.classFits(bOpts, classes, 'en');
