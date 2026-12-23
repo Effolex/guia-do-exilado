@@ -40,7 +40,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Abrir o app durante a partida' },
       {
         t: 'p',
-        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, na **Comece aqui → Início**. Ao clicar de volta no jogo, o Guia some.',
+        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, em **Comece aqui → Todos os atalhos**. Ao clicar de volta no jogo, o Guia some.',
       },
       { t: 'h', text: 'Fechar e atualizar' },
       {
@@ -509,43 +509,6 @@ export const HELP_PT: HelpSection[] = [
         text: '**Dica:** a **Escala da interface** muda o tamanho da janela principal, e o **Tamanho geral dos overlays** muda todos os painéis do jogo de uma vez.',
       },
       { t: 'goto', label: 'Abrir Configurações', route: '/configuracoes' },
-    ],
-  },
-  {
-    id: 'problemas',
-    icon: 'info',
-    title: 'Problemas comuns',
-    short: 'Problemas comuns.',
-    intro: 'Se alguma coisa não estiver funcionando, veja abaixo as situações mais comuns e como resolver cada uma.',
-    blocks: [
-      {
-        t: 'faq',
-        items: [
-          {
-            q: 'Os atalhos não fazem nada',
-            a: 'Os atalhos só funcionam com o jogo aberto na tela. Se aparecer um **!** vermelho no topo do app, o jogo está aberto como administrador: abra o jogo normalmente ou abra o Guia também como administrador. Se outro programa usa a mesma tecla, troque-a em **Comece aqui → Início**.',
-          },
-          { q: 'Os painéis não aparecem por cima do jogo', a: 'Deixe o jogo em **janela** ou **tela cheia sem bordas**. Em tela cheia comum, o Windows não deixa nada aparecer por cima.' },
-          {
-            q: 'O rodapé não mostra "Acompanhando o jogo"',
-            a: 'Vá em **Configurações → Integrações** e escolha o arquivo Client.txt, que fica na pasta logs, dentro da pasta do jogo.',
-          },
-          {
-            q: 'O guia da campanha não avança',
-            a: 'O guia avança quando você entra na área de destino. Entre numa área mais à frente para ele se ajustar ou use **Próxima etapa**.',
-          },
-          { q: 'As buscas de Regex não encontram nada', a: 'Confira se o **idioma do jogo** nas Configurações é o mesmo que você usa no Path of Exile 2.' },
-          { q: 'O Upgrader não encontra o Path of Building 2', a: 'Indique a pasta do Path of Building 2 em **Configurações → Integrações**.' },
-          {
-            q: 'O jogo trava com o app aberto',
-            a: 'Ligue **Desativar aceleração por hardware** em **Configurações → Geral e interface** e reinicie o app.',
-          },
-          {
-            q: 'O Windows avisa "aplicativo não reconhecido"',
-            a: 'Esse aviso é comum em programas independentes. Clique em **Mais informações** e depois em **Executar assim mesmo**.',
-          },
-        ],
-      },
     ],
   },
 ];

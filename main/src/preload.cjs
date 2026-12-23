@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('exilado', {
     saveExport: (fileName, content) => ipcRenderer.invoke('export:save', { fileName, content }),
     openExports: () => ipcRenderer.invoke('shell:openExports'),
     openItemLog: () => ipcRenderer.invoke('shell:openItemLog'),
+    openDebugLog: () => ipcRenderer.invoke('shell:openDebugLog'),
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   },
   channel: {

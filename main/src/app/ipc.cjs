@@ -7,6 +7,7 @@ const { dlog } = require('./debug-log.cjs');
 const { sanitizeConfig, openExternalHttps } = require('./security.cjs');
 const { tr } = require('./lang.cjs');
 const { itemLogFile } = require('./item-log.cjs');
+const { revealDebugLog } = require('./support-log.cjs');
 const { applyZoom, hudSize, appZoom } = require('../windowing/zoom.cjs');
 const logSession = require('../host-files/log-session.cjs');
 const obsMirror = require('../server/obs-mirror.cjs');
@@ -207,6 +208,7 @@ function registerAppIpc() {
     else void shell.openPath(path.dirname(file));
     return true;
   });
+  ipcMain.handle('shell:openDebugLog', () => revealDebugLog(shared, logSession.hasLogFile()));
   ipcMain.handle('shell:openExternal', (_e, url) => {
     openExternalHttps(url);
     return true;

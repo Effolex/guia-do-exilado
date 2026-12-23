@@ -28,7 +28,7 @@ const ELECTRON_KEY = /^([A-Z0-9]|F([1-9]|1\d|2[0-4])|Space|Tab|Capslock|NumLock|
     [class.big]="big()"
     [class.empty]="!value()"
     readonly
-    [value]="waiting() ? ((refused() ? 'settings.hk.symbol' : 'help.hk.press') | t) : value() || ('settings.hk.none' | t)"
+    [value]="compact() ? (waiting() ? '…' : short()) : waiting() ? ((refused() ? 'settings.hk.symbol' : 'help.hk.press') | t) : value() || ('settings.hk.none' | t)"
     (focus)="setWaiting(true)"
     (blur)="setWaiting(false, $event)"
     (keydown)="capture($event)"
@@ -60,7 +60,7 @@ const ELECTRON_KEY = /^([A-Z0-9]|F([1-9]|1\d|2[0-4])|Space|Tab|Capslock|NumLock|
       color: var(--copper-2);
     }
     .hk {
-      width: 150px;
+      width: var(--hk-w, 150px);
       text-align: center;
       cursor: pointer;
       padding: 7px 10px;
@@ -101,6 +101,8 @@ export class HotkeyFieldComponent implements OnDestroy {
   readonly single = input(false);
   readonly big = input(false);
   readonly label = input('');
+  // Narrow field: arrows and symbols instead of key names. The width comes from --hk-w.
+  readonly compact = input(false);
   protected readonly waiting = signal(false);
   // The last key pressed was a symbol: the field asks for a letter or number instead.
   protected readonly refused = signal(false);
@@ -122,6 +124,7 @@ export class HotkeyFieldComponent implements OnDestroy {
     bridge.env.keyCapture(on);
   }
   protected readonly value = computed(() => this.cfg.config().hotkeys[this.name()]);
+  protected readonly short = computed(() => keyLabel(this.value()));
   // Keys inside an open overlay are read by that window, so the graphics card overlay cannot take them.
   protected readonly overlayClash = computed(() => !this.single() && !this.waiting() && isOverlayKey(this.value()));
 

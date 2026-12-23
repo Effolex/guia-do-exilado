@@ -5,15 +5,15 @@ import { registerHooks } from 'node:module';
 
 // The app imports TypeScript files without extension (also from the parent folder).
 registerHooks({
-  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
+  resolve: (spec, ctx, next) => (/^\.\.?\//.test(spec) && !/\.[cm]?[jt]s$/.test(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx)),
 });
 const web = '../renderer/src/web/';
 const tx = await import(web + 'help/help-text.ts');
 const hk = await import(web + 'ui/hotkey-state.ts');
 const { HELP_PT } = await import(web + 'help/help-content.pt.ts');
 const { HELP_EN } = await import(web + 'help/help-content.en.ts');
-const { HOTKEY_MOMENTS, TOP_HOTKEYS, hasConflict } = await import(web + 'help/help-hotkeys.ts');
-const { FIX_FLOWS, FIX_NODES } = await import(web + 'help/help-fix.ts');
+const { HOTKEY_COLUMNS, GAME_HOTKEYS, LISTED_HOTKEYS, TOP_HOTKEYS, hasConflict, hotkeyColumns } = await import(web + 'help/help-hotkeys.ts');
+const { FIX_FLOWS, FIX_NODES, flowTextKeys } = await import(web + 'help/help-fix.ts');
 const swap = await import(web + 'ui/hotkey-swap.ts');
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -36,7 +36,6 @@ same(tx.helpSegments('Press [[k:Ctrl+F]] then [[hk:regexMenu]].'), [
 ], 'teclas fixas e do jogador');
 same(tx.helpSegments(''), [], 'texto vazio');
 same(tx.plain('**A** [[k:Esc]] [[hk:omnikey]]', (id) => id.toUpperCase()), 'A Esc OMNIKEY', 'texto puro para a pesquisa');
-same(tx.blockText({ t: 'faq', items: [{ q: 'Q?', a: 'A.' }] }), 'Q? A.', 'texto de pergunta');
 same(tx.blockText({ t: 'goto', label: 'X', route: '/x' }), '', 'botão não entra na pesquisa');
 
 // Key state follows the feature switches.
@@ -86,16 +85,26 @@ const dict = (f) => new Set([...fs.readFileSync(path.join(root, 'renderer/src/we
 const pt = dict('pt-BR.ts');
 const en = dict('en.ts');
 const both = (k, msg) => ok(pt.has(k) && en.has(k), `${msg}: falta ${k} em ${pt.has(k) ? 'inglês' : 'português'}`);
-const listed = HOTKEY_MOMENTS.flatMap((m) => m.keys);
-same([...listed].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem no Início');
-ok(new Set(listed).size === listed.length, 'atalho repetido no Início');
-for (const id of TOP_HOTKEYS) ok(listed.includes(id), `mais usado ${id} fora da lista`);
+const groups = HOTKEY_COLUMNS.flat();
+const listed = [...TOP_HOTKEYS, ...groups.flatMap((g) => g.rows.flatMap((r) => r.keys))];
+same([...listed].sort(), [...hotkeyIds].sort(), 'todos os atalhos aparecem em Todos os atalhos');
+ok(new Set(listed).size === listed.length, 'atalho repetido em Todos os atalhos');
 for (const id of listed) both('help.hk.' + id, 'nome do atalho');
-for (const m of HOTKEY_MOMENTS) {
-  both('help.mo.' + m.id, 'grupo de atalhos');
-  // Keys read inside an overlay swap only among themselves (hotkey-swap groups).
-  for (const id of m.keys) ok((swap.hotkeyGroup(id) !== 'global') === !!m.single, `${id}: grupo de tecla única diferente do da troca`);
+for (const id of TOP_HOTKEYS) both('help.top.' + id, 'frase do cartão');
+ok(TOP_HOTKEYS.includes('priceLocked') && !TOP_HOTKEYS.includes('priceCheck'), 'o preço que fica aberto é o dos mais usados');
+for (const g of groups) {
+  both('help.mo.' + g.id, 'grupo de atalhos');
+  for (const row of g.rows) {
+    both(row.label, 'linha de atalho');
+    ok(row.keys.length === 1 || row.keys.length === 2, `${row.label}: uma ou duas teclas`);
+    // Keys read inside an overlay swap only among themselves (hotkey-swap groups).
+    for (const id of row.keys) ok((swap.hotkeyGroup(id) !== 'global') === !!g.single, `${id}: grupo de tecla única diferente do da troca`);
+  }
 }
+const shownKeys = (experimental) => hotkeyColumns(experimental).flat().flatMap((g) => g.rows.flatMap((r) => r.keys));
+ok(!shownKeys(false).includes('rewardsScan') && shownKeys(true).includes('rewardsScan'), 'atalho experimental só aparece com a função ligada');
+ok(!LISTED_HOTKEYS.includes('rewardsScan'), 'pesquisa não acha atalho experimental');
+ok(!GAME_HOTKEYS.some((id) => swap.hotkeyGroup(id) !== 'global'), '"Qual atalho?" não lista tecla de painel aberto');
 ok(hasConflict('ctrl+f8', ['Ctrl+F8']), 'conflito sem diferença de maiúsculas');
 ok(!hasConflict('', ['']), 'tecla vazia nunca é conflito');
 
@@ -118,13 +127,45 @@ for (const f of FIX_FLOWS) {
   ok(icons.includes(`${f.icon}:`), `ícone ${f.icon}`);
   walk(f.start);
 }
+for (const f of FIX_FLOWS) ok(flowTextKeys(f).every((k) => pt.has(k)) && flowTextKeys(f).length > 1, `${f.id}: textos da pesquisa`);
 same([...reach].sort(), Object.keys(FIX_NODES).sort(), 'toda pergunta é alcançável');
 for (const k of ['help.fix.keyOff', 'help.fix.keyUnset', 'help.fix.keyRefused', 'help.fix.keyOk', 'help.fix.goChange', 'help.fix.goContact']) both(k, 'resposta do atalho');
 for (const s of [...HELP_PT, ...HELP_EN]) ok(!!s.short, `${s.id}: sem frase curta`);
 
+// Links into the page: other screens open it by address.
+const { helpTarget, GAME_TOPICS } = await import(web + 'help/help-topics.ts');
+const target = (q) => helpTarget((k) => new URLSearchParams(q).get(k));
+same(target(''), { view: 'home' }, 'sem nada abre o começo');
+same(target('tab=inicio'), { view: 'home' }, 'endereço antigo abre o começo');
+same(target('v=keys'), { view: 'keys' }, 'todos os atalhos');
+same(target('v=fix&p=price'), { view: 'fix', flow: 'price' }, 'problema aberto');
+same(target('v=fix'), { view: 'fix', flow: '' }, 'lista de problemas');
+same(target('s=currency'), { view: 'topic', id: 'currency' }, 'assunto do jogo');
+same(target('s=' + HELP_PT[0].id), { view: 'topic', id: HELP_PT[0].id }, 'assunto do aplicativo');
+same(target('s=nada'), { view: 'home' }, 'assunto que não existe abre o começo');
+ok(!HELP_PT.some((s) => GAME_TOPICS.some((g) => g.id === s.id)), 'assunto do jogo e do aplicativo com o mesmo nome');
+for (const g of GAME_TOPICS) {
+  both('start2.topic.' + g.id, 'assunto do jogo');
+  both('help.game.' + g.id, 'frase do assunto');
+  ok(fs.existsSync(path.join(root, 'renderer/public', g.img)), `${g.id}: imagem ${g.img}`);
+}
+
+// Search.
+const { searchHelp } = await import(web + 'help/help-search.ts');
+const { PT_BR } = await import(web + 'i18n/pt-BR.ts');
+const search = (q) => searchHelp(q, { t: (k) => PT_BR[k] ?? k, hotkeys: { priceLocked: 'Ctrl+Alt+D', whiteboard: '' }, keyText: (id) => id, sections: HELP_PT });
+same(search('a'), [], 'uma letra não pesquisa');
+same(search('xyzxyz'), [], 'nada encontrado');
+ok(search('fica aberto').some((h) => h.key === 'priceLocked' && h.snippet === 'Ctrl+Alt+D'), 'acha atalho pelo nome');
+ok(search('ctrl+alt+d')[0]?.key === 'priceLocked', 'acha atalho pela tecla');
+ok(search('divine').some((h) => h.topic === 'currency'), 'acha moeda');
+ok(search('ascendencia').some((h) => h.topic === 'classes'), 'acha sem acento');
+ok(search('client.txt').some((h) => h.flow === 'campaign'), 'acha a resposta de um problema');
+ok(search('aceleracao').some((h) => h.flow === 'freeze'), 'acha o problema de travamento');
+
 // Screen fixes from the 21/12 tests.
-const helpHtml = fs.readFileSync(path.join(root, 'renderer/src/web/help/help.component.html'), 'utf8');
-ok(!helpHtml.includes('{{ s.intro }}'), 'introdução das telas mostra **negrito** como texto');
+const articleHtml = fs.readFileSync(path.join(root, 'renderer/src/web/help/help-article.component.html'), 'utf8');
+ok(!/\{\{ (section\(\)|s)\.intro \}\}/.test(articleHtml), 'introdução das telas mostra **negrito** como texto');
 for (const s of [...HELP_PT, ...HELP_EN].filter((x) => x.id === 'castelos')) ok(!/Configurações|Settings/.test(s.intro), 'Castelos: botão não fica mais ao lado das Configurações');
 const { isMacroCommand } = await import(web + 'macros/macro-icons.ts');
 same(['/', '/ ', 'exit', '/exit', ' /dnd '].map(isMacroCommand), [false, false, false, true, true], 'comando de macro precisa de algo depois da barra');

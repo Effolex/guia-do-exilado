@@ -40,7 +40,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Open the app during a run' },
       {
         t: 'p',
-        text: 'With the game in focus, **hold** [[hk:guideHold]]. The Guide shows up on top of the game without pausing it. A quick tap on the key still works normally in the game. If you prefer a key you just press, pick one in **Open the Guide**, under **Start here → Start**. Clicking back on the game hides the Guide.',
+        text: 'With the game in focus, **hold** [[hk:guideHold]]. The Guide shows up on top of the game without pausing it. A quick tap on the key still works normally in the game. If you prefer a key you just press, pick one in **Open the Guide**, under **Start here → All hotkeys**. Clicking back on the game hides the Guide.',
       },
       { t: 'h', text: 'Closing and updating' },
       {
@@ -509,43 +509,6 @@ export const HELP_EN: HelpSection[] = [
         text: '**Tip:** **Interface scale** changes the size of the main window, and **General overlay size** changes every in-game panel at once.',
       },
       { t: 'goto', label: 'Open Settings', route: '/configuracoes' },
-    ],
-  },
-  {
-    id: 'problemas',
-    icon: 'info',
-    title: 'Common problems',
-    short: 'Common problems.',
-    intro: 'If something is not working, check the most common situations below and how to fix each one.',
-    blocks: [
-      {
-        t: 'faq',
-        items: [
-          {
-            q: 'The hotkeys do nothing',
-            a: 'The hotkeys only work with the game open on screen. If a red **!** shows at the top of the app, the game is running as administrator: open the game normally or open the Guide as administrator too. If another program uses the same key, change it in **Start here → Start**.',
-          },
-          { q: 'The panels do not show on top of the game', a: 'Set the game to **windowed** or **borderless fullscreen**. In regular fullscreen, Windows does not let anything show on top.' },
-          {
-            q: 'The footer does not show "Following your game"',
-            a: 'Go to **Settings → Integrations** and pick the Client.txt file, which is in the logs folder inside the game folder.',
-          },
-          {
-            q: 'The campaign guide does not move forward',
-            a: 'The guide moves forward when you enter the destination area. Enter an area further ahead so it can catch up, or use **Next step**.',
-          },
-          { q: 'Regex searches find nothing', a: 'Check that the **game language** in Settings is the same one you use in Path of Exile 2.' },
-          { q: 'The Upgrader does not find Path of Building 2', a: 'Point to the Path of Building 2 folder in **Settings → Integrations**.' },
-          {
-            q: 'The game freezes with the app open',
-            a: 'Turn on **Turn off hardware acceleration** in **Settings → General & interface** and restart the app.',
-          },
-          {
-            q: 'Windows warns about an "unrecognized app"',
-            a: 'This warning is common with independent programs. Click **More info** and then **Run anyway**.',
-          },
-        ],
-      },
     ],
   },
 ];

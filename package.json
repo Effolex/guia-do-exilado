@@ -63,6 +63,7 @@
     "test:runes": "node --no-warnings scripts/test-runes.mjs",
     "test:mod-tiers": "node --no-warnings scripts/test-mod-tiers.mjs",
     "test:rewards-scan": "node --no-warnings scripts/test-rewards-scan.mjs",
+    "test:support-log": "node --no-warnings scripts/test-support-log.mjs",
     "test:help": "node --no-warnings scripts/test-help.mjs",
     "test:log-paths": "node --no-warnings scripts/test-log-paths.mjs",
     "test:hotkeys": "node --no-warnings scripts/test-hotkey-swap.mjs",

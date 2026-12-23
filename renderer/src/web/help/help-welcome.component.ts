@@ -97,5 +97,5 @@ export class HelpWelcomeComponent {
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>('.go')?.focus());
   }
-  protected readonly priceKey = computed(() => hotkeyState(this.cfg.config(), 'priceCheck').keys || '—');
+  protected readonly priceKey = computed(() => hotkeyState(this.cfg.config(), 'priceLocked').keys || '—');
 }

@@ -805,6 +805,8 @@ export interface ExiladoBridge {
     saveExport(fileName: string, content: string): Promise<string>;
     openExports(): Promise<string>;
     openItemLog(): Promise<boolean>;
+    // Writes the support details in debug.log and opens its folder; false when the file is not there.
+    openDebugLog(): Promise<boolean>;
     openExternal(url: string): Promise<boolean>;
   };
   channel: {

@@ -160,6 +160,7 @@ let hotkeySeenAt = 0;
 function setGameElevated(value) {
   if (value === gameElevated) return;
   gameElevated = value;
+  shared.gameElevated = value;
   dlog('jogo como administrador', { elevado: value });
 }
 
