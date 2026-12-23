@@ -1,7 +1,7 @@
 // Side menu: every screen is always visible, under its group's caption.
-type NavGroupId = 'featured' | 'progress' | 'items' | 'market' | 'tools';
+type NavGroupId = 'featured' | 'progress' | 'items' | 'general' | 'tools';
 // Featured entries carry their own colour.
-type NavTone = 'war' | 'market' | 'help';
+type NavTone = 'war' | 'market' | 'help' | 'gear';
 
 export interface NavLink {
   readonly path: string;
@@ -33,7 +33,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { path: '/ajuda', icon: 'help', label: 'nav.help', tone: 'help' },
       { path: CASTLES, icon: 'castle', label: 'nav.castles', tone: 'war' },
+      { path: '/upgrader', icon: 'gem', label: 'nav.upgrader', tone: 'gear' },
       { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine', 'history'], icon: 'scale', label: 'nav.group.services', tone: 'market' },
+      { path: '/economia', icon: 'coins', label: 'nav.economy', tone: 'market' },
       { path: '/patrimonio', icon: 'bag', label: 'nav.patrimony', tone: 'market' },
     ],
   },
@@ -54,23 +56,23 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { path: '/regex', icon: 'search', label: 'nav.regex' },
       { path: '/filtro', icon: 'layers', label: 'nav.lootfilter' },
-      { path: '/upgrader', icon: 'gem', label: 'nav.upgrader' },
       { path: TOOLS, tab: 'craft', icon: 'hammer', label: 'nav.craft' },
       { path: TOOLS, tab: 'anoints', icon: 'drop', label: 'anoints.title' },
     ],
   },
   {
-    id: 'market',
-    label: 'nav.group.market',
+    id: 'general',
+    label: 'nav.group.general',
     links: [
-      { path: '/economia', icon: 'coins', label: 'nav.economy' },
-      { path: TOOLS, tab: 'live', icon: 'bell', label: 'live.title' },
+      { path: '/historico-mapas', icon: 'compass', label: 'nav.mapHistory' },
+      { path: '/sessoes', icon: 'clock', label: 'nav.sessions' },
     ],
   },
   {
     id: 'tools',
     label: 'nav.group.tools',
     links: [
+      { path: TOOLS, tab: 'live', icon: 'bell', label: 'live.title' },
       { path: TOOLS, tab: 'macros', icon: 'keyboard', label: 'tools.tab.macros' },
       { path: TOOLS, tab: 'alarm', icon: 'timer', label: 'tools.tab.alarm' },
       { path: TOOLS, tab: 'notes', icon: 'edit', label: 'tools.tab.notes' },

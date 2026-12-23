@@ -181,10 +181,10 @@ export const HELP_EN: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'What you mark is kept in profiles. The three dots let you create others, for example one for each build or for each farming strategy.' },
-      { t: 'h', text: 'History' },
+      { t: 'h', text: 'Map history and Sessions' },
       {
         t: 'p',
-        text: 'Guia do Exilado keeps track of every map you run. Pick a map from the list to see its layout, its boss and how your runs went: how many times you ran it, the average time, the best time and how many runs had a death.',
+        text: 'Both screens are in the side menu, under **General**. Guia do Exilado keeps track of every map you run. In **Map history**, pick a map from the list to see its layout, its boss and how your runs went: how many times you ran it, the average time, the best time and how many runs had a death. In **Sessions**, you see how each time you played went.',
       },
       { t: 'h', text: 'Waystone panel' },
       {
@@ -456,7 +456,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'sliders',
     title: 'Tools',
     short: 'Small everyday tools.',
-    intro: 'Smaller features that help with everyday play. They live in the side menu: Craft and Instill in **Items**; Economy and Live search in **Market**; Macros, Alarms, Notes and Class wheel in **Tools**.',
+    intro: 'Smaller features that help with everyday play. They live in the side menu: Economy in **Featured**; Craft and Instill in **Items**; Live search, Macros, Alarms, Notes and Class wheel in **Tools**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {

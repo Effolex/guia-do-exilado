@@ -47,7 +47,7 @@ export class SessionTrackerService {
   readonly current = signal<MapSession | null>(null);
   // End-of-session card in the main window.
   readonly recap = signal<MapSession | null>(null);
-  // "See details": the Sessions tab opens on this session.
+  // "See details": the Sessions screen opens on this session.
   readonly openRequest = signal<string | null>(null);
   readonly lastCsv = signal<string | null>(null);
   readonly csvFailed = signal(false);
@@ -236,7 +236,7 @@ export class SessionTrackerService {
       const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
       if (!raw || typeof raw !== 'object') return { list: [], open: null };
       const r = raw as Partial<Stored>;
-      // A damaged value must not stop the tab from opening.
+      // A damaged value must not stop the screen from opening.
       const list = Array.isArray(r.list) ? r.list.filter(isSession).map(normalizeSession) : [];
       const open = isSession(r.open) ? normalizeSession(r.open) : null;
       return { list, open };

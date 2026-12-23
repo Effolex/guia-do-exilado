@@ -65,7 +65,7 @@ export class ShellComponent {
   // Injected here so alarms keep counting and ringing without opening the tab.
   private readonly tools = inject(ToolsService);
   private readonly widgetSync = inject(WidgetSyncService);
-  // Records map runs even without opening the tab.
+  // Records map runs even without opening the Map history screen.
   private readonly mapTracker = inject(MapTrackerService);
   protected readonly lootfilterNotice = inject(LootfilterNoticeService);
   // The Castles entry shows only while the league has a castle war.

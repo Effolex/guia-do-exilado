@@ -1,21 +1,5 @@
-<div class="shell" [class.fit]="state.view() === 'search'">
-  <app-page-head class="tabs" [tabs]="views" [active]="state.view()" (select)="state.view.set($any($event))" />
-
-  @switch (state.view()) {
-    @case ('atlas') {
-      <div class="page"><app-atlas /></div>
-    }
-    @case ('sessions') {
-      <div class="page"><app-sessions /></div>
-    }
-    @default {
-      <div class="search">
-        @if (state.editing()) {
-          <app-maps-editor />
-        } @else {
-          <app-maps-home />
-        }
-      </div>
-    }
-  }
-</div>
+@if (state.editing()) {
+  <app-maps-editor />
+} @else {
+  <app-maps-home />
+}

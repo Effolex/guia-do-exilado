@@ -181,10 +181,10 @@ export const HELP_PT: HelpSection[] = [
         ],
       },
       { t: 'p', text: 'O que você marca fica guardado em perfis. Nos três pontinhos dá para criar outros, por exemplo um para cada build ou para cada estratégia de farm.' },
-      { t: 'h', text: 'Histórico' },
+      { t: 'h', text: 'Histórico de mapas e Sessões' },
       {
         t: 'p',
-        text: 'O Guia do Exilado anota cada mapa que você faz. Escolha um mapa da lista para ver o layout, o chefe e como foram as suas passadas: quantas vezes você fez, o tempo médio, o melhor tempo e em quantas você morreu.',
+        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, escolha um mapa da lista para ver o layout, o chefe e como foram as suas passadas: quantas vezes você fez, o tempo médio, o melhor tempo e em quantas você morreu. Em **Sessões**, você vê como foi cada vez que jogou.',
       },
       { t: 'h', text: 'Painel do Waystone' },
       {
@@ -456,7 +456,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'sliders',
     title: 'Ferramentas',
     short: 'Funções menores do dia a dia.',
-    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Craft e Instill em **Itens**; Economia e Busca ao vivo em **Mercado**; Macros, Alarmes, Notas e Roleta de classe em **Ferramentas**.',
+    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Economia em **Em destaque**; Craft e Instill em **Itens**; Busca ao vivo, Macros, Alarmes, Notas e Roleta de classe em **Ferramentas**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {

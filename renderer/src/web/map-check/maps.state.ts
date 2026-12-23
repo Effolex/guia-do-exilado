@@ -9,7 +9,6 @@ import type { MapModType } from './map-mods-pt';
 import { MapInfoService } from './map-info.service';
 import { type MapMark, inSearch } from './map-verdict';
 
-export type View = 'search' | 'atlas' | 'sessions';
 export type MarkKind = Exclude<MapMark, ''>;
 
 export interface TextPart {
@@ -46,7 +45,6 @@ export class MapsState {
   private readonly i18n = inject(I18n);
   private readonly regex = inject(RegexState);
 
-  readonly view = signal<View>((/[?&]tab=(atlas|sessions)/.exec(location.hash)?.[1] as View) ?? 'search');
   readonly editing = signal(false);
   readonly moreOpen = signal(false);
   // The regex text on the entry screen, hidden until the magnifier is used.

@@ -2,26 +2,3 @@
   display: block;
   height: 100%;
 }
-
-.shell {
-  display: flex;
-  flex-direction: column;
-}
-.shell.fit {
-  height: 100%;
-}
-
-.tabs {
-  padding: 10px var(--page-x) 0;
-}
-
-.page {
-  padding: 0 var(--page-x) 40px;
-}
-
-.search {
-  flex: 1;
-  min-height: 0;
-  // The screens bring their own margin.
-  margin-top: calc(-1 * var(--space-md));
-}

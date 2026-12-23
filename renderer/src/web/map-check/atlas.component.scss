@@ -1,5 +1,6 @@
 :host {
   display: block;
+  padding: var(--space-lg) var(--page-x) 40px;
 }
 .muted {
   color: var(--muted);
@@ -11,7 +12,6 @@
   display: grid;
   grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
   gap: 22px;
-  padding: 6px 0 24px;
 }
 .list {
   display: flex;

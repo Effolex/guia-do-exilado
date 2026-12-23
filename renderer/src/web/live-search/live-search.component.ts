@@ -23,7 +23,7 @@ interface TipView {
   anchor: { left: number; right: number; top: number };
 }
 
-// Mercado › Busca ao vivo. Browser test: #/ferramentas?tab=live&demo=1.
+// Tools › Live search. Browser test: #/ferramentas?tab=live&demo=1.
 @Component({
   selector: 'app-live-search',
   imports: [BusyDirective, ClickOutsideDirective, FormsModule, TPipe, IconComponent, ItemBoxComponent],

@@ -51,6 +51,8 @@ export const routes: Routes = [
       { path: 'campanha', loadComponent: () => import('./leveling/campaign.component').then((m) => m.CampaignComponent) },
       { path: 'atos', redirectTo: 'campanha' },
       { path: 'mapas', redirectTo: () => inject(Router).parseUrl('/regex?type=maps') },
+      { path: 'historico-mapas', loadComponent: () => import('./map-check/atlas.component').then((m) => m.AtlasComponent) },
+      { path: 'sessoes', loadComponent: () => import('./map-check/sessions.component').then((m) => m.SessionsComponent) },
       { path: 'guias', loadComponent: () => import('./guides/guides.component').then((m) => m.GuidesComponent) },
       {
         path: 'builds',
