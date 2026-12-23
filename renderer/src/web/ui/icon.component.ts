@@ -122,7 +122,7 @@ const PATHS: Record<string, string> = {
 @Component({
   selector: 'app-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" [attr.fill]="filled() ? 'currentColor' : 'none'" stroke="currentColor"
     [attr.stroke-width]="stroke()" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="d()" /></svg>`,
   styles: ':host{display:inline-flex;line-height:0}',
 })
@@ -130,5 +130,6 @@ export class IconComponent {
   readonly name = input.required<string>();
   readonly size = input(20);
   readonly stroke = input(1.6);
+  readonly filled = input(false);
   protected readonly d = computed(() => PATHS[this.name()] ?? '');
 }

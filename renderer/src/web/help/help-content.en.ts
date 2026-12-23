@@ -125,7 +125,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           '**Create search**: pick what you want to find. The **Your search** panel shows what you marked, the ready Regex and the buttons to copy and save.',
-          '**My searches**: all your searches in one place, with **Copy**, **Trade** and **Edit**. The star adds the search to the quick menu ([[hk:regexMenu]]). Below are the vendor **Ready-made searches** for the campaign.',
+          '**My searches**: all your searches, split by category. Click one to copy it. The magnifier shows what it looks for, the star adds it to the quick menu ([[hk:regexMenu]]), and the three dots have **Edit**, **Rename** and **Delete**. Below are the vendor **Ready-made searches** for the campaign.',
         ],
       },
       { t: 'h', text: 'Tablets, Relics and Item bases' },
@@ -135,7 +135,7 @@ export const HELP_EN: HelpSection[] = [
       },
       {
         t: 'p',
-        text: 'The same search works for the stash and for trade: **Copy regex** takes it to the game and **Open on Trade** opens the site with the same choices.',
+        text: 'The same search works for the stash and for trade: **Copy** takes it to the game and **Trade** opens the site with the same choices.',
       },
       { t: 'h', text: 'Quick menu' },
       {

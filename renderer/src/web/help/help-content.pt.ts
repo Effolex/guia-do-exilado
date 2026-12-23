@@ -125,7 +125,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           '**Criar busca**: escolha o que você quer encontrar. O painel **Sua busca** mostra o que foi marcado, o Regex pronto e os botões para copiar e salvar.',
-          '**Minhas buscas**: todas as suas buscas num lugar só, com **Copiar**, **Trade** e **Editar**. A estrela coloca a busca no menu rápido ([[hk:regexMenu]]). Embaixo ficam as **Buscas prontas** do vendedor, para a campanha.',
+          '**Minhas buscas**: todas as suas buscas separadas por categoria. Clique em uma para copiar. A lupa mostra o que ela procura, a estrela coloca a busca no menu rápido ([[hk:regexMenu]]) e os três pontinhos têm **Editar**, **Renomear** e **Excluir**. Embaixo ficam as **Buscas prontas** do vendedor, para a campanha.',
         ],
       },
       { t: 'h', text: 'Tablets, Relics e Bases de itens' },
@@ -135,7 +135,7 @@ export const HELP_PT: HelpSection[] = [
       },
       {
         t: 'p',
-        text: 'A mesma busca serve para o baú e para o trade: **Copiar regex** leva para o jogo e **Abrir no Trade** abre o site com as mesmas escolhas.',
+        text: 'A mesma busca serve para o baú e para o trade: **Copiar** leva para o jogo e **Trade** abre o site com as mesmas escolhas.',
       },
       { t: 'h', text: 'Menu rápido' },
       {

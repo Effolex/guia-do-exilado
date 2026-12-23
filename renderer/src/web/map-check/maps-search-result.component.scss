@@ -91,8 +91,24 @@
   grid-column: 1;
 }
 
-.result .copy {
+.result .acts {
   grid-column: 2;
   grid-row: 1 / span 3;
   align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acts input {
+  width: 17rem;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: var(--fs-sm);
+}
+
+.acts .sq {
+  justify-content: center;
+  width: 2.5rem;
+  padding: 9px 0;
 }

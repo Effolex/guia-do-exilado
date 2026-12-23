@@ -1,12 +1,15 @@
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 
 export interface SelectOption {
   value: string | number;
   label: string;
   image?: string;
 }
+
+// Gap kept from the window edge.
+const EDGE = 8;
 
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
@@ -140,6 +143,8 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
     .panel {
       position: fixed;
       z-index: 10000;
+      box-sizing: border-box;
+      max-width: calc(100vw - 16px);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -233,6 +238,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
 })
 export class SelectComponent {
   private host = inject(ElementRef<HTMLElement>);
+  private injector = inject(Injector);
 
   readonly options = input<SelectOption[]>([]);
   readonly value = input<string | number | null>(null);
@@ -288,8 +294,18 @@ export class SelectComponent {
     const idx = this.sorted().findIndex((o) => o.value === this.value());
     this.active.set(Math.max(0, idx));
     this.open.set(true);
+    // The list can be wider than its button: its real width is known only after it shows.
+    afterNextRender(() => this.keepInside(), { injector: this.injector });
     if (this.searchable()) setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.srch input')?.focus());
     setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector('li.hl')?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  private keepInside(): void {
+    const w = (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.panel')?.offsetWidth ?? 0;
+    const p = this.pos();
+    if (p.left + w <= window.innerWidth - EDGE) return;
+    const right = Math.min(p.left + p.width, window.innerWidth - EDGE);
+    this.pos.set({ ...p, left: Math.max(EDGE, right - w) });
   }
 
   private close(): void {

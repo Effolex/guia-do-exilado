@@ -92,4 +92,15 @@ assert.equal(modifiersPage(shield('Crest Shields', ['Armour', 'Energy Shield']))
 assert.equal(modifiersPage(shield('Tower Shields', ['Armour'])), 'Tower_Shields_str');
 assert.equal(modifiersPage(shield('Shields', ['Armour'])), 'Shields_str');
 
+// Every class shows a real item picture that ships with the app (Claws has no base in the game data yet).
+const { CLASS_ITEM } = await import('../renderer/src/web/stash-search/regex.ts');
+const { readFileSync, existsSync } = await import('node:fs');
+const publicDir = new URL('../renderer/public/', import.meta.url);
+const iconNames = (file) => JSON.parse(readFileSync(new URL(`data/${file}`, publicDir), 'utf8')).names;
+const art = { ...iconNames('equipment-icons.json'), ...iconNames('base-icons.json') };
+for (const { id } of options.filter((o) => o.id !== 'claws')) {
+  const file = art[CLASS_ITEM[id]?.toLowerCase()];
+  assert.ok(file && existsSync(new URL(file, publicDir)), `${id}: imagem de "${CLASS_ITEM[id]}"`);
+}
+
 console.log('ok (classes do Vendedor e escudos da 1.0)');

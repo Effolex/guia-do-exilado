@@ -24,9 +24,14 @@
     <p class="muted">{{ 'map.regex.hint' | t }}</p>
   }
 
-  <button class="btn primary copy" (click)="copySearch()" [disabled]="!s.text">
-    <app-icon name="copy" [size]="18" /> {{ 'mp.q.copy' | t }}
-  </button>
+  <div class="acts">
+    <input [placeholder]="state.suggestedName() || ('regex.saved.name' | t)" [value]="state.saveName()" (input)="state.saveName.set($any($event.target).value)" (keydown.enter)="state.saveSearch(false)" maxlength="80" [attr.aria-label]="'regex.s.name' | t" />
+    <button class="btn primary copy" (click)="copySearch()" [disabled]="!s.text">
+      <app-icon name="copy" [size]="18" /> {{ 'mp.q.copy' | t }}
+    </button>
+    <button class="btn sq" (click)="state.saveSearch(false)" [disabled]="!s.text" [title]="'rxb.save' | t" [attr.aria-label]="'rxb.save' | t"><app-icon name="bookmark" [size]="17" /></button>
+    <button class="btn sq" (click)="state.saveSearch(true)" [disabled]="!s.text" [title]="'rxb.saveF6' | t" [attr.aria-label]="'rxb.saveF6' | t"><app-icon name="star" [size]="17" /></button>
+  </div>
   @if (s.text && (s.noToken.length || s.cut.length) && !state.regexOpen()) {
     <p class="muted warn">{{ 'map.regex.skipped' | t: { list: modLabels([...s.noToken, ...s.cut]).join(', ') } }}</p>
   }

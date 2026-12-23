@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
+import { libGroup } from '../stash-search/regex-library-cards';
 import { SelectOption } from '../ui/select.component';
 import { MapInfoService, rankOfSkulls, skullsOf } from './map-info.service';
 import { MapModType } from './map-mods-pt';
@@ -103,6 +104,34 @@ export class MapsState {
   });
 
   readonly regexOpen = signal(false);
+
+  readonly saveName = signal('');
+
+  readonly suggestedName = computed(() => {
+    const o = this.sOpt();
+    const mi = this.cfg.config().mapInfo;
+    const parts = [
+      o.avoid ? this.i18n.t('mp.q.name.avoid', { name: this.profileLabel(mi.profile || 'Padrão') }) : '',
+      o.find ? this.i18n.t('mp.q.name.find', { name: mi.farmProfile || 'Currency' }) : '',
+    ];
+    return parts.filter(Boolean).join(' · ').slice(0, 80);
+  });
+
+  // The same text is never saved twice: saving it again renames it or gives it the star.
+  saveSearch(fav: boolean): void {
+    const text = this.search().text;
+    if (!text) return;
+    const typed = this.saveName().trim().slice(0, 80);
+    this.cfg.update((c) => {
+      const old = c.regex.saved.find((s) => libGroup(s) === 'map' && s.variants[0] === text);
+      const saved = old
+        ? c.regex.saved.map((s) => (s === old ? { ...s, kind: 'map' as const, name: typed || s.name, fav: fav || !!s.fav } : s))
+        : [{ id: crypto.randomUUID(), kind: 'map' as const, name: typed || this.suggestedName(), category: this.i18n.t('regex.cat.maps'), variants: [text], fav }, ...c.regex.saved];
+      return { ...c, regex: { ...c.regex, saved } };
+    });
+    this.saveName.set('');
+    this.flash(this.i18n.t('rxl.savedOk'));
+  }
 
   private loadOpts(): SearchOpts {
     try {

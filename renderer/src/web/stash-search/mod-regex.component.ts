@@ -11,24 +11,15 @@ import { possibleLines, rarityOptions, selectionSearch, needsBothSides } from '.
 import { ModKind, ModRegexStore, ModSelection, emptySelection } from './mod-regex.store';
 import { ModTradeService } from './mod-trade.service';
 import { BASE_CLASSES, BASE_CLASS_IDS } from './base-classes';
-import { PanelChip, PanelDone, PanelNeedChange, RegexSearchPanelComponent } from './regex-search-panel.component';
+import { RegexItemPicComponent } from './regex-item-pic.component';
+import { PanelChip, PanelDone, PanelNeedChange, PanelNumber, PanelNumberChange, PanelPic, PanelRarity, RegexSearchPanelComponent } from './regex-search-panel.component';
 import { RegexState } from './regex.state';
 
 const ATTRS = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int'];
 const MAX_USES = 20;
+const MAX_LEVEL = 100;
 const FLASH_MS = 1800;
 const NOTE_MS = 10000;
-
-const TABLET_COLORS: Record<string, string> = {
-  abyss: '#7d4fb8',
-  breach: '#c450c4',
-  delirium: '#a8a8b8',
-  expedition: '#5aa0c8',
-  irradiated: '#d4c04a',
-  overseer: '#c86a3c',
-  ritual: '#c83c3c',
-  temple: '#4ab89a',
-};
 
 interface ModRow {
   line: StatLine;
@@ -48,10 +39,10 @@ interface ModGroup {
 // The Create screen of Tablets, Relics and Bases: picks on the left, modifiers in the middle, the search on the right.
 @Component({
   selector: 'app-mod-regex',
-  imports: [TPipe, IconComponent, SelectComponent, RegexSearchPanelComponent],
+  imports: [TPipe, IconComponent, RegexItemPicComponent, SelectComponent, RegexSearchPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mod-regex.component.html',
-  styleUrls: ['./regex-create.scss', './mod-regex.component.scss'],
+  styleUrls: ['./regex-create.scss', './regex-picks.scss', './mod-regex.component.scss'],
 })
 export class ModRegexComponent {
   readonly kind = input.required<ModKind>();
@@ -92,7 +83,6 @@ export class ModRegexComponent {
   protected readonly classOptions = computed<SelectOption[]>(() =>
     BASE_CLASSES.map((c) => ({ value: c.id, label: this.lang() === 'pt' ? c.pt : c.en })),
   );
-  protected readonly rarities = computed(() => rarityOptions(this.kind()));
   protected readonly baseIcon = computed(() => (this.kind() === 'base' ? CLASS_ICON[this.sel().cls] || 'bag' : this.kind() === 'tablet' ? 'layers' : 'gem'));
 
   protected name(o: { en: string; pt: string }): string {
@@ -103,10 +93,6 @@ export class ModRegexComponent {
     return this.name(b)
       .replace(/^Relíquia: |^Tábua (de |do |da )?| (Tablet|Relic)$/g, '')
       .replace(/^./, (c) => c.toUpperCase());
-  }
-
-  protected typeColor(b: RegexBase): string {
-    return TABLET_COLORS[b.sub] ?? 'var(--copper)';
   }
 
   // --- left zone ---
@@ -151,14 +137,6 @@ export class ModRegexComponent {
   protected toggleRarity(id: string): void {
     const list = this.sel().rarity;
     this.state.patch(this.kind(), { rarity: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] });
-  }
-
-  protected stepUses(d: number): void {
-    this.state.patch(this.kind(), { minUses: Math.max(0, Math.min(MAX_USES, this.sel().minUses + d)) });
-  }
-
-  protected setItemLevel(value: string): void {
-    this.state.patch(this.kind(), { minItemLevel: this.num(value, 100) });
   }
 
   // Back to the class's own list: picks from other equipment would stay hidden in the search, so they go.
@@ -217,7 +195,7 @@ export class ModRegexComponent {
     const chosen = this.chosenBases();
     const perType = (chosen.length ? chosen : bases).map((b) => {
       const name = this.typeName(b);
-      return { id: b.sub, label: name, note: '', icon: 'diamond', rows: list.filter((l) => !everywhere(l) && l.subs.includes(b.sub)).map((l) => this.row(l, name)) };
+      return { id: b.sub, label: name, note: '', icon: 'diamond', rows: list.filter((l) => !everywhere(l) && l.subs.includes(b.sub)).map((l) => this.row(l)) };
     });
     return [shared, ...perType].filter((g) => g.rows.length);
   }
@@ -323,26 +301,38 @@ export class ModRegexComponent {
     const keys = new Set(this.possible().map((l) => l.key));
     return [
       ...this.chosenBases().map((b): PanelChip => ({ id: `b:${b.en}`, name: base ? this.name(b) : this.typeName(b), state: 'base' })),
-      ...this.rarities().filter((r) => s.rarity.includes(r.id)).map((r): PanelChip => ({ id: `r:${r.id}`, name: this.name(r), state: 'base' })),
-      ...(s.minUses ? [{ id: 'uses', name: this.i18n.t('regex.sum.uses', { n: s.minUses }), state: 'base' } as PanelChip] : []),
-      ...(s.minItemLevel ? [{ id: 'ilvl', name: this.i18n.t('regex.explain.ilvl', { n: s.minItemLevel }), state: 'base' } as PanelChip] : []),
       ...Object.keys(s.mods).filter((k) => keys.has(k)).map((k): PanelChip => ({ id: `m:${k}`, name: this.keyName(k), state: 'want', min: s.mods[k] })),
       ...s.avoid.filter((k) => keys.has(k)).map((k): PanelChip => ({ id: `m:${k}`, name: this.keyName(k), state: 'avoid' })),
     ];
   });
+
+  protected readonly pics = computed<PanelPic[]>(() => this.chosenBases().map((b) => ({ id: b.en, item: b.en, icon: this.baseIcon() })));
+
+  protected readonly panelRarities = computed<PanelRarity[]>(() =>
+    rarityOptions(this.kind()).map((r) => ({ id: r.id, name: this.name(r), on: this.sel().rarity.includes(r.id) })),
+  );
+
+  protected readonly numbers = computed<PanelNumber[]>(() => {
+    const s = this.sel();
+    if (this.kind() === 'tablet') return [{ id: 'uses', label: this.i18n.t('regex.mod.uses'), value: s.minUses, max: MAX_USES }];
+    if (this.kind() === 'base') return [{ id: 'ilvl', label: this.i18n.t('regex.vendor.minIlvl'), value: s.minItemLevel, max: MAX_LEVEL }];
+    return [];
+  });
+
+  protected setNumber(e: PanelNumberChange): void {
+    this.state.patch(this.kind(), e.id === 'uses' ? { minUses: e.value } : { minItemLevel: e.value });
+  }
 
   protected removeChip(id: string): void {
     const [type, ...rest] = id.split(':');
     const key = rest.join(':');
     const s = this.sel();
     if (type === 'b') this.toggleBase(key);
-    else if (type === 'r') this.toggleRarity(key);
     else if (type === 'm') {
       const mods = { ...s.mods };
       delete mods[key];
       this.state.patch(this.kind(), { mods, avoid: s.avoid.filter((k) => k !== key) });
-    } else if (id === 'uses') this.state.patch(this.kind(), { minUses: 0 });
-    else if (id === 'ilvl') this.state.patch(this.kind(), { minItemLevel: 0 });
+    }
   }
 
   protected setNeed(e: PanelNeedChange): void {
