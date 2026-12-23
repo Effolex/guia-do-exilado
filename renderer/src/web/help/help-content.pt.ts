@@ -472,7 +472,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Instill' },
       {
         t: 'p',
-        text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Depois, clique numa passiva para buscá-la no jogo.',
+        text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Em **Todas** você vê também o que falta para as outras. **Buscar no jogo** acha a passiva para você.',
       },
       { t: 'h', text: 'Alarmes e Notas' },
       {

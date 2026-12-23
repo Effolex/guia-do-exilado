@@ -472,7 +472,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Instill' },
       {
         t: 'p',
-        text: 'Shows which passives you can make with your emotions. Type how many you have or hover over a stack in the game and press [[hk:omnikey]]. Then click a passive to search for it in the game.',
+        text: 'Shows which passives you can make with your emotions. Type how many you have or hover over a stack in the game and press [[hk:omnikey]]. **All** also shows what is missing for the others. **Find in game** finds the passive for you.',
       },
       { t: 'h', text: 'Alarms and Notes' },
       {

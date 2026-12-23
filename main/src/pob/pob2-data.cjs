@@ -213,7 +213,7 @@ function treeJson(pobPath, version) {
 function recipesOf(tree) {
   return Object.values(tree.nodes || {})
     .filter((n) => n && Array.isArray(n.recipe) && n.recipe.length === 3)
-    .map((n) => ({ id: Number(n.skill), name: n.name || '', stats: Array.isArray(n.stats) ? n.stats.map(String) : [], recipe: n.recipe.map(String) }))
+    .map((n) => ({ id: Number(n.skill), name: n.name || '', stats: Array.isArray(n.stats) ? n.stats.map(String) : [], recipe: n.recipe.map(String), icon: String(n.icon || '') }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

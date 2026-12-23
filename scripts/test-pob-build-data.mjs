@@ -151,6 +151,7 @@ if (tree.ok) {
   same(old.data.version, t.versions[t.versions.length - 1], 'versão pedida da árvore');
   const an = pob2.anointRecipes('');
   ok(an.ok && an.data.recipes.length >= 800, `receitas de unção (${an.data?.recipes.length})`);
+  ok(an.data.recipes.filter((r) => /\.dds$/i.test(r.icon)).length >= 800, 'imagem das passivas');
   const emotions = new Set(an.data.recipes.flatMap((r) => r.recipe));
   same([...emotions].sort(), ['Contempt', 'Despair', 'Disgust', 'Envy', 'Fear', 'Ferocity', 'Greed', 'Guilt', 'Ire', 'Isolation', 'Melancholy', 'Paranoia', 'Suffering'], 'as 13 emoções das receitas');
   const gi = pob2.gemsInfo('');

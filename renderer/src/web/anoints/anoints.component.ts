@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
@@ -7,35 +7,35 @@ import { IconsService } from '../background/icons.service';
 import { PobService } from '../background/pob.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
+import { SelectComponent, type SelectOption } from '../ui/select.component';
 import {
-  EMOTIONS,
   EMOTION_ITEMS,
   type AnointData,
   type AnointResult,
-  type KeywordFilter,
-  affordableAnoints,
+  type WordPicks,
   anointSearch,
   buildDictionary,
-  clampCount,
   keywordChips,
+  keywordFilter,
   matchesKeywords,
   matchesText,
   normalizeStock,
+  passiveImage,
+  rankAnoints,
   stockTotal,
 } from './anoint-logic';
 import { ANOINT_SAMPLES } from './anoint-samples';
+import { AnointStockComponent } from './anoint-stock.component';
+import { AnointWordsComponent } from './anoint-words.component';
 
-type ChipMode = 'must' | 'any' | 'exclude';
-const CHIP_MODES: readonly ChipMode[] = ['must', 'any', 'exclude'];
+type Scope = 'can' | 'all';
 
 const PAGE = 40;
-const CHIPS_SHOWN = 30;
 const TOAST_MS = 2600;
-const RESET_CONFIRM_MS = 3000;
 
 @Component({
   selector: 'app-anoints',
-  imports: [FormsModule, TPipe, IconComponent],
+  imports: [FormsModule, TPipe, IconComponent, SelectComponent, AnointStockComponent, AnointWordsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './anoints.component.html',
   styleUrl: './anoints.component.scss',
@@ -44,54 +44,70 @@ export class AnointsComponent {
   private cfg = inject(ConfigService);
   private pob = inject(PobService);
   private i18n = inject(I18n);
-  protected data = inject(DataService);
-  protected icons = inject(IconsService);
+  private data = inject(DataService);
+  private icons = inject(IconsService);
 
-  protected readonly emotions = EMOTIONS;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly preview = signal(false);
   private readonly recipes = signal<readonly AnointData[]>([]);
 
-  protected readonly stock = computed(() => normalizeStock(this.cfg.config().anoints?.stock));
+  private readonly stock = computed(() => normalizeStock(this.cfg.config().anoints?.stock));
   protected readonly total = computed(() => stockTotal(this.stock()));
-  protected readonly reforge = computed(() => this.cfg.config().anoints?.reforge === true);
+  private readonly reforge = computed(() => this.cfg.config().anoints?.reforge === true);
   protected readonly sortDesc = computed(() => this.cfg.config().anoints?.sortDesc === true);
-  protected readonly omnikey = computed(() => this.cfg.config().hotkeys?.omnikey || 'Capslock');
   protected readonly namesPt = computed(() => this.data.namesMode() === 'pt');
+  protected readonly sortOptions = computed<SelectOption[]>(() => [
+    { value: 'asc', label: this.i18n.t('anoints.sortAsc') },
+    { value: 'desc', label: this.i18n.t('anoints.sortDesc') },
+  ]);
 
   protected readonly search = signal('');
-  protected readonly filter = signal<KeywordFilter>({ must: [], any: [], exclude: [] });
-  protected readonly mode = signal<ChipMode>('must');
+  protected readonly picks = signal<WordPicks>({ want: [], avoid: [] });
+  protected readonly needAll = signal(true);
   protected readonly hidden = signal<ReadonlySet<number>>(new Set());
   protected readonly shown = signal(PAGE);
-  protected readonly allChips = signal(false);
-  protected readonly confirmReset = signal(false);
   protected readonly toast = signal('');
+  private readonly pickedScope = signal<Scope | null>(null);
+  private readonly brokenPictures = signal<ReadonlySet<string>>(new Set());
+  private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
-  private resetTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly dictionary = computed(() => buildDictionary(this.recipes()));
-  protected readonly affordable = computed(() => affordableAnoints(this.recipes(), this.stock(), this.reforge(), this.sortDesc()));
-  // Text search and "any" do not change the chips.
-  private readonly keywordBase = computed(() => {
-    const f = this.filter();
-    const hide = this.hidden();
-    return this.affordable().filter((r) => !hide.has(r.anoint.id) && matchesKeywords(r.anoint.stats, { must: f.must, any: [], exclude: f.exclude }));
-  });
-  protected readonly results = computed<AnointResult[]>(() => {
+  private readonly ranked = computed(() => rankAnoints(this.recipes(), this.stock(), this.reforge(), this.sortDesc()));
+  private readonly anyPayable = computed(() => this.ranked().some((r) => r.ok));
+  // Until the player picks, the list opens on what there is to show.
+  protected readonly scope = computed<Scope>(() => this.pickedScope() ?? (this.anyPayable() ? 'can' : 'all'));
+  private readonly filter = computed(() => keywordFilter(this.picks().want, this.picks().avoid, this.needAll()));
+
+  protected readonly matched = computed(() => {
     const f = this.filter();
     const q = this.search();
-    return this.keywordBase().filter((r) => matchesKeywords(r.anoint.stats, f) && matchesText(r.anoint.name, r.anoint.stats, q));
+    const hide = this.hidden();
+    return this.ranked().filter((r) => !hide.has(r.anoint.id) && matchesKeywords(r.anoint.stats, f) && matchesText(r.anoint.name, r.anoint.stats, q));
   });
+  private readonly payable = computed(() => this.matched().filter((r) => r.ok));
+  protected readonly canCount = computed(() => this.payable().length);
+  protected readonly results = computed(() => (this.scope() === 'can' ? this.payable() : this.matched()));
   protected readonly visible = computed(() => this.results().slice(0, this.shown()));
-  protected readonly chips = computed(() => keywordChips(this.keywordBase().map((r) => r.anoint.stats), this.dictionary(), this.filter()));
-  protected readonly chipsShown = computed(() => (this.allChips() ? this.chips() : this.chips().slice(0, CHIPS_SHOWN)));
-  protected readonly chosenGroups = computed(() => {
+
+  // Text search and "any" do not change the words.
+  protected readonly chips = computed(() => {
     const f = this.filter();
-    return CHIP_MODES.map((kind) => ({ kind, words: f[kind] })).filter((g) => g.words.length > 0);
+    const base = { ...f, any: [] };
+    const hide = this.hidden();
+    const onlyPayable = this.scope() === 'can';
+    const stats = this.ranked()
+      .filter((r) => (r.ok || !onlyPayable) && !hide.has(r.anoint.id) && matchesKeywords(r.anoint.stats, base))
+      .map((r) => r.anoint.stats);
+    return keywordChips(stats, this.dictionary(), f);
   });
-  protected readonly anyChosen = computed(() => this.chosenGroups().length > 0);
+
+  protected readonly emptyKey = computed(() => {
+    if (this.scope() === 'all' || this.anyPayable()) return 'anoints.noMatch';
+    if (!this.total()) return 'anoints.noStock';
+    return this.reforge() ? 'anoints.noneAffordable' : 'anoints.noneTryReforge';
+  });
 
   constructor() {
     void this.icons.load();
@@ -99,7 +115,6 @@ export class AnointsComponent {
     void this.loadRecipes();
     inject(DestroyRef).onDestroy(() => {
       if (this.toastTimer) clearTimeout(this.toastTimer);
-      if (this.resetTimer) clearTimeout(this.resetTimer);
     });
   }
 
@@ -129,73 +144,67 @@ export class AnointsComponent {
     return this.icons.get(EMOTION_ITEMS[e] ?? e);
   }
 
-  protected setCount(e: string, value: unknown): void {
-    const stock = { ...this.stock(), [e]: clampCount(value) };
-    this.cfg.patch('anoints', { stock });
+  protected picture(r: AnointResult): string {
+    const src = passiveImage(r.anoint.icon);
+    return this.brokenPictures().has(src) ? '' : src;
   }
 
-  // A clamped value equal to the saved one leaves the typed text (-3) in the field; show the real count on leave.
-  protected showCount(field: HTMLInputElement, e: string): void {
-    field.value = String(this.stock()[e] ?? 0);
+  protected noPicture(src: string): void {
+    this.brokenPictures.set(new Set([...this.brokenPictures(), src]));
   }
 
-  protected step(e: string, by: number): void {
-    this.setCount(e, (this.stock()[e] ?? 0) + by);
+  protected partTitle(r: AnointResult, i: number): string {
+    const name = this.emotionName(r.anoint.recipe[i]);
+    return this.total() && r.lack[i] ? this.i18n.t('anoints.lackOf', { name }) : name;
   }
 
-  protected wheel(ev: WheelEvent, e: string): void {
-    ev.preventDefault();
-    this.step(e, ev.deltaY < 0 ? 1 : -1);
-  }
-
-  protected reset(): void {
-    if (!this.confirmReset()) {
-      this.confirmReset.set(true);
-      if (this.resetTimer) clearTimeout(this.resetTimer);
-      this.resetTimer = setTimeout(() => this.confirmReset.set(false), RESET_CONFIRM_MS);
-      return;
+  // Nothing counted yet: every part would be missing, so the row says nothing.
+  protected status(r: AnointResult): { kind: string; text: string } | null {
+    if (!this.total()) return null;
+    if (!r.ok) {
+      const n = r.lack.filter(Boolean).length;
+      return { kind: 'missing', text: this.i18n.t(n === 1 ? 'anoints.lackOne' : 'anoints.lackMany', { n }) };
     }
-    this.confirmReset.set(false);
-    this.cfg.patch('anoints', { stock: normalizeStock({}) });
+    if (r.reforges) return { kind: 'reforge', text: this.i18n.t(r.reforges === 1 ? 'anoints.reforgeOne' : 'anoints.reforgeMany', { n: r.reforges }) };
+    return this.scope() === 'all' ? { kind: 'have', text: this.i18n.t('anoints.haveAll') } : null;
   }
 
-  protected toggleReforge(on: boolean): void {
-    this.cfg.patch('anoints', { reforge: on });
-    this.shown.set(PAGE);
+  protected setScope(scope: Scope): void {
+    this.pickedScope.set(scope);
+    this.restart();
   }
 
   protected setSort(desc: boolean): void {
     this.cfg.patch('anoints', { sortDesc: desc });
-    this.shown.set(PAGE);
+    this.restart();
   }
 
-  // Right click always excludes.
-  protected pickChip(word: string, ev?: MouseEvent): void {
-    ev?.preventDefault();
-    const kind: ChipMode = ev?.type === 'contextmenu' ? 'exclude' : this.mode();
-    const f = this.filter();
-    this.filter.set({ ...f, [kind]: [...f[kind], word] });
-    this.shown.set(PAGE);
+  protected setPicks(picks: WordPicks): void {
+    this.picks.set(picks);
+    this.restart();
   }
 
-  protected removeChip(kind: ChipMode, word: string): void {
-    const f = this.filter();
-    this.filter.set({ ...f, [kind]: f[kind].filter((w) => w !== word) });
-    this.shown.set(PAGE);
-  }
-
-  protected clearChips(): void {
-    this.filter.set({ must: [], any: [], exclude: [] });
-    this.shown.set(PAGE);
+  protected setNeedAll(on: boolean): void {
+    this.needAll.set(on);
+    this.restart();
   }
 
   protected setSearch(q: string): void {
     this.search.set(q);
+    this.restart();
+  }
+
+  // A new list starts from its top.
+  private restart(): void {
     this.shown.set(PAGE);
+    this.rows()?.nativeElement.scrollTo({ top: 0 });
   }
 
   protected hide(id: number, ev: Event): void {
-    ev.stopPropagation();
+    // The row goes away with the focus, so the keyboard moves on to its neighbour.
+    const row = (ev.currentTarget as HTMLElement).closest('li');
+    const near = row?.nextElementSibling?.querySelector<HTMLElement>('.icon-btn') ?? row?.previousElementSibling?.querySelector<HTMLElement>('.icon-btn');
+    near?.focus({ preventScroll: true });
     this.hidden.set(new Set([...this.hidden(), id]));
   }
 
@@ -205,10 +214,6 @@ export class AnointsComponent {
 
   protected more(): void {
     this.shown.set(this.shown() + PAGE);
-  }
-
-  protected reforgeText(n: number): string {
-    return this.i18n.t(n === 1 ? 'anoints.reforgeOne' : 'anoints.reforgeMany', { n });
   }
 
   protected async searchInGame(r: AnointResult): Promise<void> {

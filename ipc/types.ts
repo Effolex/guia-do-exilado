@@ -308,6 +308,7 @@ export interface AnointRecipe {
   name: string;
   stats: string[];
   recipe: string[];
+  icon: string;
 }
 
 export interface Pob2GemInfo {
