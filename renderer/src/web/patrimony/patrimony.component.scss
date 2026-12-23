@@ -1,3 +1,6 @@
+// Map history and Sessions (map-check/) use this sheet too.
+@use '../ui/spark' as spark;
+
 :host {
   display: block;
   height: 100%;
@@ -440,41 +443,7 @@ input[type='text'] {
 }
 
 .chart {
-  flex: 1 1 220px;
-  min-width: 220px;
-  .plot {
-    position: relative;
-    height: 48px;
-    margin-right: 4px;
-  }
-  svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  .line {
-    fill: none;
-    stroke: var(--copper);
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
-  }
-  .dot {
-    position: absolute;
-    right: -4px;
-    width: 8px;
-    height: 8px;
-    margin-top: -4px;
-    border-radius: 50%;
-    background: var(--copper-2);
-    box-shadow: 0 0 8px var(--copper);
-  }
-  .ends {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 3px;
-    color: var(--muted);
-    font-size: var(--fs-xs);
-  }
+  @include spark.chart;
 }
 
 .chart-note {
@@ -490,7 +459,8 @@ input[type='text'] {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  button {
+  button,
+  .fact {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr);
     column-gap: 8px;
@@ -503,6 +473,8 @@ input[type='text'] {
     font: inherit;
     font-size: var(--fs-xs);
     text-align: left;
+  }
+  button {
     cursor: pointer;
     &:hover {
       background: rgba(255, 255, 255, 0.04);

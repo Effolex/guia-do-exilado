@@ -193,5 +193,6 @@ assert.equal(sc.clampIdleEnd('abc'), sc.IDLE_END_DEFAULT_MIN, 'valor inválido v
 assert.equal(sc.csvLine(['a"b', 3]), '"a""b";"3"', 'CSV com aspas');
 assert.equal(sc.isSession({ id: '1', start: 1, end: 2, time: {}, maps: [] }), true, 'sessão válida');
 assert.equal(sc.isSession({ id: 1 }), false, 'sessão danificada');
+assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps: [{ mapId: 'abyss', secs: 60 }, { secs: 5 }] }).maps, [{ mapId: 'abyss', secs: 60, level: 0, at: 0, deaths: 0 }], 'mapa salvo sem nível');
 
 console.log('sessões: ok');

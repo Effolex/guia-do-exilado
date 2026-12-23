@@ -209,7 +209,9 @@ export function normalizeSession(s: MapSession): MapSession {
     levels: Number(s.levels) || 0,
     deaths: Number(s.deaths) || 0,
     time,
-    maps: s.maps.filter((m) => !!m && typeof m.mapId === 'string' && typeof m.secs === 'number'),
+    maps: s.maps
+      .filter((m) => !!m && typeof m.mapId === 'string' && typeof m.secs === 'number')
+      .map((m) => ({ ...m, level: Number(m.level) || 0, at: Number(m.at) || 0, deaths: Number(m.deaths) || 0 })),
   };
 }
 

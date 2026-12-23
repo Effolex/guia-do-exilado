@@ -73,7 +73,10 @@ export class MapTrackerService {
       const raw = localStorage.getItem(KEY);
       const list: unknown = raw ? JSON.parse(raw) : [];
       // A damaged value must not stop the Map history screen from opening.
-      return Array.isArray(list) ? list.filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number') : [];
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number')
+        .map((r) => ({ ...r, level: Number(r.level) || 0, at: Number(r.at) || 0, deaths: Number(r.deaths) || 0 }));
     } catch {
       return [];
     }
@@ -129,19 +132,6 @@ export class MapTrackerService {
 
   private replace(old: MapRun, next: MapRun): void {
     this.runs.update((l) => l.map((r) => (r === old ? next : r)));
-  }
-
-  statsOf(mapId: string, minLevel = 0): { runs: number; avgSecs: number; bestSecs: number; deathRuns: number; deaths: number } {
-    const rs = this.runs().filter((r) => r.mapId === mapId && r.level >= minLevel && r.secs > 0);
-    if (!rs.length) return { runs: 0, avgSecs: 0, bestSecs: 0, deathRuns: 0, deaths: 0 };
-    const total = rs.reduce((a, r) => a + r.secs, 0);
-    return {
-      runs: rs.length,
-      avgSecs: Math.round(total / rs.length),
-      bestSecs: Math.min(...rs.map((r) => r.secs)),
-      deathRuns: rs.filter((r) => r.deaths > 0).length,
-      deaths: rs.reduce((a, r) => a + r.deaths, 0),
-    };
   }
 
   clear(): void {
