@@ -92,7 +92,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly loading = signal(true);
   private readonly errorKey = signal<string | null>(null);
   private readonly errorText = signal('');
-  protected readonly ascView = signal(false);
+  private readonly ascWanted = signal(false);
   // Offset from the window centre in DIP; null = centre.
   private readonly pos = signal<Point | null>(null);
   // DIP, this session only.
@@ -131,6 +131,8 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     const fromClass = ascendancyOf(t.classes, s.classId, s.ascendClassId);
     return ascendancyInNodes(t, [...s.nodes, ...(this.prevSpec()?.nodes ?? [])], fromClass);
   });
+  // A build with no ascendancy yet shows the main tree, or there would be no way back to it.
+  protected readonly ascView = computed(() => this.ascWanted() && !!this.ascendancy());
   protected readonly ascLabel = computed(() => {
     const a = this.ascendancy();
     return a ? (this.data.loaded() ? this.data.gameName(a, 'classes') : a) : '';
@@ -149,7 +151,6 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
     if (!t || !s) return null;
     const diff = diffSpecs(s.nodes, this.prevSpec()?.nodes ?? null);
     const asc = this.ascView() ? this.ascendancy() : null;
-    if (this.ascView() && !asc) return null;
     const origin = asc ? ascendancyStartOf(t, asc) : (classOf(t.classes, s.classId)?.startNode ?? null);
     return buildScene(t, diff, asc, origin, { set1: s.set1, set2: s.set2, str: s.str, dex: s.dex, int: s.int });
   });
@@ -344,7 +345,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   }
 
   protected toggleAsc(): void {
-    this.ascView.update((v) => !v);
+    this.ascWanted.update((v) => !v);
   }
 
   protected setOpacity(v: string, save: boolean): void {

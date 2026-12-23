@@ -161,6 +161,9 @@ button {
 
 .ringing {
   --ring: #ff9a3c;
+  .sub {
+    max-width: 240px;
+  }
   padding-right: 9px;
   border-color: #c98549;
   background:

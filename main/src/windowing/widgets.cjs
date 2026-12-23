@@ -134,7 +134,11 @@ function evalWidgets(fg = shared.lastFg) {
     if (visible !== !!widgetShown[kind]) {
       widgetShown[kind] = visible;
       if (visible) showOverlay(win);
-      else hideOverlay(win);
+      else {
+        hideOverlay(win);
+        // A hidden window gets no mouseleave, and the capsule would come back open.
+        win.webContents.sendInputEvent({ type: 'mouseLeave', x: -1, y: -1 });
+      }
     }
   }
 }

@@ -11,9 +11,6 @@ const DRAG_FROM_PX = 4;
     '[class.right]': '!!snap()?.right',
     '[class.dragging]': 'dragging()',
     '(pointerdown)': 'dragStart($event)',
-    '(pointermove)': 'dragMove($event)',
-    '(pointerup)': 'dragEnd($event)',
-    '(pointercancel)': 'dragEnd($event)',
   },
 })
 export abstract class WidgetBase implements AfterViewInit, OnDestroy {
@@ -46,6 +43,7 @@ export abstract class WidgetBase implements AfterViewInit, OnDestroy {
     this.subs.forEach((u) => u());
     this.ro?.disconnect();
     clearTimeout(this.openTimer);
+    this.follow(false);
   }
 
   protected cmd(c: WidgetCommand): void {
@@ -71,13 +69,23 @@ export abstract class WidgetBase implements AfterViewInit, OnDestroy {
     if (ev.button !== 0 || t === this.host.nativeElement || t.closest('button') || (list && list.scrollHeight > list.clientHeight)) return;
     // Screen px: on the right side the window itself moves when a capsule opens.
     this.pressed = { x: ev.screenX, y: ev.screenY };
+    this.follow(true);
+  }
+
+  // On the window: the first move of a quick drag already lands outside the capsule.
+  private follow(on: boolean): void {
+    const act = on ? 'addEventListener' : 'removeEventListener';
+    window[act]('pointermove', this.dragMove as EventListener);
+    window[act]('pointerup', this.dragEnd as EventListener);
+    window[act]('pointercancel', this.dragEnd as EventListener);
   }
 
   // A plain click neither closes nor moves the capsule.
-  protected dragMove(ev: PointerEvent): void {
+  private readonly dragMove = (ev: PointerEvent): void => {
     if (!this.pressed) return;
     if (!ev.buttons) {
       this.pressed = null;
+      this.follow(false);
       return;
     }
     if (Math.hypot(ev.screenX - this.pressed.x, ev.screenY - this.pressed.y) < DRAG_FROM_PX) return;
@@ -87,13 +95,14 @@ export abstract class WidgetBase implements AfterViewInit, OnDestroy {
     this.leave();
     this.dragging.set(true);
     bridge.widgets.dragStart(this.kind);
-  }
+  };
 
-  protected dragEnd(ev: PointerEvent): void {
+  private readonly dragEnd = (ev: PointerEvent): void => {
     this.pressed = null;
+    this.follow(false);
     if (!this.dragging()) return;
     this.host.nativeElement.releasePointerCapture?.(ev.pointerId);
     this.dragging.set(false);
     bridge.widgets.dragEnd(this.kind);
-  }
+  };
 }

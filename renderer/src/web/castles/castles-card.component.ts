@@ -30,13 +30,15 @@ export class CastlesCardComponent implements AfterViewInit, OnDestroy {
   // "48" or "48, 51…".
   protected readonly attacked = computed(() => {
     const all = this.state()?.mine.filter((m) => m.underAttack).map((m) => m.index) ?? [];
-    return { one: all.length === 1, list: all.slice(0, MAX_LISTED).join(', ') + (all.length > MAX_LISTED ? '…' : '') };
+    return { one: all.length === 1, all: all.join(', '), list: all.slice(0, MAX_LISTED).join(', ') + (all.length > MAX_LISTED ? '…' : '') };
   });
   // On the whole capsule: with the mouse over it, the buttons cover the castle count.
-  protected readonly tipKey = computed(() => {
+  protected readonly tip = computed<{ key: string; n: number | string }>(() => {
     const s = this.state();
-    if (!s?.account || s.status === 'no-war' || this.attacked().list) return 'castles.title';
-    return s.mine.length ? 'castles.card.safe' : 'castles.mine.none';
+    const hit = this.attacked();
+    if (!s?.account || s.status === 'no-war') return { key: 'castles.title', n: 0 };
+    if (hit.all) return { key: hit.one ? 'castles.card.attacked' : 'castles.card.attackedN', n: hit.all };
+    return { key: s.mine.length ? 'castles.card.safe' : 'castles.mine.none', n: s.mine.length };
   });
   protected readonly dragging = signal(false);
 

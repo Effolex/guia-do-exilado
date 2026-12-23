@@ -56,9 +56,9 @@
 
 .area {
   @include hud.area;
-  // Gives up its room before the objective does.
-  flex: 0 1000 auto;
-  margin-left: auto;
+  // Takes only what the objective leaves: sharing the shrink cut the objective by a fraction of a pixel.
+  flex: 1 1 0;
+  text-align: right;
 }
 
 .objective {

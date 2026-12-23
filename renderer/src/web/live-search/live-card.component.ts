@@ -171,6 +171,7 @@ export class LiveCardComponent implements AfterViewInit, OnDestroy {
   }
 
   protected dragStart(): void {
+    this.hover(null);
     bridge.live.dragStart();
   }
 

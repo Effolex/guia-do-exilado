@@ -34,6 +34,7 @@
   align-items: flex-start;
   .cell {
     width: 86px;
+    min-width: min-content;
     padding: 0 4px;
   }
 }

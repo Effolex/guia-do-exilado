@@ -195,7 +195,7 @@ export class StashOverlayComponent implements OnDestroy {
     }
     if (!types.length) return this.status.set('offline');
     // Prices already shown stay while the new ones arrive.
-    if (!this.prices().size) this.status.set('loading');
+    if (!this.prices().size || this.status() === 'offline') this.status.set('loading');
     try {
       const league = await this.currentLeague();
       const replies = await Promise.all(types.map((t) => bridge.price.ninja(league, t)));

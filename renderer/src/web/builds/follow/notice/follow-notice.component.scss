@@ -72,11 +72,11 @@
 }
 .kick {
   @include panel.kicker;
-  flex: none;
-}
-.sub {
   flex: 1;
   min-width: 0;
+}
+// A line of its own: beside the kicker the stage name was cut.
+.sub {
   overflow: hidden;
   color: #a99c8a;
   font-size: 15px;

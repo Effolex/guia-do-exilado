@@ -12,7 +12,7 @@
         <span class="num">{{ i + 1 }}</span>
         <span class="name" [class.code]="!!sub()">{{ sub() ? short(r.name) : r.name }}</span>
         @if (!sub() && items()[i]?.variants?.length! > 1) {
-          <span class="right">›</span>
+          <span class="right more">›</span>
         }
       </button>
     } @empty {

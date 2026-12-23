@@ -57,7 +57,7 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly pinned = linkedSignal(() => this.cfg.config().runes?.pinned === true);
   private readonly demo = /[?&]demo=1\b/.test(location.hash);
   private readonly defs = signal<RewardDef[]>([]);
-  private readonly lines = signal<PriceLine[]>([]);
+  protected readonly lines = signal<PriceLine[]>([]);
   private readonly rates = signal<Record<string, number>>({});
 
   protected readonly query = signal('');
@@ -65,6 +65,8 @@ export class RunesOverlayComponent implements AfterViewInit, OnDestroy {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly league = signal('');
+  // Prices already here stay on screen while the new ones arrive.
+  protected readonly waiting = computed(() => this.busy() && !this.lines().length);
   private loadSeq = 0;
   protected readonly typing = signal(false);
 

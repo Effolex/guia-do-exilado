@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { chainRows, hyphenateToFit } from './gem-chain-rows';
+import { ROOMY_FIT, TIGHT_FIT, chainRows, hyphenateToFit } from './gem-chain-rows';
 
 export interface ChainGem {
   key: string;
@@ -48,8 +48,11 @@ export class GemChainComponent<G extends ChainGem> {
 
   protected readonly rows = computed(() => {
     const { head, rest } = this.group();
-    return chainRows(rest).map((row) => {
-      const names = row.length > ROOMY ? hyphenateToFit(row.map((x) => x.name), head?.name) : row.map((x) => x.name);
+    const rows = chainRows(rest);
+    // The first row is the longest, and the look of the whole block follows it.
+    const fit = (rows[0]?.length ?? 0) > ROOMY ? TIGHT_FIT : ROOMY_FIT;
+    return rows.map((row) => {
+      const names = hyphenateToFit(row.map((x) => x.name), head?.name, fit);
       return row.map((gem, i) => ({ gem, name: names[i] }));
     });
   });

@@ -13,6 +13,8 @@ import { countParts } from './item-text';
 import { ItemTiersComponent } from './item-tiers.component';
 
 const DEFENCES = new Set(['Armour', 'Evasion Rating', 'Energy Shield', 'Spirit']);
+// The Portuguese client writes only "Evasão".
+const defenceName = (label: string) => (label === 'Evasion' ? 'Evasion Rating' : label);
 
 @Component({
   selector: 'app-item-tiles',
@@ -67,7 +69,7 @@ export class ItemTilesComponent {
   });
 
   protected readonly defences = computed(() =>
-    (this.state.item()?.properties ?? []).filter((p) => DEFENCES.has(p.label)).map((p) => ({ label: this.game.label(p.label), value: p.value })),
+    (this.state.item()?.properties ?? []).filter((p) => DEFENCES.has(defenceName(p.label))).map((p) => ({ label: this.game.label(defenceName(p.label)), value: p.value })),
   );
 
   protected openTile(id: string): void {

@@ -124,7 +124,8 @@ button {
     cursor: default;
   }
 }
-.go {
+.go,
+.go:disabled:hover {
   border-color: var(--visit-line);
   background: var(--visit-bg);
   color: var(--visit-text);

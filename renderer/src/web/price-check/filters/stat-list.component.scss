@@ -69,6 +69,10 @@
   gap: 1px 6px;
 }
 
+.sr .line:not(:has(.own)) {
+  flex-wrap: nowrap;
+}
+
 .sr .r1 {
   display: flex;
   flex: 0 1 auto;
@@ -153,6 +157,7 @@
 
 // Above the rows below it (dimmed rows make their own stacking layer).
 .sr:has(.full) {
+  opacity: 1;
   position: relative;
   z-index: 3;
 }

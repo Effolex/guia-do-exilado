@@ -115,20 +115,29 @@ export class CastlesService {
   }
 
   async refresh(): Promise<void> {
-    const left = Math.ceil(((this.state()?.readyAt ?? 0) - Date.now()) / 1000);
-    clearTimeout(this.waitTimer);
-    this.waitS.set(Math.max(0, left));
-    if (left > 0) {
-      this.waitTimer = window.setTimeout(() => this.waitS.set(0), WAIT_NOTE_MS);
+    const readyAt = this.state()?.readyAt ?? 0;
+    const left = () => Math.max(0, Math.ceil((readyAt - Date.now()) / 1000));
+    this.stopWaitNote();
+    if (left() > 0) {
+      const until = Date.now() + WAIT_NOTE_MS;
+      this.waitS.set(left());
+      this.waitTimer = window.setInterval(() => {
+        this.waitS.set(Date.now() < until ? left() : 0);
+        if (!this.waitS()) this.stopWaitNote();
+      }, 1000);
       return;
     }
     await this.run(() => bridge.castles.refresh());
   }
 
   async setLeague(league: string): Promise<void> {
-    clearTimeout(this.waitTimer);
-    this.waitS.set(0);
+    this.stopWaitNote();
     await this.run(() => bridge.castles.setLeague(league));
+  }
+
+  private stopWaitNote(): void {
+    clearInterval(this.waitTimer);
+    this.waitS.set(0);
   }
 
   setAccount(account: string): void {

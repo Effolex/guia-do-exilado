@@ -19,10 +19,10 @@
       <div class="body">
         <div class="top">
           <span class="kick">{{ 'followNotice.kicker' | t }}</span>
-          <span class="sub">{{ sub() }}</span>
           <span class="see">{{ 'followNotice.seeAll' | t }}</span>
           <kbd>{{ openKey() }}</kbd>
         </div>
+        <div class="sub">{{ sub() }}</div>
 
         @if (groups().list.length) {
           <div class="groups">

@@ -50,7 +50,7 @@ export class FollowNoticeComponent implements OnDestroy {
     if (!n) return '';
     const nums = n.stageTitle.match(/\d+/g) ?? [];
     const onlyRange = nums.length > 0 && nums.every((x) => +x === n.fromLevel || +x === n.toLevel) && !/[a-z]{4,}/i.test(n.stageTitle.replace(/level|nível|nivel|ato|act|ao|to/gi, ''));
-    return [n.buildName, onlyRange ? '' : n.stageTitle, this.range()].filter(Boolean).join(' · ');
+    return [onlyRange ? '' : n.stageTitle, this.range(), n.buildName].filter(Boolean).join(' · ');
   });
 
   protected readonly picture = computed(() => this.gems.icon(this.notice()?.iconGem || this.notice()?.groups[0]?.skill || ''));

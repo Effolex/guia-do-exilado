@@ -56,6 +56,8 @@ const COPIED_MS = 1500;
 const MAX_ITEMS = 4;
 const TIP_GAP = 4;
 const MAX_NAMED = 4;
+// Past this the full-size dots touch each other.
+const MAX_BIG_DOTS = 17;
 const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring1', 'ring2', 'ring3', 'belt']);
 
 // Nothing is read from the screen; the main window publishes the build and the level. Browser test: #/follow?demo=1.
@@ -100,6 +102,7 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     return at != null && at >= 0 ? at : levelStageIndex(this.starts(), this.level());
   });
   protected readonly steps = computed(() => stageSteps(this.stages(), this.starts(), this.here(), this.level()));
+  protected readonly maxBigDots = MAX_BIG_DOTS;
   // More stages than this and the names would not fit: only the dots stay.
   protected readonly named = computed(() => this.steps().length <= MAX_NAMED);
   protected readonly start = computed(() => this.starts()[this.index()] ?? null);

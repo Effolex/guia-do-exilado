@@ -4,7 +4,7 @@ const { isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { DRAG_MS, PRELOAD } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
-const { hudSize, savedHudWidth, applyZoom } = require('./zoom.cjs');
+const { hudSize, savedHudWidth, applyZoom, kindZoom } = require('./zoom.cjs');
 const layoutWindow = require('./layout-window.cjs');
 const overlays = require('./overlays.cjs');
 
@@ -21,10 +21,15 @@ function clampHudX(x, width, near) {
   return Math.max(area.x, Math.min(x, area.x + area.width - width));
 }
 
-// The whole screen, taskbar included: the HUD may sit over it.
+// Design px of the shortest panel and bar.
+const HUD_DRAWN = { panel: 125, bar: 103 };
+
+// The whole screen, taskbar included: the HUD may sit over it. The empty part above what is drawn may leave the screen.
 function clampHudY(y, height, near) {
   const { bounds } = screen.getDisplayMatching(near);
-  return Math.max(bounds.y, Math.min(y, bounds.y + bounds.height - height));
+  const drawn = shared.config?.hud?.layout === 'bar' ? HUD_DRAWN.bar : HUD_DRAWN.panel;
+  const empty = Math.max(0, height - Math.round(drawn * kindZoom('hud')));
+  return Math.max(bounds.y - empty, Math.min(y, bounds.y + bounds.height - height));
 }
 
 function saveHudPosition() {

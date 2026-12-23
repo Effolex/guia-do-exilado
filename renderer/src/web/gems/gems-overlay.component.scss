@@ -52,15 +52,17 @@ app-overlay-hero {
 }
 .set-name {
   flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
   min-width: 0;
-  overflow: hidden;
   color: #a99c8a;
-  text-align: center;
-  text-overflow: ellipsis;
   white-space: nowrap;
   b {
+    overflow: hidden;
     color: #e9dfd0;
     font-weight: 600;
+    text-overflow: ellipsis;
   }
 }
 .key {

@@ -23,6 +23,8 @@
             {{ 'runesov.tie' | t }}
           } @else if (price(lead()); as v) {
             {{ 'runesov.lead' | t: { n: v.text, cur: v.cur } }}
+          } @else if (!waiting()) {
+            {{ 'runesov.missing' | t }}
           }
         </div>
       </div>
@@ -79,7 +81,7 @@
 
   @if (error()) {
     <p class="msg err">{{ error() }}</p>
-  } @else if (busy() && !visible().length) {
+  } @else if (waiting()) {
     <p class="msg">{{ 'runesov.loading' | t }}</p>
   }
 
@@ -113,7 +115,7 @@
   @if (price(div); as v) {
     <span class="val"><ng-container [ngTemplateOutlet]="amount" [ngTemplateOutletContext]="{ $implicit: v }" /></span>
   } @else {
-    <span class="val none">{{ 'runesov.noPrice' | t }}</span>
+    <span class="val none">{{ waiting() ? '…' : ('runesov.noPrice' | t) }}</span>
   }
 </ng-template>
 

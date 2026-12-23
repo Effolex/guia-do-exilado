@@ -1,4 +1,4 @@
-<div class="castles-card" [class.alert]="attacked().list" [class.dragging]="dragging()" [title]="tipKey() | t: { n: state()?.mine?.length ?? 0 }" (mousedown)="down($event)">
+<div class="castles-card" [class.alert]="attacked().list" [class.dragging]="dragging()" [title]="tip().key | t: { n: tip().n }" (mousedown)="down($event)">
   @if (state(); as s) {
     @if (s.status === 'no-war') {
       <span class="tail text">{{ 'castles.noWar.short' | t }}</span>

@@ -14,8 +14,8 @@ function overlayZoom() {
 // Taller than the panel usually is: a step with two quest item bonuses plus an alarm needs ~400.
 const BASE_HUD = { width: 440, height: 430 };
 // ~0.7 x screen height; was 1480 until 0.8.3.
-// Taller than the bar usually is (it sticks to the bottom): wrapped rewards, optionals and alarms need up to ~230.
-const BASE_HUD_BAR = { width: 850, height: 250 };
+// Taller than the bar usually is (it sticks to the bottom): wrapped rewards, optionals and three alarms need up to ~280.
+const BASE_HUD_BAR = { width: 850, height: 285 };
 const OLD_BAR_WIDTH = 1480;
 
 const SIZE_MIN = 0.6;

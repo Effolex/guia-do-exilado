@@ -25,7 +25,7 @@
     <p class="msg">{{ (build() ? 'followCard.noStages' : 'followCard.empty') | t }}</p>
   } @else {
     @if (steps().length > 1) {
-      <div class="steps" [class.bare]="!named()">
+      <div class="steps" [class.bare]="!named()" [class.many]="steps().length > maxBigDots">
         <kbd [class.off]="index() === 0" [title]="'followCard.prev' | t">Q</kbd>
         <ol>
           @for (s of steps(); track $index) {
@@ -88,7 +88,7 @@
       @if (points(); as p) {
         <div class="tree">
           <app-icon name="compass" [size]="18" [stroke]="2" />
-          <span><b>{{ p.first ? p.total : '+' + p.added }} {{ 'followCard.points' | t }}</b> {{ 'followCard.onTree' | t }}</span>
+          <span><b>{{ p.first ? p.total : '+' + p.added }} {{ ((p.first ? p.total : p.added) === 1 ? 'followCard.points1' : 'followCard.points') | t }}</b> {{ 'followCard.onTree' | t }}</span>
           @if (!p.first) {
             <span class="tot">{{ 'followCard.treeTotal' | t: { total: p.total } }}</span>
           }
@@ -118,10 +118,10 @@
               <span class="gname" [class]="n.skill.color">{{ n.skill.name }}</span>
             }
             @if (n.otherGems > 0) {
-              <span>{{ 'followCard.nextGems' | t: { n: n.otherGems } }}</span>
+              <span>{{ (n.otherGems === 1 ? 'followCard.nextGems1' : 'followCard.nextGems') | t: { n: n.otherGems } }}</span>
             }
             @if (n.points > 0) {
-              <span>{{ 'followCard.nextPoints' | t: { n: n.points } }}</span>
+              <span>{{ (n.points === 1 ? 'followCard.nextPoints1' : 'followCard.nextPoints') | t: { n: n.points } }}</span>
             }
             @if (!n.skill && n.otherGems <= 0 && n.points <= 0) {
               <span>{{ n.title }}</span>

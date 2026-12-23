@@ -286,6 +286,7 @@ export class PriceService {
   // One request per click, same as the site's "Travel to Hideout"; an expired token asks for a new search.
   async travel(row: ListingRow): Promise<void> {
     if (!row.hideoutToken || this.travelling()) return;
+    this.travelMsg.set(null);
     this.travelling.set(true);
     const my = this.token;
     const token = row.hideoutToken;

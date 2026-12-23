@@ -169,6 +169,9 @@ const tight = ['Electromagnetism', 'Overabundance I', 'Haemocrystals', 'Bombardm
 const cut = chain.hyphenateToFit(tight, 'Ice Shot');
 same(cut.map((n) => n.replaceAll('\u00ad', '')), tight, 'o hífen não muda o nome');
 ok(cut[0].includes('\u00ad'), 'a palavra mais comprida é a primeira a dividir');
+same(chain.hyphenateToFit(['Sangramento I', 'Pierce II'], 'Ice Shot', chain.ROOMY_FIT), ['Sangramento I', 'Pierce II'], 'linha folgada não divide o que cabe');
+const dashed = chain.hyphenateToFit(['Ataque-surpresa', 'Electromagnetism', 'Haemocrystals', 'Overabundance'], 'Ice Shot');
+ok(!/-\u00ad|\u00ad-/.test(dashed[0]), 'sem dois hifens juntos');
 
 console.log(errors ? `\n${errors} erro(s) em ${checked} checagens` : `ok: ${checked} checagens`);
 process.exit(errors ? 1 : 0);
