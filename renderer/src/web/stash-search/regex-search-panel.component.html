@@ -135,7 +135,7 @@
     </button>
     @if (trade()) {
       <button class="btn visit grow" (click)="openTrade.emit()" [disabled]="!canTrade() || busy()" [appBusy]="busy()" [title]="'rxb.tradeHint' | t">
-        <app-icon name="external" [size]="16" /> {{ 'rxb.trade' | t }}
+        <app-icon name="house" [size]="16" /> {{ 'rxb.trade' | t }}
       </button>
     }
     <button class="btn sq" [class.ok]="done() === 'save'" (click)="save.emit(false)" [disabled]="!canUse()" [title]="(done() === 'save' ? 'rxb.saved' : 'rxb.save') | t" [attr.aria-label]="(done() === 'save' ? 'rxb.saved' : 'rxb.save') | t">
