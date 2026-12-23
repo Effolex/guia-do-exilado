@@ -166,21 +166,21 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'Você marca uma vez os modificadores que atrapalham e os que você procura, e o Guia do Exilado usa essas escolhas para montar as buscas do baú e do trade.',
       },
-      { t: 'h', text: 'Perfil' },
-      { t: 'p', text: 'O perfil é dividido em duas partes:' },
+      { t: 'h', text: 'Busca' },
+      {
+        t: 'p',
+        text: 'A tela abre com a sua busca pronta. Clique em **Copiar** e cole no baú com Ctrl+F e Ctrl+V, ou em **Trade** para procurar Waystones no site com a mesma busca. Liga, tier e preço valem só para o Trade.',
+      },
+      { t: 'p', text: 'Clique em **Mudar modificadores** para escolher o que entra na busca:' },
       {
         t: 'list',
         items: [
-          '**Evitar modificadores**: marque de 1 a 3 caveiras nos modificadores que atrapalham a sua build. Quanto mais caveiras, mais perigoso o modificador.',
-          '**Procurar modificadores**: marque de 1 a 3 estrelas nos modificadores que você quer encontrar, como quantidade de itens, raridade ou tamanho dos grupos de monstros. Se quiser, defina um valor mínimo.',
+          '**Quero**: clique uma vez no modificador que você procura. Nas propriedades, como raridade ou tamanho dos grupos de monstros, dá para colocar um valor mínimo.',
+          '**Não quero**: clique duas vezes no modificador que atrapalha a sua build.',
+          '**Desmarcar**: clique mais uma vez.',
         ],
       },
-      { t: 'p', text: 'Você pode criar vários perfis, por exemplo um para cada build ou para cada estratégia de farm.' },
-      { t: 'h', text: 'RegEx e Trade' },
-      {
-        t: 'p',
-        text: 'Com o perfil pronto, a aba **RegEx** monta uma busca para o baú que esconde os Waystones perigosos e destaca os que têm o que você procura. A aba **Trade** usa as mesmas escolhas para procurar Waystones no site de trade, com filtros de liga, tier, preço e corrupção.',
-      },
+      { t: 'p', text: 'O que você marca fica guardado em perfis. Nos três pontinhos dá para criar outros, por exemplo um para cada build ou para cada estratégia de farm.' },
       { t: 'h', text: 'Histórico' },
       {
         t: 'p',

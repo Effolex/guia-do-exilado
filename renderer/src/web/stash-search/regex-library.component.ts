@@ -6,6 +6,7 @@ import { COPY_NOTE_MS } from '../background/trade-regex-copy';
 import { I18n, TPipe } from '../i18n/i18n';
 import { ClickOutsideDirective } from '../ui/click-outside.directive';
 import { IconComponent } from '../ui/icon.component';
+import { type MenuPos, NO_MENU_POS, menuLeft, menuPosFor } from '../ui/menu-pos';
 import type { ModLang } from './mod-regex';
 import { ModRegexStore, selectionFromSaved } from './mod-regex.store';
 import { ModTradeService } from './mod-trade.service';
@@ -16,23 +17,11 @@ import { type LibDialog, RegexLibraryDialogComponent } from './regex-library-dia
 import { placeBoxes, splitRows } from './regex-library-layout';
 import { RegexState } from './regex.state';
 
-const MENU_GAP = 6;
-const EDGE = 8;
-// Five rows of the menu, used before it is measured.
-const MENU_H_GUESS = 190;
 const COPIED_MS = 1500;
 // Narrowest column (rem) where a common name still fits beside the buttons, and the gap between columns (px).
 const COL_REM = 20.5;
 const COL_GAP = 12;
 const TOOLS_MENU = 'tools';
-
-interface MenuPos {
-  top: number | null;
-  bottom: number | null;
-  left: number;
-  // Room left on the chosen side, so a short window scrolls the menu instead of cutting it.
-  maxH: number;
-}
 
 interface TradeNote {
   id: string;
@@ -95,7 +84,7 @@ export class RegexLibraryComponent {
   protected readonly openId = signal<string | null>(null);
   protected readonly copied = signal<string | null>(null);
   protected readonly menuFor = signal<string | null>(null);
-  protected readonly menuPos = signal<MenuPos>({ top: 0, bottom: null, left: 0, maxH: 0 });
+  protected readonly menuPos = signal<MenuPos>(NO_MENU_POS);
   protected readonly renaming = signal<string | null>(null);
   protected readonly dialog = signal<LibDialog | null>(null);
   protected readonly tradeBusy = signal<string | null>(null);
@@ -187,21 +176,16 @@ export class RegexLibraryComponent {
     this.noteTimer = setTimeout(() => this.tradeNote.set(null), COPY_NOTE_MS);
   }
 
-  // Fixed to the window like app-select: inside the scrolling column it was cut off by the edge and the fade mask.
   protected toggleMenu(id: string, ev: MouseEvent): void {
     if (this.menuFor() === id) return this.menuFor.set(null);
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const above = r.top - MENU_GAP - EDGE;
-    const below = window.innerHeight - r.bottom - MENU_GAP - EDGE;
-    const up = below < MENU_H_GUESS && above > below;
-    const minW = 12 * remPx();
-    this.menuPos.set({ top: up ? null : r.bottom + MENU_GAP, bottom: up ? window.innerHeight - r.top + MENU_GAP : null, left: this.clampLeft(r.right - minW, minW), maxH: Math.max(0, up ? above : below) });
+    this.menuPos.set(menuPosFor(r));
     this.menuFor.set(id);
     // The real width is known only after it shows: keep it inside the window.
     afterNextRender(
       () => {
         const menu = this.host.nativeElement.querySelector<HTMLElement>('.menu');
-        if (menu) this.menuPos.update((p) => ({ ...p, left: this.clampLeft(r.right - menu.offsetWidth, menu.offsetWidth) }));
+        if (menu) this.menuPos.update((p) => ({ ...p, left: menuLeft(r, menu.offsetWidth) }));
       },
       { injector: this.injector },
     );
@@ -212,10 +196,6 @@ export class RegexLibraryComponent {
     if (!this.menuFor()) return;
     this.menuFor.set(null);
     wrap.querySelector<HTMLElement>('button.more')?.focus();
-  }
-
-  private clampLeft(left: number, width: number): number {
-    return Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE));
   }
 
   @HostListener('window:resize')

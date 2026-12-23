@@ -166,21 +166,21 @@ export const HELP_EN: HelpSection[] = [
         t: 'p',
         text: 'You mark once the modifiers that hurt your build and the ones you are looking for, and Guia do Exilado uses those choices to build your stash and trade searches.',
       },
-      { t: 'h', text: 'Profile' },
-      { t: 'p', text: 'The profile has two parts:' },
+      { t: 'h', text: 'Search' },
+      {
+        t: 'p',
+        text: 'The screen opens with your search ready. Click **Copy** and paste it in the stash with Ctrl+F and Ctrl+V, or **Trade** to look for Waystones on the site with the same search. League, tier and price are only for Trade.',
+      },
+      { t: 'p', text: 'Click **Change modifiers** to choose what goes in the search:' },
       {
         t: 'list',
         items: [
-          '**Avoid modifiers**: give 1 to 3 skulls to the modifiers that hurt your build. The more skulls, the more dangerous the modifier.',
-          '**Look for modifiers**: give 1 to 3 stars to the modifiers you want to find, such as item quantity, rarity or monster pack size. If you want, set a minimum value.',
+          '**Want**: click once on the modifier you are looking for. On properties, such as rarity or monster pack size, you can also set a minimum value.',
+          "**Don't want**: click twice on the modifier that hurts your build.",
+          '**Clear**: click once more.',
         ],
       },
-      { t: 'p', text: 'You can create several profiles, for example one for each build or for each farming strategy.' },
-      { t: 'h', text: 'RegEx and Trade' },
-      {
-        t: 'p',
-        text: 'With the profile ready, the **RegEx** tab builds a stash search that hides dangerous Waystones and highlights the ones with what you are looking for. The **Trade** tab uses the same choices to look for Waystones on the trade site, with league, tier, price and corruption filters.',
-      },
+      { t: 'p', text: 'What you mark is kept in profiles. The three dots let you create others, for example one for each build or for each farming strategy.' },
       { t: 'h', text: 'History' },
       {
         t: 'p',

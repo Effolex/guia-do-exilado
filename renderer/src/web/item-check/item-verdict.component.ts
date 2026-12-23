@@ -5,7 +5,7 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
-import { skullsOf } from '../map-check/map-info.service';
+import { skullsOf } from '../map-check/map-verdict';
 import { ItemHeadComponent } from './item-head.component';
 import { ItemInfoState } from './item-info.state';
 import { ItemMapModsComponent } from './item-map-mods.component';

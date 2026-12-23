@@ -1,21 +1,27 @@
 :host {
   display: block;
-  --skull: #ee7a5a;
-  --star: #f1c453;
+  height: 100%;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+}
+.shell.fit {
+  height: 100%;
+}
+
+.tabs {
+  padding: 10px var(--page-x) 0;
 }
 
 .page {
-  padding: 16px var(--page-x) 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  padding: 0 var(--page-x) 40px;
 }
 
-.toast {
-  align-self: flex-start;
-  padding: 8px 16px;
-  border: 1px solid var(--copper-dim);
-  border-radius: 999px;
-  background: #1a1510;
-  color: var(--copper-2);
+.search {
+  flex: 1;
+  min-height: 0;
+  // The screens bring their own margin.
+  margin-top: calc(-1 * var(--space-md));
 }

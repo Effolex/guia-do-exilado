@@ -99,7 +99,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
     }
     .sel.compact {
       min-width: 0;
-      height: 2rem;
+      height: var(--select-h, 2rem);
       gap: 8px;
       padding: 0 10px 0 12px;
       font-size: var(--fs-sm);

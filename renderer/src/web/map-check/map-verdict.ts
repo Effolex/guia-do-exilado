@@ -8,20 +8,19 @@ import { MAP_PROPS, type MapLang, type MapSearch, atLeastNum, buildMapSearch, ef
 export function skullsOf(rank: number): number {
   return rank >= 2 ? Math.min(3, rank - 1) : 0;
 }
-export function rankOfSkulls(skulls: number): number {
-  return skulls > 0 ? skulls + 1 : 0;
-}
+
+export type MapMark = '' | 'want' | 'avoid';
+
+// What a new mark stores: the top level of the scale the Waystone card still shows.
+export const AVOID_RANK = 4;
+export const WANT_STARS = 3;
 
 export interface MapSearchPrefs {
-  avoid: boolean;
-  avoidSkulls: number;
-  find: boolean;
-  minStars: number;
   all: boolean;
   round: boolean;
 }
 
-export const DEFAULT_SEARCH_PREFS: MapSearchPrefs = { avoid: true, avoidSkulls: 3, find: true, minStars: 1, all: false, round: false };
+export const DEFAULT_SEARCH_PREFS: MapSearchPrefs = { all: false, round: false };
 
 export interface MapProfile {
   rank(id: string): number;
@@ -71,15 +70,25 @@ function propValue(value: string): number {
   return parseInt(value.replace(/[^\d-]/g, ''), 10) || 0;
 }
 
+// The avoid and want profiles are chosen apart, so one mod can be in both: avoiding it wins.
+export function markOf(p: Pick<MapProfile, 'rank' | 'interest'>, id: string): MapMark {
+  if (p.rank(id) >= DANGER_RANK) return 'avoid';
+  return p.interest(id) > 0 ? 'want' : '';
+}
+
+// Unknown and old mods only matter on the Waystone card.
+export function inSearch(m: MapModDef): boolean {
+  return m.id !== UNKNOWN_ID && !m.legacy;
+}
+
 export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, tokens: Map<string, string>, lang: MapLang): MapSearch {
-  const mods = defs.filter((m) => m.id !== UNKNOWN_ID && !m.legacy);
-  const avoidMin = rankOfSkulls(Math.max(1, o.avoidSkulls));
+  const mods = defs.filter(inSearch);
   const avoid = mods
-    .filter((m) => !m.prop && p.rank(m.id) >= avoidMin)
+    .filter((m) => markOf(p, m.id) === 'avoid')
     .sort((a, b) => p.rank(b.id) - p.rank(a.id))
     .map((m) => m.id);
   const want = mods
-    .filter((m) => p.interest(m.id) >= Math.max(1, o.minStars))
+    .filter((m) => markOf(p, m.id) === 'want')
     .sort((a, b) => p.interest(b.id) - p.interest(a.id))
     .map((m) => m.id);
   // Starred properties become "value >= minimum" (any positive value without one).
@@ -88,7 +97,7 @@ export function searchFor(defs: MapModDef[], p: MapProfile, o: MapSearchPrefs, t
     const prop = MAP_PROPS.find((x) => x.key === pm.key);
     if (prop) withProps.set(pm.id, (lang === 'pt' ? prop.ptPrefix : prop.prefix) + atLeastNum(Math.max(1, p.mins[pm.key] ?? 0), !!o.round) + '%');
   }
-  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: o.avoid, useFind: o.find }, withProps);
+  return buildMapSearch({ avoid, want, findMode: o.all ? 'all' : 'any', mins: {}, useAvoid: true, useFind: true }, withProps);
 }
 
 export function rateMap(item: ParsedItem, defs: MapModDef[], p: MapProfile, round: boolean): MapInfo {
@@ -129,7 +138,7 @@ export function mapVerdict(mp: MapInfo, p: MapProfile, o: MapSearchPrefs, search
   key.sort((a, b) => b.rank - a.rank);
   const wanted = mp.mods.filter((m) => (m.interest ?? 0) > 0 && m.rank < DANGER_RANK).sort((x, y) => (y.interest ?? 0) - (x.interest ?? 0));
   const rest = mp.mods.filter((m) => m.rank > 0 && m.rank < DANGER_RANK && !(m.interest ?? 0));
-  const missing = o.find ? missingWants(mp, p, o, search.wantUsed) : [];
+  const missing = missingWants(mp, p, o, search.wantUsed);
   const danger: MapVerdictKind = mp.danger >= 4 ? 'high' : mp.danger === 3 ? 'mid' : mp.danger === 2 ? 'low' : 'good';
   return { key, wanted, rest, missing, kind: danger === 'good' && missing.length ? 'miss' : danger };
 }

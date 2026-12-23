@@ -10,7 +10,7 @@ registerHooks({
 });
 const { buildMapTokens, buildMapSearch, atLeastNum, MAP_PROPS, SEARCH_LIMIT } = await import('../renderer/src/web/map-check/map-regex.ts');
 const { CURRENT_WAYSTONE_MODS, MAP_MOD_DEFAULT_RANKS, MAP_PROP_MODS } = await import('../renderer/src/web/map-check/map-mods-pt.ts');
-const { DEFAULT_SEARCH_PREFS, mapVerdict, rankOfSkulls, rateMap, searchFor, statTiles } = await import('../renderer/src/web/map-check/map-verdict.ts');
+const { DEFAULT_SEARCH_PREFS, mapVerdict, markOf, rateMap, searchFor, statTiles } = await import('../renderer/src/web/map-check/map-verdict.ts');
 const { parseItem } = await import('../renderer/src/parser/item-parser.ts');
 const { NAME_FIRST, NAME_SECOND, NAME_PT, AFFIX_PREFIX_EN, AFFIX_SUFFIX_EN, AFFIX_PT } = await import('../renderer/src/web/map-check/waystone-names.ts');
 
@@ -30,6 +30,10 @@ const copied = ['waystones-en.txt', 'waystones-log-en.txt'].flatMap((f) =>
     .map((b) => b.trim())
     .filter((b) => b.includes('Item Class: Waystones')),
 );
+
+// Each half of a profile on its own, to compare it with what the card says.
+const wantPart = (p) => ({ ...p, rank: () => 0, interest: (id) => (markOf(p, id) === 'want' ? p.interest(id) : 0) });
+const avoidPart = (p) => ({ ...p, interest: () => 0 });
 
 let errors = 0;
 let checked = 0;
@@ -257,24 +261,35 @@ for (const round of [false, true])
     [author, D],
     [author, { ...D, all: true }],
     [profile({ interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-pack': 2 } }), { ...D, all: true }],
-    [profile({ interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-pack': 2 } }), { ...D, minStars: 2 }],
+    [profile({ interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-pack': 1 } }), D],
     [profile({ interest: { 'p-rarity': 1 }, mins: { rarity: 37 } }), D],
     [profile({ interest: { 'p-rarity': 1 }, mins: { rarity: 37 } }), { ...D, round: true }],
     [profile({ interest: { '051': 3, 'p-pack': 3, '044': 2 }, mins: { pack: 8 } }), D],
     [profile({ interest: { '051': 3, 'p-pack': 3, '044': 2 }, mins: { pack: 8 } }), { ...D, all: true }],
-    [profile({ ranks: { '044': 4, '032': 3, '029': 2 }, interest: { '058': 2 } }), { ...D, avoidSkulls: 2 }],
+    [profile({ ranks: { '044': 4, '032': 3, '029': 2 }, interest: { '058': 2 } }), D],
+    // The same mod wanted in one profile and avoided in the other.
+    [profile({ ranks: { '044': 2, '032': 4 }, interest: { '044': 3, '032': 1, '058': 1 } }), { ...D, all: true }],
   ];
   for (const [p, o] of profiles) {
-    const findOnly = searchFor(appDefs, p, { ...o, avoid: false }, tokens, 'en').text;
-    const avoidOnly = searchFor(appDefs, p, { ...o, find: false }, tokens, 'en').text;
+    const findOnly = searchFor(appDefs, wantPart(p), o, tokens, 'en').text;
+    const avoidOnly = searchFor(appDefs, avoidPart(p), o, tokens, 'en').text;
     for (const raw of copied) {
       const { v } = card(raw, p, o);
       const lines = shown(raw);
       check(gameShows(findOnly, lines) === !v.missing.length, `card × busca (procurar ${findOnly}): "${lines[0]}" falta [${v.missing.map((m) => m.id)}]`);
-      const avoided = v.key.some((m) => m.rank >= rankOfSkulls(o.avoidSkulls));
+      const avoided = v.key.some((m) => m.id !== '000');
       check(gameShows(avoidOnly, lines) === !avoided, `card × busca (evitar ${avoidOnly}): "${lines[0]}"`);
     }
   }
+
+  // Every mark counts, whatever the level it was saved with, and avoiding wins over wanting.
+  const marks = profile({ ranks: { '048': 2, '047': 3, '057': 4, '049': 1 }, interest: { '057': 3, '058': 1, 'p-pack': 2 } });
+  const used = searchFor(appDefs, marks, D, tokens, 'en');
+  check([...used.avoidUsed].sort().join() === '047,048,057', `marcas: evitar devia ter 047, 048 e 057 (${used.avoidUsed})`);
+  check([...used.wantUsed].sort().join() === '058,p-pack', `marcas: querer devia ter 058 e p-pack (${used.wantUsed})`);
+  const markIs = { '048': 'avoid', '057': 'avoid', '049': '', '058': 'want', '026': '' };
+  for (const [id, mark] of Object.entries(markIs)) check(markOf(marks, id) === mark, `marca de ${id}: devia ser "${mark}" e é "${markOf(marks, id)}"`);
+  check(!searchFor(appDefs, profile({ ranks: { '000': 4, '048': 0 } }), D, tokens, 'en').text, 'modificador desconhecido não entra na busca');
 
   // Starred properties always get a tile, first, even when the waystone has all five.
   const five = copied.find((b) => ['Item Rarity', 'Pack Size', 'Monster Rarity', 'Monster Effectiveness', 'Waystone Drop Chance'].every((l) => b.includes(l + ':')));
@@ -388,17 +403,17 @@ if (tradeDir && fs.existsSync(path.join(tradeDir, 'trade-data-pt.json'))) {
     [authorPt, { ...DEFAULT_SEARCH_PREFS, all: true }],
     [profilePt({ interest: { 'p-rarity': 3, 'p-monsterRarity': 2, 'p-effectiveness': 2 }, mins: { rarity: 30, effectiveness: 13 } }), { ...DEFAULT_SEARCH_PREFS, all: true }],
     [profilePt({ interest: { '037': 2, 'p-waystones': 1 }, mins: { waystones: 100 } }), DEFAULT_SEARCH_PREFS],
-    [profilePt({ ranks: { '037': 4, '058': 3 } }), { ...DEFAULT_SEARCH_PREFS, avoidSkulls: 3 }],
+    [profilePt({ ranks: { '037': 4, '058': 3 } }), DEFAULT_SEARCH_PREFS],
   ];
   for (const [p, o] of profilesPt) {
-    const findOnly = searchFor(appDefs, p, { ...o, avoid: false }, tokensPt, 'pt').text;
-    const avoidOnly = searchFor(appDefs, p, { ...o, find: false }, tokensPt, 'pt').text;
+    const findOnly = searchFor(appDefs, wantPart(p), o, tokensPt, 'pt').text;
+    const avoidOnly = searchFor(appDefs, avoidPart(p), o, tokensPt, 'pt').text;
     for (const raw of realPt) {
       const lines = shownPt(raw);
       const mp = rateMap(parseItem(LANG.translateItemText(raw, dicts)), appDefs, p, o.round);
       const v = mapVerdict(mp, p, o, searchFor(appDefs, p, o, tokensPt, 'pt'));
       check(gameShows(findOnly, lines) === !v.missing.length, `PT real card × busca (procurar ${findOnly}): "${lines[0]}" falta [${v.missing.map((m) => m.id)}]`);
-      const avoided = v.key.some((m) => m.rank >= rankOfSkulls(o.avoidSkulls));
+      const avoided = v.key.some((m) => m.id !== '000');
       check(gameShows(avoidOnly, lines) === !avoided, `PT real card × busca (evitar ${avoidOnly}): "${lines[0]}"`);
       // The author's case: no Pack Size on these, so the card says it is missing.
       if (p === authorPt && !o.all && !v.key.length && !/^Tamanho de Grupos de Monstros:/m.test(raw)) check(v.kind === 'miss' && v.missing.map((m) => m.id).join() === 'p-pack', `PT real caso do autor: "${lines[0]}" (${v.kind}, ${v.missing.map((m) => m.id)})`);
