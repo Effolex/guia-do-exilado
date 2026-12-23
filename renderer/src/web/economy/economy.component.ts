@@ -4,6 +4,7 @@ import { IconComponent } from '../ui/icon.component';
 import { PageHeadComponent, PageHeadTab } from '../ui/page-head.component';
 import { SelectComponent } from '../ui/select.component';
 import { SideNavComponent, SideNavItem } from '../ui/side-nav.component';
+import { EconomyAmountComponent } from './economy-amount.component';
 import { EconomyConverterComponent } from './economy-converter.component';
 import { EconomyDetailComponent } from './economy-detail.component';
 import { EconomyQuotesComponent } from './economy-quotes.component';
@@ -31,6 +32,7 @@ const RESULT_MS = 8 * 1000;
     SelectComponent,
     SideNavComponent,
     PageHeadComponent,
+    EconomyAmountComponent,
     EconomyQuotesComponent,
     EconomySearchComponent,
     EconomyTableComponent,
@@ -147,6 +149,23 @@ export class EconomyComponent implements OnInit {
     { id: 'fav', icon: 'star', label: 'eco.favorites', count: this.state.favs().length },
     ...KINDS.map((k) => ({ id: k.id, icon: k.icon, label: k.label, section: k.section, image: k.image })),
   ]);
+
+  protected readonly ALL_RATES = 'all';
+
+  // Same menu as Prices, only with the categories the hourly file has.
+  protected readonly rateNav = computed<SideNavItem[]>(() => {
+    const items = this.hist.summary()?.items ?? [];
+    const seen = new Set(items.map((i) => i.c));
+    return [
+      { id: this.ALL_RATES, icon: 'layers', label: 'eco2.all', count: items.length },
+      ...KINDS.filter((k) => seen.has(k.id)).map((k) => ({ id: k.id, icon: k.icon, label: k.label, image: k.image })),
+    ];
+  });
+
+  protected openRates(id: string): void {
+    this.hist.rateText.set('');
+    this.hist.rateCat.set(id === this.ALL_RATES ? '' : id);
+  }
 
   protected readonly title = computed(() => (this.state.mode() === 'currency' && this.state.searching() ? this.i18n.t('eco.results') : ''));
 

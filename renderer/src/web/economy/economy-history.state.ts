@@ -34,6 +34,11 @@ export class EconomyHistoryState {
   readonly leagueStart = signal<LeagueStartData | null>(null);
   readonly leagueStartFailed = signal(false);
 
+  // Category and search of Rates; like in Prices, a search looks in every category.
+  readonly rateCat = signal('');
+  readonly rateText = signal('');
+  readonly searchingRates = computed(() => this.rateText().trim().length > 0);
+
   readonly byId = computed(() => new Map((this.summary()?.items ?? []).map((i) => [i.id, i])));
   // One Divine rate for the whole tab: the Divine row's own price (older files wrote a different hour in `div`).
   readonly divEx = computed(() => this.byId().get(DIVINE_ID)?.p || this.summary()?.div || null);
@@ -79,6 +84,7 @@ export class EconomyHistoryState {
   }
 
   forget(): void {
+    this.rateCat.set('');
     this.loadedFor = '';
     this.summary.set(null);
     this.loaded.set(false);
@@ -120,6 +126,12 @@ export class EconomyHistoryState {
     const p = priceIn(pEx, this.divEx(), id);
     const name = p.unit === 'div' ? 'Divine Orb' : 'Exalted Orb';
     return { text: this.eco.fmt(p.value), icon: this.icons.get(name), alt: this.game.gameName(name) };
+  }
+
+  // Every label of a chart in the currency of today's price.
+  axis(pEx: number, id: string): (v: number) => string {
+    const rate = priceIn(pEx, this.divEx(), id).unit === 'div' ? (this.divEx() ?? 1) : 1;
+    return (v) => this.eco.fmt(v / rate);
   }
 
   pct(v: number | null): string {

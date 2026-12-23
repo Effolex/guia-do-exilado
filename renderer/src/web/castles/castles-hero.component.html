@@ -47,7 +47,7 @@
     <button type="button" class="btn small" (click)="guide.emit()" [title]="'castles.howItWorks.d' | t">
       <app-icon name="help" [size]="14" /> {{ 'castles.howItWorks' | t }}
     </button>
-    <button type="button" class="btn small" [disabled]="svc.busy()" [appBusy]="svc.busy()" (click)="svc.refresh()" [title]="'castles.refresh.d' | t">
+    <button type="button" class="btn small renew" [disabled]="svc.busy()" [appBusy]="svc.busy()" (click)="svc.refresh()" [title]="'castles.refresh.d' | t">
       <app-icon name="reset" [size]="14" /> {{ 'castles.refresh' | t }}
     </button>
   </div>

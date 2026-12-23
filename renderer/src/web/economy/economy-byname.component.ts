@@ -6,10 +6,15 @@ import { tradeSiteUrl } from '../background/trade-site';
 import { I18n, TPipe } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { ALL_KINDS, EconomyState, Row } from './economy.state';
-import { fold } from './economy-history';
+import { EconomyAmountComponent } from './economy-amount.component';
+import { fold, movers, pctText } from './economy-history';
+import { EconomyItemComponent } from './economy-item.component';
+import { EconomySearchBoxComponent } from './economy-search-box.component';
 import { TradeSearch, amountText, baseSearch, exchangeUrl, onExchange, parseAmount, searchUrl, typeSearch, uniqueSearch } from './economy-trade';
 
 const MAX_SUGGESTIONS = 8;
+const MIN_CHARS = 2;
+const LIST_ROWS = 9;
 
 interface Pick {
   name: string;
@@ -20,7 +25,7 @@ interface Pick {
 // "Pelo nome": price of a unique, gem or currency without having it, plus a trade search.
 @Component({
   selector: 'app-economy-byname',
-  imports: [TPipe],
+  imports: [TPipe, EconomyAmountComponent, EconomyItemComponent, EconomySearchBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './economy-byname.component.html',
   styleUrls: ['./eco2.scss', './economy-byname.component.scss'],
@@ -50,9 +55,22 @@ export class EconomyBynameComponent implements OnInit {
   protected readonly watchBusy = signal(false);
   protected readonly currencies: readonly LiveCurrency[] = ['exalted', 'divine', 'chaos'];
 
+  protected readonly typing = computed(() => fold(this.text()).length >= MIN_CHARS);
+  // Something to look at before typing.
+  protected readonly lists = computed<{ label: string; rows: Row[] }[]>(() => {
+    const all = Object.values(this.eco.data()).flat();
+    if (!all.length) return [];
+    const m = movers(all, LIST_ROWS);
+    return [
+      { label: 'eco2.byname.up', rows: m.up },
+      { label: 'eco2.byname.down', rows: m.down },
+      { label: 'eco2.byname.top', rows: m.top },
+    ];
+  });
+
   protected readonly suggestions = computed<Pick[]>(() => {
     const q = fold(this.text());
-    if (q.length < 2) return [];
+    if (q.length < MIN_CHARS) return [];
     const hit = (s: string) => fold(s).includes(q) || fold(this.game.gameName(s)).includes(q);
     const out: Pick[] = [];
     for (const rows of Object.values(this.eco.data())) for (const r of rows) if (hit(r.name)) out.push({ name: r.name, base: r.base ?? '', row: r });
@@ -97,6 +115,14 @@ export class EconomyBynameComponent implements OnInit {
     this.text.set('');
     this.watchOpen.set(false);
     this.watchMsg.set(null);
+  }
+
+  protected chooseRow(r: Row): void {
+    this.choose({ name: r.name, base: r.base ?? '', row: r });
+  }
+
+  protected changeText(r: Row): string {
+    return pctText(r.change === null ? null : r.change / 100, this.i18n.locale());
   }
 
   protected kindText(p: Pick): string {

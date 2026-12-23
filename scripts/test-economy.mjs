@@ -565,4 +565,63 @@ test('catálogo: nenhuma base com marcação de versão do PoB2', () => {
   assert.deepEqual(bad, []);
 });
 
+test('flip: a pesquisa acha pelo nome do jogo e traduzido, com volume mínimo', () => {
+  const names = { a: ['Omen of Light', 'Presságio da Luz'], b: ['Chaos Orb', 'Orbe do Caos'] };
+  const pairs = [{ item: 'a', cur: 'b', vh: 60 }, { item: 'b', cur: 'a', vh: 60 }, { item: 'a', cur: 'b', vh: 5 }];
+  const find = (text, minVol = 50) => view.filterPairs(pairs, { text, minVol }, (id) => names[id]);
+  assert.equal(find('').length, 2);
+  assert.deepEqual(find('omen'), [pairs[0]]);
+  assert.deepEqual(find('PRESSAGIO'), [pairs[0]]);
+  assert.equal(find('omen', 0).length, 2);
+  assert.deepEqual(find('nada'), []);
+});
+
+test('voltas: item do meio, passos e pesquisa por qualquer passo', () => {
+  const loop = { steps: [EX, OMEN, DIV, EX], amounts: [100, 0.2, 0.4, 108], gain: 0.08, conf: 4 };
+  assert.equal(view.loopItem(loop), OMEN);
+  // Only the three main currencies: the first stop after the start.
+  assert.equal(view.loopItem({ ...loop, steps: [EX, DIV, CH, EX] }), DIV);
+  assert.deepEqual(view.loopSteps(loop), [
+    { from: EX, give: 100, to: OMEN, get: 0.2 },
+    { from: OMEN, give: 0.2, to: DIV, get: 0.4 },
+    { from: DIV, give: 0.4, to: EX, get: 108 },
+  ]);
+  const name = (id) => [id === OMEN ? 'Omen of Light' : id];
+  assert.deepEqual(view.filterLoops([loop], 'light', name), [loop]);
+  assert.deepEqual(view.filterLoops([loop], 'rune', name), []);
+  assert.deepEqual(view.filterLoops([loop], ' ', name), [loop]);
+});
+
+test('pelo nome: o que sobe, o que cai e o mais caro', () => {
+  const row = (name, div, change, listings = null) => ({ name, div, change, listings });
+  const rows = [row('A', 10, 50), row('B', 5, -20), row('C', 100, 5), row('Barato', 0.1, 900), row('Raro', 50, 700, 2), row('Sem', 80, null), { ...row('Zero', 9, 9), noPrice: true }, row('C', 90, 4), row('Parado', 2, 0)];
+  const m = view.movers(rows, 3);
+  assert.deepEqual(m.up.map((r) => r.name), ['A', 'C']);
+  assert.deepEqual(m.down.map((r) => r.name), ['B']);
+  // The same unique on another base shows once, at its highest price; few listings only hides it from the changes.
+  assert.deepEqual(m.top.map((r) => [r.name, r.div]), [['C', 100], ['Sem', 80], ['Raro', 50]]);
+  assert.deepEqual(view.movers([], 3), { up: [], down: [], top: [] });
+});
+
+test('gráfico: mesma conta para Preços, Cotações e Flip', () => {
+  const c = view.priceChart([null, null, 10, 20, null, 30], [9, 9, 0, 5, 0, 10]);
+  // Starts at the first known day and keeps the gap in the middle.
+  assert.equal(c.skipped, 2);
+  assert.deepEqual([c.lo, c.hi], [10, 30]);
+  assert.equal((c.line.match(/M/g) ?? []).length, 2);
+  assert.ok(c.line.startsWith('M0.0 '));
+  assert.equal(c.dot.x, 100);
+  assert.ok(c.dot.y < 50);
+  assert.deepEqual(c.bars.map((b) => b.h), [0, 12.5, 0, 25]);
+  assert.equal(c.grid.length, 4);
+  assert.ok(c.grid[0].value > 30 && c.grid[3].value < 10);
+  assert.ok(c.area.endsWith('Z'));
+  // A flat price still draws in the middle; one point is not a line.
+  assert.ok(Math.abs(view.priceChart([5, 5, 5]).dot.y - 50) < 0.01);
+  assert.equal(view.priceChart([null, 5]), null);
+  assert.equal(view.priceChart([]), null);
+  // Without a price today the dot stays on the last known day.
+  assert.equal(view.priceChart([1, 2, null]).dot.x, 50);
+});
+
 console.log(process.exitCode ? 'economia: com erros' : `economia: ${checks} grupos ok`);

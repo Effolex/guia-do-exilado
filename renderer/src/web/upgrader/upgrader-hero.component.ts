@@ -37,7 +37,7 @@ import { barStats } from './pob-sheet';
         }
       </dl>
     }
-    <button type="button" class="btn upd" [class.old]="character.stale()" (click)="update.emit()">
+    <button type="button" class="btn renew" [class.old]="character.stale()" (click)="update.emit()">
       <app-icon name="reset" [size]="15" /> {{ 'upg.update' | t }}
     </button>
   `,

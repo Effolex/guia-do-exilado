@@ -8,7 +8,7 @@
       @if (readAt()) {
         <small class="muted">{{ readAt() }}</small>
       }
-      <button class="btn small" (click)="refresh()" [disabled]="reading() || !!following()" [appBusy]="reading()"><app-icon name="reset" [size]="14" /> {{ 'lf.zh.refresh' | t }}</button>
+      <button class="btn small renew" (click)="refresh()" [disabled]="reading() || !!following()" [appBusy]="reading()"><app-icon name="reset" [size]="14" /> {{ 'lf.zh.refresh' | t }}</button>
     </div>
   </header>
   <p class="zh-sub">{{ 'lf.zh.sub' | t }}</p>

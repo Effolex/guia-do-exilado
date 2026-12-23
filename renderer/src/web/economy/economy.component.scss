@@ -3,7 +3,10 @@
   height: 100%;
 }
 
+// The lighter row of every list on this screen.
 .eco {
+  --zebra: rgba(255, 240, 220, 0.045);
+  container: eco / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -30,12 +33,6 @@
 
 .upd.bad {
   color: var(--danger);
-}
-
-.refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .stale-note {
@@ -97,7 +94,7 @@
   color: var(--muted);
 }
 
-// The category menu belongs to Prices; the other tabs use the whole width.
+// The category menu belongs to Prices and Rates; the other tabs use the whole width.
 .side-shell.solo {
   grid-template-columns: minmax(0, 1fr);
 }

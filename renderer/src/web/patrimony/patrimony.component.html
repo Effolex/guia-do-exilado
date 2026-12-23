@@ -95,7 +95,7 @@
           <button class="btn" (click)="update()">{{ 'pat.cancel' | t }}</button>
           <span class="xs muted note">{{ 'pat.readingNote' | t }}</span>
         } @else {
-          <button class="btn primary" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
+          <button class="btn renew" (click)="update()" [disabled]="!account() || saving() || waitMin() > 0">
             <app-icon name="reset" [size]="16" />
             @if (waitMin(); as m) {
               {{ 'pat.update.wait' | t: { n: m } }}

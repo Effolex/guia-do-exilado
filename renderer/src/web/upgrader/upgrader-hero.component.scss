@@ -86,52 +86,6 @@ dd {
   color: #f4c48f;
 }
 
-// Only the glow pulses; the text stays still.
-.upd {
-  isolation: isolate;
+.renew {
   margin-left: auto;
-  border-color: rgba(127, 209, 139, 0.6);
-  background-color: #1b211a;
-  color: #dff5e2;
-
-  app-icon {
-    color: var(--ok);
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    box-shadow:
-      0 0 0 1px rgba(127, 209, 139, 0.35),
-      0 0 14px 1px rgba(127, 209, 139, 0.3);
-    pointer-events: none;
-    animation: glow 4.2s ease-in-out infinite;
-    animation-play-state: var(--loop-play, running);
-  }
-
-  &.old::after {
-    box-shadow:
-      0 0 0 1px rgba(127, 209, 139, 0.55),
-      0 0 22px 3px rgba(127, 209, 139, 0.55);
-    animation-duration: 2.8s;
-  }
-}
-
-@keyframes glow {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .upd::after {
-    animation: none;
-    opacity: 0.6;
-  }
 }

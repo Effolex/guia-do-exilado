@@ -42,16 +42,3 @@
   align-items: center;
   gap: 8px;
 }
-
-.ic {
-  padding: 6px;
-  &.spin app-icon {
-    animation: svc-spin 1s linear infinite;
-  }
-}
-
-@keyframes svc-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

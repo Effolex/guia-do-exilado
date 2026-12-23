@@ -115,13 +115,14 @@ export class EconomyState {
     const cur = this.currencyRows();
     const find = (id: string) => cur.find((r) => r.id === id);
     const exRate = this.rates['exalted'] ?? 0;
-    const out: { name: string; icon: string; text: string }[] = [];
+    const EX = 'Exalted Orb';
+    const out: { name: string; icon: string; text: string; cur: string }[] = [];
     const div = find('divine');
-    if (div && exRate) out.push({ name: this.game.gameName(div.name), icon: div.icon, text: `${this.fmt(exRate)} ex` });
+    if (div && exRate) out.push({ name: this.game.gameName(div.name), icon: div.icon, text: this.fmt(exRate), cur: EX });
     const chaos = find('chaos');
-    if (chaos && exRate) out.push({ name: this.game.gameName(chaos.name), icon: chaos.icon, text: `${this.fmt(chaos.div * exRate)} ex` });
+    if (chaos && exRate) out.push({ name: this.game.gameName(chaos.name), icon: chaos.icon, text: this.fmt(chaos.div * exRate), cur: EX });
     const mirror = cur.find((r) => /^mirror/i.test(r.id));
-    if (mirror) out.push({ name: this.game.gameName(mirror.name), icon: mirror.icon, text: `${this.fmt(mirror.div)} div` });
+    if (mirror) out.push({ name: this.game.gameName(mirror.name), icon: mirror.icon, text: this.fmt(mirror.div), cur: 'Divine Orb' });
     return out;
   });
 
