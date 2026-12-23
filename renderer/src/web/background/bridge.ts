@@ -305,6 +305,7 @@ function browserFallback(): ExiladoBridge {
         renew: state,
         start: fail,
         startAll: fail,
+        stop: state,
         remove: state,
         clearFound: state,
         travel: fail,

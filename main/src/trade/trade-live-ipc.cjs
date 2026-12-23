@@ -410,6 +410,13 @@ function registerTradeLiveIpc() {
     }),
   );
   ipcMain.handle(
+    'live:stop',
+    call((id) => {
+      getLive().stop(String(id ?? ''));
+      return state();
+    }),
+  );
+  ipcMain.handle(
     'live:remove',
     call((id) => {
       getLive().remove(String(id ?? ''));

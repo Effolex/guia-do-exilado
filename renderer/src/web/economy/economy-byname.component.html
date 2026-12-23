@@ -56,7 +56,7 @@
       <p class="muted small">{{ 'eco2.byname.rolls' | t }}</p>
     }
     <div class="acts">
-      <button class="btn small primary" (click)="openTrade(p)">{{ 'eco2.byname.openTrade' | t }}</button>
+      <button class="btn small visit" (click)="openTrade(p)"><app-icon name="house" [size]="14" /> {{ 'eco2.byname.openTrade' | t }}</button>
       @if (isUnique(p) || !p.row) {
         <button class="btn small" [class.on]="watchOpen()" [attr.aria-pressed]="watchOpen()" (click)="openWatch(p)">{{ 'live.watch' | t }}</button>
       }

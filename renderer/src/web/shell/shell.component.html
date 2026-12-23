@@ -103,7 +103,7 @@
           }
           @default {
             @if (up.kind !== 'dev') {
-              <button class="link" (click)="updates.install()">{{ 'update.install' | t }}</button>
+              <button class="link renew" (click)="updates.install()"><app-icon name="reset" [size]="14" /> {{ 'update.install' | t }}</button>
             }
             <button class="link muted" (click)="openRelease(up.url)">{{ 'update.notes' | t }}</button>
           }

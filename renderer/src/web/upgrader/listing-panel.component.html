@@ -16,7 +16,8 @@
     }
   }
 }
-<button type="button" class="btn primary big" (click)="open()">
+<button type="button" class="btn visit big" (click)="open()">
+  <app-icon name="house" [size]="17" />
   {{ 'upg.openTrade' | t }}
   @if (price(); as p) {
     · {{ p.amount }}
@@ -32,7 +33,7 @@
     <button type="button" class="btn visit" [disabled]="travelling()" [appBusy]="travelling()" (click)="travel()"><app-icon name="house" [size]="15" /> {{ 'price.travel' | t }}</button>
   }
   @if (item().whisper) {
-    <button type="button" class="btn" (click)="copy(item().whisper, 'whisper')"><app-icon name="chat" [size]="15" /> {{ 'pob.up.whisper' | t }}</button>
+    <button type="button" class="btn visit" (click)="copy(item().whisper, 'whisper')"><app-icon name="chat" [size]="15" /> {{ 'pob.up.whisper' | t }}</button>
   }
 </div>
 <div class="links">

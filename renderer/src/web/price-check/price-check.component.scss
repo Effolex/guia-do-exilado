@@ -113,3 +113,17 @@
   border-color: var(--copper);
   background: rgba(194, 122, 67, 0.18);
 }
+
+.err-b.visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--visit-line);
+  background: var(--visit-bg);
+  color: var(--visit-text);
+
+  &:hover {
+    border-color: var(--visit);
+    background: var(--visit-bg-2);
+  }
+}

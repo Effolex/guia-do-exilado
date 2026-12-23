@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, effect, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { TPipe } from '../i18n/i18n';
+import { IconComponent } from '../ui/icon.component';
 import { ActionBarComponent } from './action-bar/action-bar.component';
 import { PriceEstimateComponent } from './action-bar/price-estimate.component';
 import { ResultOptionsComponent } from './action-bar/result-options.component';
@@ -20,6 +21,7 @@ import { TradeListingComponent } from './trade/trade-listing.component';
 @Component({
   selector: 'app-price-check',
   imports: [
+    IconComponent,
     TPipe,
     PriceTopbarComponent,
     ItemTitleComponent,

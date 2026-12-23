@@ -27,7 +27,7 @@
               <h2>{{ 'lf.noOnline.title' | t }}</h2>
               <p>{{ 'lf.noOnline.text' | t }}</p>
               <div class="row">
-                <button class="btn primary" (click)="state.refresh()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="reset" [size]="16" /> {{ 'lf.lookAgain' | t }}</button>
+                <button class="btn renew" (click)="state.refresh()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="reset" [size]="16" /> {{ 'lf.lookAgain' | t }}</button>
                 <button class="btn" (click)="state.pickFolder()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="folder" [size]="16" /> {{ 'lf.otherFolder' | t }}</button>
               </div>
             </section>
@@ -55,7 +55,7 @@
             <app-page-head>
               <input class="head-search" type="search" [value]="state.query()" (input)="onSearch($any($event.target).value)" [placeholder]="'lf.search' | t" [attr.aria-label]="'lf.search' | t" />
               <app-select [options]="filterOptions()" [value]="st.active.file" [label]="'lf.filter' | t" (valueChange)="state.select($any($event))" [disabled]="state.busy()" />
-              <button class="btn" (click)="state.fetchUpdate()" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.fetchTip' | t"><app-icon name="download" [size]="16" /> {{ 'lf.fetch' | t }}</button>
+              <button class="btn renew" (click)="state.fetchUpdate()" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.fetchTip' | t"><app-icon name="reset" [size]="16" /> {{ 'lf.fetch' | t }}</button>
               <button class="btn primary" (click)="state.apply()" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.applyTip' | t"><app-icon name="check" [size]="16" /> {{ 'lf.apply' | t }}</button>
             </app-page-head>
 

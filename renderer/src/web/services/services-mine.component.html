@@ -139,7 +139,7 @@
         <div class="foot">
           <span class="muted small"><app-icon name="clock" [size]="12" /> {{ 'svc.expires' | t: { t: expires(s) } }}</span>
           <span class="grow"></span>
-          <button class="btn small" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="state.renew(s.id)" [title]="'svc.renew.d' | t"><app-icon name="reset" [size]="13" /> {{ 'svc.renew' | t }}</button>
+          <button class="btn small renew quiet" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="state.renew(s.id)" [title]="'svc.renew.d' | t"><app-icon name="reset" [size]="13" /> {{ 'svc.renew' | t }}</button>
           <button class="btn small ghost danger" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="remove(s.id)" [title]="'svc.mine.remove' | t"><app-icon name="trash" [size]="13" /> {{ 'svc.mine.remove' | t }}</button>
         </div>
         @if (state.note()?.key === 'mine:' + s.id) {

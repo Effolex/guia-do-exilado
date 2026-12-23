@@ -5,7 +5,7 @@
       <div class="tl">
         <h3>{{ 'rxb.title' | t }}</h3>
         @if (state.markedCount()) {
-          <button class="link-btn clear" (click)="clear()" [title]="'regex.clearSel' | t" [attr.aria-label]="'regex.clearSel' | t"><app-icon name="reset" [size]="14" /> <span>{{ 'regex.none' | t }}</span></button>
+          <button class="link-btn clear" (click)="clear()" [title]="'regex.clearSel' | t" [attr.aria-label]="'regex.clearSel' | t"><app-icon name="trash" [size]="14" /> <span>{{ 'regex.none' | t }}</span></button>
         }
       </div>
       <label class="name">

@@ -39,7 +39,7 @@ import { WidgetBase } from '../tools/widget-base';
                 } @else {
                   <button (click)="cmd({ type: 'alarm-resume', id: a.id })" [title]="'tools.resume' | t"><app-icon name="play" [size]="14" [stroke]="2" /></button>
                 }
-                <button (click)="cmd({ type: 'alarm-restart', id: a.id })" [title]="'tools.restart' | t"><app-icon name="reset" [size]="14" [stroke]="2" /></button>
+                <button (click)="cmd({ type: 'alarm-restart', id: a.id })" [title]="'tools.restart' | t"><app-icon name="undo" [size]="14" [stroke]="2" /></button>
               }
               <button (click)="cmd({ type: 'alarm-remove', id: a.id })" [title]="'tools.remove' | t"><app-icon name="trash" [size]="14" [stroke]="2" /></button>
               <button class="x" (click)="cmd({ type: 'alarm-close' })" [title]="'widget.hideAlarms' | t">×</button>

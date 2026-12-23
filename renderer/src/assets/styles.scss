@@ -19,12 +19,19 @@
   --blue-2: #6f9ad6;
   --ok: #7fd18b;
   --edge: #e8d36a;
-  // Going to another player's hideout: always green, always with the house icon.
+  // Another player's hideout or the trade site: always green, always with the house icon.
   --visit: #7fd18b;
   --visit-line: #4f9a5e;
   --visit-bg: #24502e;
   --visit-bg-2: #2f683c;
   --visit-text: #e8ffea;
+  // Every other row of a list.
+  --zebra: rgba(255, 240, 220, 0.045);
+  // Refreshing anything: always light blue, always with the refresh icon.
+  --renew: #7cc7ff;
+  --renew-line: rgba(124, 199, 255, 0.6);
+  --renew-bg: #16202a;
+  --renew-text: #e2f3ff;
   --warn: #f0a04b;
   // Attribute badges on the passive trees (ATTR_COLOR in passive-tree/tree-attr.ts).
   --attr-str: #ff8a78;

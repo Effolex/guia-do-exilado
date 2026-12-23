@@ -46,7 +46,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 6px 12px 8px;
+  padding: 0 12px 2px;
   &::-webkit-scrollbar {
     width: 6px;
   }
@@ -59,12 +59,12 @@
   }
 }
 
-// Group caption: small copper capitals with a fading line.
+// Group caption: small copper capitals with a fading line. The row sizes below let every entry fit the default window (820px).
 .cap {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 14px 10px 6px;
+  margin: 3px 10px 1px;
   font-family: var(--font-title);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -87,8 +87,7 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  height: 38px;
-  margin: 1px 0;
+  height: 28px;
   padding: 0 12px;
   border: 0;
   border-radius: 9px;
@@ -166,8 +165,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  height: 40px;
-  margin: 1px 0;
+  height: 29px;
   padding: 0 10px 0 8px;
   border-radius: 9px;
   font-family: var(--font-title);
@@ -237,7 +235,7 @@
 
 .side-foot {
   flex: none;
-  padding: 8px 12px 10px;
+  padding: 4px 12px;
   border-top: 1px solid var(--line);
   .side-item {
     color: var(--muted);
@@ -256,10 +254,10 @@
     display: none;
   }
   .side-nav {
-    padding: 6px 10px 8px;
+    padding: 0 10px 2px;
   }
   .cap {
-    margin: 12px 6px 6px;
+    margin: 7px 6px;
     &::after {
       background: var(--line-2);
     }
@@ -275,7 +273,7 @@
     right: 9px;
   }
   .side-foot {
-    padding: 8px 10px 10px;
+    padding: 4px 10px;
   }
 }
 .side.mini {
@@ -308,16 +306,14 @@
   left: -10px;
 }
 
-// Short windows (the minimum is 680px): tighter rows before the list has to scroll.
-@media (max-height: 800px) {
-  .side-item {
-    height: 33px;
-  }
+// Tall windows: room to breathe.
+@media (min-height: 1000px) {
+  .side-item,
   .fi {
-    height: 35px;
+    height: 36px;
   }
   .cap {
-    margin: 9px 10px 4px;
+    margin: 10px 10px 4px;
   }
 }
 
@@ -572,5 +568,11 @@
   text-underline-offset: 3px;
   &.muted {
     color: var(--muted);
+  }
+  &.renew {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--renew);
   }
 }

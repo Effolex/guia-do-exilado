@@ -120,7 +120,7 @@
 
       <div class="actions">
         <button class="btn small" (click)="guide.prev()" [disabled]="!guide.hasPrev()"><app-icon name="arrowLeft" [size]="16" /> {{ 'campaign.back' | t }}</button>
-        <button class="btn small ghost" (click)="resetGuide()" [title]="'campaign.reset' | t" [attr.aria-label]="'campaign.reset' | t"><app-icon name="reset" [size]="15" /></button>
+        <button class="btn small ghost" (click)="resetGuide()" [title]="'campaign.reset' | t" [attr.aria-label]="'campaign.reset' | t"><app-icon name="undo" [size]="15" /></button>
         <button class="btn small ghost" (click)="toggleTimer()" [title]="timerTitle() | t" [attr.aria-label]="timerTitle() | t"><app-icon [name]="timerIcon()" [size]="15" /></button>
         <button class="btn small primary" (click)="guide.next()" [disabled]="!guide.hasNext() && guide.finished()">
           {{ (guide.hasNext() ? 'campaign.next' : 'campaign.end') | t }} <app-icon name="arrowRight" [size]="16" />

@@ -46,7 +46,7 @@
           <span class="time">{{ clock(left(r.tokenExp)) }}</span>
         }
         @if (r.canWhisper) {
-          <button [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+          <button class="go" [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
             <app-icon name="chat" [size]="15" [stroke]="2" />
             @if (!r.canTravel) {
               {{ 'live.whisper' | t }}
@@ -89,7 +89,7 @@
           </button>
         }
         @if (r.canWhisper) {
-          <button [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+          <button class="go" [class.ic]="r.canTravel" [disabled]="busy() === r.key" [appBusy]="busy() === r.key" (click)="whisper(r, $event)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
             <app-icon name="chat" [size]="14" [stroke]="2" />
             @if (!r.canTravel) {
               {{ 'live.whisper' | t }}
@@ -109,7 +109,7 @@
       <div class="row warn">
         <app-icon name="hourglass" [size]="15" [stroke]="2" />
         <span class="grow">{{ 'live.card.warn' | t: { name: w.name, t: clock(left(w.expiresAt)) } }}</span>
-        <button [disabled]="busy() === w.id" [appBusy]="busy() === w.id" (click)="renew(w.id, $event)">{{ 'live.renew' | t }}</button>
+        <button class="renew" [disabled]="busy() === w.id" [appBusy]="busy() === w.id" (click)="renew(w.id, $event)"><app-icon name="reset" [size]="14" [stroke]="2" />{{ 'live.renew' | t }}</button>
       </div>
       <!-- With the list open the same search is there too, and says it. -->
       @if (!s.panel) {
@@ -150,7 +150,7 @@
                 }
               </span>
             }
-            <button class="ic" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="'live.renew' | t" [attr.aria-label]="'live.renew' | t">
+            <button class="ic renew" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="renew(x.id, $event)" [title]="'live.renew' | t" [attr.aria-label]="'live.renew' | t">
               <app-icon name="reset" [size]="14" [stroke]="2" />
             </button>
             <button class="ic" [disabled]="busy() === x.id" [appBusy]="busy() === x.id" (click)="remove(x.id, $event)" [title]="'live.remove' | t" [attr.aria-label]="'live.remove' | t">

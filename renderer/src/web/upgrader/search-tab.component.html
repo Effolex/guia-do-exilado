@@ -31,7 +31,7 @@
       }
       @if (r.fullTradeUrl) {
         <button type="button" class="link-btn" (click)="copyLink(r.fullTradeUrl)">{{ (copied() ? 'pob.up.copied.link' : 'pob.up.r.copyLink') | t }}</button>
-        <button type="button" class="link-btn" (click)="openSite(r.fullTradeUrl)">{{ 'pob.up.r.openSite' | t }}</button>
+        <button type="button" class="link-btn visit" (click)="openSite(r.fullTradeUrl)"><app-icon name="house" [size]="14" /> {{ 'pob.up.r.openSite' | t }}</button>
       }
       <app-select class="sort" [options]="sortOptions()" [value]="sortMode()" [sort]="false" [label]="'upg.sort' | t" (valueChange)="sortMode.set($any($event))" />
     </div>

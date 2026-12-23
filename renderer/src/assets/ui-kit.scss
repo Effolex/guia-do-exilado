@@ -127,28 +127,32 @@ html.motion-off *::after {
     &.renew {
       position: relative;
       isolation: isolate;
-      border-color: rgba(127, 209, 139, 0.6);
-      background-color: #1b211a;
-      color: #dff5e2;
+      border-color: var(--renew-line);
+      background-color: var(--renew-bg);
+      color: var(--renew-text);
       app-icon {
-        color: var(--ok);
+        color: var(--renew);
       }
       &::after {
         content: '';
         position: absolute;
         inset: -1px;
         border-radius: inherit;
-        box-shadow: 0 0 0 1px rgba(127, 209, 139, 0.35), 0 0 14px 1px rgba(127, 209, 139, 0.3);
+        box-shadow: 0 0 0 1px rgba(124, 199, 255, 0.35), 0 0 14px 1px rgba(124, 199, 255, 0.3);
         pointer-events: none;
         animation: ui-glow 4.2s ease-in-out infinite;
         animation-play-state: var(--loop-play, running);
       }
       &.old::after {
-        box-shadow: 0 0 0 1px rgba(127, 209, 139, 0.55), 0 0 22px 3px rgba(127, 209, 139, 0.55);
+        box-shadow: 0 0 0 1px rgba(124, 199, 255, 0.55), 0 0 22px 3px rgba(124, 199, 255, 0.55);
         animation-duration: 2.8s;
       }
+      // Repeated in a list: no glow.
+      &.quiet::after {
+        content: none;
+      }
       &:hover:not(:disabled) {
-        border-color: var(--ok);
+        border-color: var(--renew);
         color: #fff;
       }
       &:disabled::after {
@@ -191,10 +195,16 @@ html.motion-off *::after {
     &:active {
       transform: scale(0.94);
     }
+    &.renew {
+      color: var(--renew);
+    }
   }
 
   .link-btn {
     transition: color var(--dur-fast);
+    &.visit {
+      color: var(--visit);
+    }
   }
 
   .card {

@@ -41,7 +41,7 @@
         {{ (timer.manualPause() ? 'timer.resume' : 'timer.pause') | t }}
       </button>
     }
-    <button class="btn small danger" (click)="resetTimer()" [disabled]="!timer.run()"><app-icon name="reset" [size]="16" /> {{ 'timer.reset' | t }}</button>
+    <button class="btn small danger" (click)="resetTimer()" [disabled]="!timer.run()"><app-icon name="undo" [size]="16" /> {{ 'timer.reset' | t }}</button>
     <div class="export" (appClickOutside)="exportOpen.set(false)">
       <button class="btn small" (click)="exportOpen.set(!exportOpen())" [attr.aria-expanded]="exportOpen()">
         <app-icon name="download" [size]="16" /> {{ 'timer.export' | t }}

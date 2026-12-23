@@ -1298,6 +1298,8 @@ export interface ExiladoLiveApi {
   // Turns on a saved search that is off (start) or as many as fit (startAll).
   start(id: string): Promise<PriceReply<LiveState>>;
   startAll(): Promise<PriceReply<LiveState>>;
+  // Turns it off; it stays on the list.
+  stop(id: string): Promise<PriceReply<LiveState>>;
   remove(id: string): Promise<PriceReply<LiveState>>;
   clearFound(): Promise<PriceReply<LiveState>>;
   travel(key: string): Promise<PriceReply<{ success: boolean }>>;

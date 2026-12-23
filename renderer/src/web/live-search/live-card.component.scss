@@ -140,6 +140,19 @@ button {
     font-variant-numeric: tabular-nums;
   }
 }
+.renew,
+.renew:disabled:hover {
+  border-color: var(--renew-line);
+  background: var(--renew-bg);
+  color: var(--renew-text);
+  app-icon {
+    color: var(--renew);
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--renew);
+    color: #fff;
+  }
+}
 .hero-acts button {
   height: 31px;
   font-size: 15px;

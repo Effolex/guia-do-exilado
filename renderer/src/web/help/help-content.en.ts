@@ -47,7 +47,7 @@ export const HELP_EN: HelpSection[] = [
         t: 'list',
         items: [
           'The window **X** only hides the app. To quit, use **Quit** on the tray icon, next to the Windows clock.',
-          'When a new version is out, the footer shows a notice with an **Install** button. The same button is in **Settings → Version**.',
+          'When a new version is out, the footer shows a notice with an **Update now** button. The same button is in **Settings → Version**.',
           'Settings, saved searches, builds and notes stay after updating.',
         ],
       },
@@ -456,7 +456,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'sliders',
     title: 'Tools',
     short: 'Small everyday tools.',
-    intro: 'Smaller features that help with everyday play. They live in the side menu: Craft and Instill in **Items**; Economy and Live search in **Market**; Macros, Alarms and Notes in **Tools**.',
+    intro: 'Smaller features that help with everyday play. They live in the side menu: Craft and Instill in **Items**; Economy and Live search in **Market**; Macros, Alarms, Notes and Class wheel in **Tools**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {

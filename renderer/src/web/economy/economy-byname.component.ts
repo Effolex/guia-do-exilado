@@ -5,6 +5,7 @@ import { DataService } from '../background/data.service';
 import { tradeSiteUrl } from '../background/trade-site';
 import { I18n, TPipe } from '../i18n/i18n';
 import { PriceDataService } from '../price-check/trade/price-data.service';
+import { IconComponent } from '../ui/icon.component';
 import { ALL_KINDS, EconomyState, Row } from './economy.state';
 import { EconomyAmountComponent } from './economy-amount.component';
 import { fold, movers, pctText } from './economy-history';
@@ -25,7 +26,7 @@ interface Pick {
 // "Pelo nome": price of a unique, gem or currency without having it, plus a trade search.
 @Component({
   selector: 'app-economy-byname',
-  imports: [TPipe, EconomyAmountComponent, EconomyItemComponent, EconomySearchBoxComponent],
+  imports: [TPipe, IconComponent, EconomyAmountComponent, EconomyItemComponent, EconomySearchBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './economy-byname.component.html',
   styleUrls: ['./eco2.scss', './economy-byname.component.scss'],

@@ -108,6 +108,20 @@
   border-radius: 8px;
 }
 
+.matched .trade.site {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--visit-line);
+  background: linear-gradient(180deg, var(--visit-bg-2), var(--visit-bg));
+  color: var(--visit-text);
+
+  &:hover {
+    border-color: var(--visit);
+    color: #fff;
+  }
+}
+
 .rmode {
   display: flex;
   align-items: center;

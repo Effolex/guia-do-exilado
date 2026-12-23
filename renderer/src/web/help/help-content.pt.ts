@@ -47,7 +47,7 @@ export const HELP_PT: HelpSection[] = [
         t: 'list',
         items: [
           'O **X** da janela só esconde o app. Para fechar de vez, use **Sair** no ícone da bandeja, ao lado do relógio do Windows.',
-          'Quando sai uma versão nova, o rodapé mostra o aviso com o botão **Instalar**. O mesmo botão fica em **Configurações → Versão**.',
+          'Quando sai uma versão nova, o rodapé mostra o aviso com o botão **Atualizar agora**. O mesmo botão fica em **Configurações → Versão**.',
           'Configurações, buscas salvas, builds e notas continuam depois de atualizar.',
         ],
       },
@@ -456,7 +456,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'sliders',
     title: 'Ferramentas',
     short: 'Funções menores do dia a dia.',
-    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Craft e Instill em **Itens**; Economia e Busca ao vivo em **Mercado**; Macros, Alarmes e Notas em **Ferramentas**.',
+    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam no menu ao lado: Craft e Instill em **Itens**; Economia e Busca ao vivo em **Mercado**; Macros, Alarmes, Notas e Roleta de classe em **Ferramentas**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {

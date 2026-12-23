@@ -7,7 +7,7 @@
         <app-icon name="paste" [size]="14" /> {{ 'lf.look.paste' | t }}
       </button>
       <button class="btn small ghost" (click)="state.resetLook(tier())" [disabled]="state.busy() || !changed()" [title]="'lf.look.resetTip' | t">
-        <app-icon name="reset" [size]="14" /> {{ 'lf.look.reset' | t }}
+        <app-icon name="undo" [size]="14" /> {{ 'lf.look.reset' | t }}
       </button>
     </span>
   </header>

@@ -25,7 +25,7 @@ interface ChangeRow {
             }
           </span>
           <button class="btn small ghost" (click)="state.undo(c.index)" [disabled]="state.busy()">
-            <app-icon name="reset" [size]="14" /> {{ 'lf.undo' | t }}
+            <app-icon name="undo" [size]="14" /> {{ 'lf.undo' | t }}
           </button>
         </div>
       } @empty {

@@ -3,9 +3,7 @@
   height: 100%;
 }
 
-// The lighter row of every list on this screen.
 .eco {
-  --zebra: rgba(255, 240, 220, 0.045);
   container: eco / inline-size;
   display: flex;
   flex-direction: column;
