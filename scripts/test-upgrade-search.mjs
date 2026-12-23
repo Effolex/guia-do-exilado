@@ -1,6 +1,9 @@
 // Usage: npm run test:upgrade
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { TradeClient, TradeError } = require('../main/src/trade/trade.cjs');
@@ -181,6 +184,56 @@ await test('ligas: endereço antigo bloqueado usa os nomes do poe.ninja', async 
   const r = await c.leagues();
   assert.deepEqual(r.list.map((l) => l.id), ['Dawn', 'Standard']);
   assert.equal(r.suggested, 'Dawn');
+});
+
+// 23/12/2026: the site answered 200 with {"result":[]} and a 4 h cache; the app fell back to Standard with no message.
+await test('ligas: lista vazia do site usa os nomes do poe.ninja e pergunta de novo depois', async () => {
+  const c = Object.create(TradeClient.prototype);
+  Object.assign(c, { log: () => {}, leagueList: null, leagueGuess: null, failures: new Map(), calls: [] });
+  let empty = true;
+  c.http = async (url, init = {}) => {
+    if (url.includes('poe.ninja')) return { economyLeagues: [{ name: 'Dawn', indexed: true, hardcore: false }, { name: 'Standard' }] };
+    c.calls.push(init);
+    return { result: empty ? [] : [{ id: 'Dawn' }, { id: 'HC Dawn' }, { id: 'Standard' }] };
+  };
+  const r = await c.leagues();
+  assert.equal(r.suggested, 'Dawn');
+  assert.equal(await c.leagues(), r, 'guardada por alguns minutos');
+  assert.equal(c.calls.length, 1);
+  assert.equal(c.calls[0].noStore, true, 'a resposta vazia não pode vir do cache');
+  empty = false;
+  c.forgetFailures();
+  assert.deepEqual((await c.leagues()).list.map((l) => l.id), ['Dawn', 'HC Dawn', 'Standard']);
+});
+
+await test('ligas: site vazio e poe.ninja fora viram erro, nunca Standard calado', async () => {
+  const c = Object.create(TradeClient.prototype);
+  Object.assign(c, { log: () => {}, leagueList: null, leagueGuess: null, failures: new Map() });
+  c.http = async (url) => {
+    if (url.includes('poe.ninja')) throw new TradeError('ninja down');
+    return { result: [] };
+  };
+  await assert.rejects(() => c.leagues(), /manutenção|maintenance/);
+});
+
+await test('dados do site: lista vazia não é guardada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-trade-'));
+  try {
+    const c = Object.create(TradeClient.prototype);
+    Object.assign(c, { log: () => {}, cache: new Map(), loading: new Map(), failures: new Map(), dataDir: dir });
+    let items = [];
+    c.http = async (url) => {
+      if (url.endsWith('/items')) return { result: items };
+      return { result: [{ id: 'explicit', entries: [] }] };
+    };
+    await assert.rejects(() => c.data(), /manutenção|maintenance/);
+    assert.equal(fs.existsSync(path.join(dir, 'trade-data-en.json')), false);
+    items = [{ id: 'armour', entries: [] }];
+    c.forgetFailures();
+    assert.equal((await c.data()).items.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 await test('ligas: só no endereço antigo e sem login (o site novo responde 401 até logado)', async () => {

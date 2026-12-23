@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { tradeSiteUrl, travelSpent } from '../../background/trade-site';
+import { TRADE_HOME, tradeSiteUrl, travelSpent } from '../../background/trade-site';
 import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n } from '../../i18n/i18n';
@@ -41,6 +41,7 @@ export class PriceService {
 
   readonly league = signal('');
   readonly leagues = signal<{ id: string; text: string }[]>([]);
+  readonly leaguesError = signal('');
   readonly autoLeague = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -102,6 +103,7 @@ export class PriceService {
   async loadLeagues(): Promise<void> {
     const r = await bridge.price.leagues();
     if (r.ok) this.leagues.set(r.data.list);
+    this.leaguesError.set(r.ok ? '' : r.error);
   }
 
   pickLeague(id: string): void {
@@ -317,6 +319,13 @@ export class PriceService {
     return chips.some((c) => c.id === sel) ? sel : (chips[0]?.id ?? '');
   });
 
+  // The trade front page, for when nothing could be searched yet.
+  readonly siteHome = computed(() => tradeSiteUrl(TRADE_HOME, this.siteLang()));
+
+  private siteLang(): 'en' | 'pt' {
+    return this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en';
+  }
+
   readonly tradeUrl = computed(() => {
     const req = this.lastRequest();
     if (!req) return '';
@@ -327,7 +336,7 @@ export class PriceService {
       const have = this.bulkHave() || [this.core(), 'divine', 'exalted'].find((h) => h !== req.want)!;
       url = exchangeSiteUrl(this.league(), req.want, have, req.listing, req.minimum);
     }
-    return tradeSiteUrl(url, this.cfg.config().ui?.gameNames === 'pt' ? 'pt' : 'en');
+    return tradeSiteUrl(url, this.siteLang());
   });
 
   async run(plan: PricePlan, listing: Listing): Promise<void> {

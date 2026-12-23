@@ -190,7 +190,8 @@ export class WaystoneTradeService {
 
   async open(o: MapSearchPrefs): Promise<WaystoneTradeResult | { error: string }> {
     const err = await this.load();
-    if (err && !this.match()) return { error: err };
+    // With no league known, "Standard" would open the wrong market with no warning.
+    if (err && (!this.match() || !(this.suggested() || this.cfg.config().price.league))) return { error: err };
     const { opts } = this.options(o, this.filters());
     const league = this.league();
     const url = tradeSiteUrl(buildWaystoneTradeUrl(league, opts), this.data.namesMode());

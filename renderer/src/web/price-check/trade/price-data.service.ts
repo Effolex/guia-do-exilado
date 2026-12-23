@@ -64,6 +64,8 @@ export function normalizeStat(text: string): { key: string; values: number[] } {
 @Injectable({ providedIn: 'root' })
 export class PriceDataService {
   readonly loaded = signal(false);
+  // The site's protection asked for a check before giving its lists.
+  readonly blocked = signal(false);
   private statByKey: StatIndex = new Map();
   private textById = new Map<string, string>();
   private staticByText = new Map<string, StaticEntry>();
@@ -85,6 +87,7 @@ export class PriceDataService {
 
   private async doLoad(): Promise<string | null> {
     const r = await bridge.price.data();
+    this.blocked.set(!r.ok && r.code === 'blocked');
     if (!r.ok) return r.error;
     const locals: { type: string; base: string; id: string }[] = [];
     for (const g of r.data.stats as RawStatGroup[]) {

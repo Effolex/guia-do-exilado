@@ -603,11 +603,11 @@ if (trade) {
   const t = client(async (url, init) => {
     const pt = !!init?.headers && Object.keys(init.headers).length > 0;
     calls.push(pt ? 'pt' : 'en');
-    return url.endsWith('/stats') ? lists(pt ? '# de vida máxima' : '# to maximum Life') : { result: [] };
+    return url.endsWith('/stats') ? lists(pt ? '# de vida máxima' : '# to maximum Life') : { result: [{ id: 'x', entries: [] }] };
   });
   t.dataDir = dir;
   // Old Portuguese lists on disk, without the English stamp.
-  fsx.writeFileSync(pathx.join(dir, 'trade-data-pt.json'), JSON.stringify({ stats: lists('# de vida máxima').result, items: [], static: [] }));
+  fsx.writeFileSync(pathx.join(dir, 'trade-data-pt.json'), JSON.stringify({ stats: lists('# de vida máxima').result, items: [{ id: 'x' }], static: [{ id: 'x' }] }));
   const en = await t.data();
   const pt = await t.statsPt();
   const ptCalls = calls.filter((c) => c === 'pt').length;

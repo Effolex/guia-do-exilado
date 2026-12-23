@@ -41,6 +41,8 @@ function registerTradeIpc() {
       .then((passed) => passed && shared.trade.forgetFailures())
       .catch((err) => dlog('trade: verificação não abriu', { msg: err.message }));
   });
+  // The player asked to try again: failures kept for a few minutes are dropped first.
+  ipcMain.on('price:forget-failures', () => shared.trade.forgetFailures());
   ipcMain.on('price:log-unmatched', (_e, list) => {
     if (!Array.isArray(list) || !list.length) return;
     const mods = list.slice(0, 60).map((m) => `${String(m?.id ?? '').slice(0, 24)}: ${String(m?.text ?? '').slice(0, 120)}`);
