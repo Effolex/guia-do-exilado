@@ -19,7 +19,7 @@ const macroMenu = require('./macro-menu.cjs');
 const regexMenu = require('./regex-menu.cjs');
 
 // Content size in page pixels; the window is this times the zoom.
-const gemsState = { visible: false, booting: false, width: 360, height: 220, mode: 'gem', cursor: null, token: 0, pending: 0, shownAt: 0 };
+const gemsState = { visible: false, booting: false, width: 412, height: 420, mode: 'gem', cursor: null, token: 0, pending: 0, shownAt: 0 };
 const MIN_SIZE = 60;
 const MAX_SIZE = 1600;
 const CURSOR_GAP = 24;

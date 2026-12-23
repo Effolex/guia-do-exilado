@@ -26,6 +26,8 @@ export interface Note {
   text: string;
   updated: number;
   pinned?: boolean;
+  // Over the game: always shows the whole note, not only under the mouse.
+  open?: boolean;
   icon?: string;
   tasks?: NoteTask[];
 }
@@ -345,8 +347,8 @@ export class ToolsService {
     this.notes.update((l) => l.map((n) => (n.id === noteId ? { ...n, tasks: (n.tasks ?? []).filter((t) => t.id !== taskId), updated: Date.now() } : n)));
   }
 
-  unpinAll(): void {
-    this.notes.update((l) => l.map((n) => (n.pinned ? { ...n, pinned: false } : n)));
+  toggleOpen(id: string): void {
+    this.notes.update((l) => l.map((n) => (n.id === id ? { ...n, open: !n.open } : n)));
   }
 
   togglePin(id: string): void {

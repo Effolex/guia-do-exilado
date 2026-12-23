@@ -36,6 +36,9 @@ export class ServicesState {
   readonly requestsError = signal('');
   // '' or the key of the action running (one at a time).
   readonly busy = signal('');
+  // False until the first answer about the sign-in: the screens say "loading", not "sign in".
+  readonly meAsked = signal(false);
+  readonly refreshing = signal(false);
   readonly note = signal<ServicesNote | null>(null);
   readonly now = signal(Date.now());
   readonly creating = signal(false);
@@ -106,9 +109,14 @@ export class ServicesState {
   }
 
   async refresh(): Promise<void> {
-    if (!this.league()) await this.loadLeagues();
-    const skipList = this.ownView() || !this.league();
-    await Promise.all([skipList ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
+    this.refreshing.set(true);
+    try {
+      if (!this.league()) await this.loadLeagues();
+      const skipList = this.ownView() || !this.league();
+      await Promise.all([skipList ? null : this.loadList(this.kind(), true), this.loadMe(), this.view() === 'history' && this.loggedIn() ? this.loadRequests() : null]);
+    } finally {
+      this.refreshing.set(false);
+    }
   }
 
   // Loads the list of the open screen once per league.
@@ -161,7 +169,7 @@ export class ServicesState {
   }
 
   private async loadMe(): Promise<void> {
-    const r = await bridge.services.me();
+    const r = await bridge.services.me().finally(() => this.meAsked.set(true));
     if (!r.ok) return;
     this.me.set(r.data);
     // History opened before the sign-in was known.

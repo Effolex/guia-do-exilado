@@ -355,7 +355,8 @@ export class CraftState {
 
   priceOf(name: string): string {
     const ex = this.cd.info1(name)?.ex;
-    return ex == null ? this.i18n.t('craft.noPrice') : this.fmt(ex) + ' ex';
+    if (ex != null) return this.fmt(ex) + ' ex';
+    return this.i18n.t(this.cd.pricesLoading() ? 'busy.price' : 'craft.noPrice');
   }
 
   rowText(row: CraftMod['row']): string {

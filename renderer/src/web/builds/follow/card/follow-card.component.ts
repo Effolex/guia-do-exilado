@@ -6,10 +6,12 @@ import { buildSearches } from '../../../gems/gem-logic';
 import { I18n, TPipe } from '../../../i18n/i18n';
 import { IconComponent } from '../../../ui/icon.component';
 import { keyLabel } from '../../../ui/key-label';
-import { OverlayTopbarComponent } from '../../../ui/overlay-topbar.component';
+import { OverlayHeroComponent } from '../../../ui/overlay-hero.component';
+import { GemChainComponent } from '../../../gems/gem-chain.component';
 import { demoFollowCardState } from '../follow-demo';
-import { levelStageIndex, nextStart, nextSummary, stageChange, stageProgress, type GemColor } from './follow-card-view';
+import { levelStageIndex, nextStart, nextSummary, stageChange, stageSteps, type GemColor } from './follow-card-view';
 import { FollowGemData } from './follow-gem-data';
+import { FollowArtService } from '../follow-art.service';
 import { FollowItemTips } from '../follow-item-tip.service';
 import { ItemBoxComponent } from '../../../price-check/trade/item-box.component';
 import type { TipItem } from '../../../price-check/trade/price-tip';
@@ -53,22 +55,24 @@ interface ItemTip {
 const COPIED_MS = 1500;
 const MAX_ITEMS = 4;
 const TIP_GAP = 4;
+const MAX_NAMED = 4;
 const SLOT_KEYS = new Set(['weapon', 'offhand', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring1', 'ring2', 'ring3', 'belt']);
 
 // Nothing is read from the screen; the main window publishes the build and the level. Browser test: #/follow?demo=1.
 @Component({
   selector: 'app-follow-card',
-  imports: [TPipe, IconComponent, OverlayTopbarComponent, ItemBoxComponent],
+  imports: [TPipe, IconComponent, OverlayHeroComponent, GemChainComponent, ItemBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-card.component.html',
-  styleUrls: ['../../../tools/widgets.scss', './follow-card.component.scss'],
+  styleUrl: './follow-card.component.scss',
 })
 export class FollowCardComponent implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
   private cfg = inject(ConfigService);
   private i18n = inject(I18n);
-  protected gems = inject(FollowGemData);
+  private gems = inject(FollowGemData);
   private tips = inject(FollowItemTips);
+  protected art = inject(FollowArtService);
 
   // Changes right away on click, then follows the saved value.
   protected readonly pinned = linkedSignal(() => this.cfg.config().follow?.pinned === true);
@@ -91,16 +95,18 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     return n ? Math.max(0, Math.min(n - 1, cur)) : -1;
   });
   protected readonly stage = computed(() => this.stages()[this.index()] ?? null);
-  protected readonly here = computed(() => {
+  private readonly here = computed(() => {
     const at = this.state()?.here;
-    return this.index() === (at != null && at >= 0 ? at : levelStageIndex(this.starts(), this.level()));
+    return at != null && at >= 0 ? at : levelStageIndex(this.starts(), this.level());
   });
+  protected readonly steps = computed(() => stageSteps(this.stages(), this.starts(), this.here(), this.level()));
+  // More stages than this and the names would not fit: only the dots stay.
+  protected readonly named = computed(() => this.steps().length <= MAX_NAMED);
   protected readonly start = computed(() => this.starts()[this.index()] ?? null);
   protected readonly end = computed(() => {
     const next = nextStart(this.starts(), this.index());
     return next == null ? null : next - 1;
   });
-  protected readonly progress = computed(() => (this.here() ? stageProgress(this.start(), nextStart(this.starts(), this.index()), this.level()) : null));
   private readonly change = computed(() => stageChange(this.stages(), this.index()));
   protected readonly removed = computed(() => this.change().removed.map((n) => this.gems.name(n)));
 
@@ -117,6 +123,8 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
         return { key: String(gi), enabled: g.enabled !== false, head, rest: views.filter((_, i) => i !== at), label, searches, split, tooLong };
       });
   });
+
+  protected readonly picture = computed(() => this.groups().find((g) => g.head?.icon)?.head?.icon ?? '');
 
   // Same split as the Caps gem overlay: every skill, then every support of the stage.
   protected readonly allOfType = computed<TypeSearch[]>(() => {
@@ -157,6 +165,7 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
   constructor() {
     document.body.classList.add('hud-mode');
     this.gems.load();
+    this.art.load();
     this.subs.push(bridge.follow.onState((s) => this.state.set(s)));
     if (this.demo) this.state.set(demoFollowCardState(this.cfg.config().ui?.lang === 'en'));
   }

@@ -673,7 +673,8 @@ export interface ExiladoLootfilterApi {
   undo(index: number): Promise<LootfilterReply<LootfilterView>>;
   reset(types?: string[]): Promise<LootfilterReply<LootfilterView>>;
   apply(): Promise<LootfilterReply<{ written: boolean; sent: boolean; unresolved: number; command: string }>>;
-  fetchUpdate(): Promise<LootfilterReply<{ sent: boolean; command: string }>>;
+  // wait: clicked again too soon, nothing was sent.
+  fetchUpdate(): Promise<LootfilterReply<{ sent: boolean; wait?: boolean; command: string }>>;
   sounds(): Promise<LootfilterReply<{ game: boolean; custom: string[] }>>;
   sound(pick: LootfilterSoundPick): Promise<LootfilterReply<{ mime: string; data: Uint8Array }>>;
   /** cache: saved list only; auto: reads the site when the list is old; force: reads it now. */
@@ -742,8 +743,8 @@ export interface ExiladoPriceApi {
   authStatus(force?: boolean): Promise<PriceReply<TradeAuthState>>;
   login(): Promise<PriceReply<TradeAuthState>>;
   logout(): Promise<PriceReply<TradeAuthState>>;
-  // One message per click.
-  whisper(text: string): void;
+  // One message per click; busy: clicked again within 3 s; failed: the game lost focus before typing; invalid: text not allowed.
+  whisper(text: string): Promise<'sent' | 'busy' | 'failed' | 'invalid'>;
   // The site's "Travel to Hideout" for instant buyout listings; needs the trade login.
   travel(token: string): Promise<PriceReply<{ success: boolean }>>;
   logUnmatched(list: { id: string; text: string }[]): void;
@@ -848,7 +849,7 @@ export interface ExiladoBridge {
   };
   item: {
     onShow(cb: (text: string) => void): Unsub;
-    size(height: number, map?: boolean): void;
+    size(height: number): void;
     hide(): void;
     interactive(on: boolean): void;
     craftOfExile(text: string): void;
@@ -911,7 +912,7 @@ export interface ExiladoBridge {
     onRequestState(cb: () => void): Unsub;
     command(cmd: WidgetCommand): void;
     onCommand(cb: (cmd: WidgetCommand) => void): Unsub;
-    size(kind: WidgetKind, height: number): void;
+    size(kind: WidgetKind, width: number, height: number): void;
     dragStart(kind: WidgetKind): void;
     dragEnd(kind: WidgetKind): void;
     resetPosition(kind: WidgetKind): void;
@@ -1015,11 +1016,11 @@ export interface WhiteboardMode {
   play: boolean;
 }
 
-// bar = toolbar place as a fraction of the free room (0..1).
+// medalAt = toolbar place as a fraction of the screen (0..1).
 export interface WhiteboardPrefs {
   color?: string;
   width?: number;
-  bar?: { x: number; y: number } | null;
+  medalAt?: { x: number; y: number } | null;
   collapsed?: boolean;
 }
 
@@ -1363,6 +1364,8 @@ export interface CastlesState {
   fetchedAt: number;
   // When the next check happens (0 = not scheduled).
   nextAt: number;
+  // When the Update button works again (0 = now).
+  readyAt: number;
   castles: Castle[];
   // Newest first; only what the app saw (since it opened, plus today's saved history).
   events: CastleEvent[];

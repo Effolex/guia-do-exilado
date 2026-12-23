@@ -13,6 +13,7 @@ const { parseLine } = require(path.join(root, 'main/src/host-files/log-watcher.c
 const list = require(path.join(root, 'main/src/trade/request-list.cjs'));
 const reqItem = require(path.join(root, 'main/src/trade/request-item.cjs'));
 const view = await import(pathToFileURL(path.join(root, 'renderer/src/web/trade-requests/requests-view.ts')).href);
+const guard = await import(pathToFileURL(path.join(root, 'renderer/src/web/ui/click-guard.ts')).href);
 
 let failed = 0;
 async function test(name, fn) {
@@ -214,6 +215,40 @@ test('age of a request', () => {
   assert.deepEqual(view.ageLabel(1000, 1000 + 20_000), { key: 'treq.age.now', n: 0 });
   assert.deepEqual(view.ageLabel(0, 5 * 60_000), { key: 'treq.age.min', n: 5 });
   assert.deepEqual(view.ageLabel(0, 130 * 60_000), { key: 'treq.age.h', n: 2 });
+});
+
+test('name, base and amount of a request', () => {
+  assert.deepEqual(view.splitTitle('Grim Reach, Warmonger Bow'), ['Grim Reach', 'Warmonger Bow']);
+  assert.deepEqual(view.splitTitle('Tabula Rasa'), ['Tabula Rasa']);
+  assert.equal(view.bulkName('40 Exalted Orb'), 'Exalted Orb');
+  assert.equal(view.bulkName('1,200 x Chaos Orb'), 'Chaos Orb');
+  assert.equal(view.bulkName('Exalted Orb'), 'Exalted Orb');
+});
+
+test('the buttons open on the row under the mouse, then the last used, then the newest', () => {
+  const ids = ['c', 'b', 'a'];
+  assert.equal(view.openRow(ids, 'b', 'a'), 'b');
+  assert.equal(view.openRow(ids, '', 'a'), 'a');
+  assert.equal(view.openRow(ids, 'gone', 'gone'), 'c');
+  assert.equal(view.openRow([], 'b', 'a'), '');
+});
+
+test('the picture of an item from a Portuguese whisper', () => {
+  const names = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const bases = view.byPortuguese(names.bases);
+  assert.equal(view.englishBase('Arco Belicista', bases), 'Warmonger Bow');
+  assert.equal(view.englishBase('Arco Belicista Cruel', bases), 'Warmonger Bow');
+  assert.equal(view.englishBase('Coisa que não existe', bases), 'Coisa que não existe');
+  assert.equal(view.byPortuguese(names.uniques).get('tabula rasa'), 'Tabula Rasa');
+});
+
+test('a click right after the list slid under a still mouse sends nothing', () => {
+  const opened = { x: 100, y: 200, at: 1000 };
+  assert.equal(guard.clickMeant(opened, { x: 101, y: 201, at: 1200 }), false);
+  assert.equal(guard.clickMeant(opened, { x: 130, y: 215, at: 1200 }), true);
+  assert.equal(guard.clickMeant(opened, { x: 130, y: 215, at: 1050 }), false);
+  assert.equal(guard.clickMeant(opened, { x: 100, y: 200, at: 1700 }), true);
+  assert.equal(guard.clickMeant(null, { x: 1, y: 1, at: 1 }), true);
 });
 
 // --- hover box: the seller's own listing ---

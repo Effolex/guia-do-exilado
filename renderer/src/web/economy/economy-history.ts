@@ -208,6 +208,14 @@ export function agoKey(at: number, now: number): { key: string; n: number } {
   return hours < DAY_H ? { key: 'eco2.upd.hour', n: hours } : { key: 'eco2.upd.day', n: Math.floor(hours / 24) };
 }
 
+// The hourly file is published up to 75 min after the last one.
+const NEXT_HISTORY_MIN = 75;
+
+// Minutes until the hourly numbers should change; 0 when they are already due.
+export function nextHistoryMin(at: number, now: number): number {
+  return Math.max(0, Math.ceil(NEXT_HISTORY_MIN - (now - at) / MIN_MS));
+}
+
 // SVG path of a price series; a day without data leaves a gap instead of a flat line.
 export function gapPath(series: (number | null)[], x: (i: number) => number, y: (v: number) => number): string {
   const out: string[] = [];

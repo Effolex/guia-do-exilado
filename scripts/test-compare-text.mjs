@@ -9,6 +9,8 @@ registerHooks({
   resolve: (spec, ctx, next) => (spec.startsWith('./') || spec.startsWith('../')) && !path.extname(spec) && ctx.parentURL?.endsWith('.ts') ? next(spec + '.ts', ctx) : next(spec, ctx),
 });
 const ct = await import('../renderer/src/web/compare/compare-text.ts');
+const view = await import('../renderer/src/web/compare/compare-view.ts');
+const model = await import('../renderer/src/web/compare/compare-model.ts');
 const { readItemText, slotIcon } = await import('../renderer/src/web/compare/item-text.ts');
 const sheet = await import('../renderer/src/web/upgrader/pob-sheet.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
@@ -400,6 +402,45 @@ test('resistances: rounded, low below the cap, chaos only when negative', () => 
   const chaosZero = sheet.sheetResists(loaded({ ChaosResist: 0 }), en);
   assert.deepEqual([chaosZero[3].value, chaosZero[3].low], ['0%', false]);
   for (const i18n of I18N) for (const x of sheet.sheetResists(null, i18n)) assert.ok(!x.label.startsWith('compare.'));
+});
+
+// --- compare-view.ts / compare-model.ts: the overlay card ---
+
+const row = (key, cur, cand, extra = {}) => ({ key, label: key, cur, cand, absolute_delta: cand - cur, percent_delta: cur ? ((cand - cur) / cur) * 100 : null, direction: cand >= cur ? 'positive' : 'negative', ...extra });
+
+test('short rows: damage and effective life always, then what changed, never the resistances', () => {
+  const rows = [row('primary_offense', 100, 100), row('ehp', 50, 60), row('worst_max_hit', 9, 8), row('life', 10, 12), row('mana', 5, 5), row('fire_res', 7, 52), row('movement_speed', 10, 30)];
+  assert.deepEqual(view.compactRows(rows, 'Helmet').map((r) => r.key), ['primary_offense', 'ehp', 'life']);
+  assert.deepEqual(view.compactRows(rows, 'Boots').map((r) => r.key), ['primary_offense', 'ehp', 'movement_speed', 'life']);
+});
+
+test('short rows stop at five', () => {
+  const rows = ['primary_offense', 'ehp', 'speed', 'crit_chance', 'life', 'spirit', 'mana'].map((k) => row(k, 10, 20));
+  assert.equal(view.compactRows(rows, 'Weapon 1').length, 5);
+});
+
+test('damage in full on the card, short in the Upgrader panel', () => {
+  const dps = row('primary_offense', 112358.6, 92838);
+  assert.equal(model.rowView(pt, dps, 10_000_000).cur, '112.359');
+  assert.notEqual(model.rowView(pt, dps).cur, '112.359');
+});
+
+test('a percentage that says nothing becomes the plain difference', () => {
+  assert.equal(ct.rowDelta(row('spirit', -59, -233), 'pt-BR'), '−174');
+  assert.equal(ct.rowDelta(row('life', 5000, 5001), 'pt-BR'), '+1');
+  assert.equal(ct.rowDelta(row('life', 100, 110), 'pt-BR'), '+10,0%');
+});
+
+test('slot, score and resistances of an answer', () => {
+  const pres = { verdict: 'MINOR_UPGRADE', score: 58.6, rows: [], resists: [{ key: 'fire', cur: 7, cand: 52, cap: 75 }, { key: 'cold', cur: 14.2, cand: 14, cap: 75 }] };
+  const data = { slots: [{ pob_slot: 'Ring 1', is_recommended: false }, { pob_slot: 'Ring 2', is_recommended: true }] };
+  assert.equal(model.pickSlot(data, '').pob_slot, 'Ring 2');
+  assert.equal(model.pickSlot(data, 'Ring 1').pob_slot, 'Ring 1');
+  assert.equal(model.pickSlot({}, ''), null);
+  assert.equal(model.verdictTone(pres), 'good');
+  assert.equal(model.scoreOf(pres), 59);
+  assert.equal(model.scoreOf({}), null);
+  assert.deepEqual(model.resistViews(pt, pres).map((r) => [r.cur, r.value, r.delta, r.tone]), [['7', '52%', '+45', 'pos'], ['14', '14%', '', 'neu']]);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `Comparação (textos, item copiado e ficha): ${checked} testes ok.`);

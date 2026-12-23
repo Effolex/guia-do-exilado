@@ -86,7 +86,7 @@ async function request(serviceId, mode, qty) {
   if (!(await bringGame())) throw new m.ServiceError('failed');
   const sent = await sendWhisper(whisper);
   if (sent === 'busy') throw new m.ServiceError('busy');
-  if (sent === 'failed') throw new m.ServiceError('failed');
+  if (sent !== 'sent') throw new m.ServiceError('failed');
   return { sent: true, copied: false, recorded: await recordRequest(service, dealQty) };
 }
 

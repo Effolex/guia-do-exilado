@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { DataService } from '../background/data.service';
 import { TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
 import { SEARCH_LIMIT } from './regex';
@@ -27,7 +28,7 @@ export type PanelDone = '' | 'copy' | 'save' | 'star';
 
 @Component({
   selector: 'app-regex-search-panel',
-  imports: [TPipe, IconComponent, SelectComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './regex-search-panel.component.html',
   styleUrl: './regex-search-panel.component.scss',

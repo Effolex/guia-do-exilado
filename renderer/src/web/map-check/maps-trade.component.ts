@@ -3,6 +3,7 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { COPY_NOTE_MS, RegexCopyNote, copyTradeRegex } from '../background/trade-regex-copy';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
 import { MapInfoService } from './map-info.service';
@@ -23,7 +24,7 @@ const FLAG_ORDER: FlagState[] = ['any', 'yes', 'no'];
 @Component({
   selector: 'app-maps-trade',
   host: { style: 'display: contents' },
-  imports: [TPipe, IconComponent, SelectComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './maps-trade.component.html',
   styleUrls: ['./shared.scss', './maps-search-result.component.scss', './maps-trade.component.scss'],

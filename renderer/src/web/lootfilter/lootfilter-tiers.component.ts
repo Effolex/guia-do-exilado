@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, inject, input, signal } from '@angular/core';
 import type { LootfilterTier } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { FilterGroup } from './lootfilter-groups';
 import { GAME_COLORS, MINIMAP_SHAPES, classIcon, lookOf, sizeClass, tierId, tierName } from './lootfilter-text';
@@ -24,7 +25,7 @@ interface ItemMenu {
 
 @Component({
   selector: 'app-lootfilter-tiers',
-  imports: [TPipe, IconComponent, LootfilterLookComponent, LootfilterOverridesComponent],
+  imports: [BusyDirective, TPipe, IconComponent, LootfilterLookComponent, LootfilterOverridesComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter-tiers.component.html',
   styleUrls: ['./shared.scss', './lootfilter-tiers.component.scss'],

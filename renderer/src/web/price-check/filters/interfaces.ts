@@ -119,7 +119,6 @@ export interface PricePlan {
   mode: PriceMode;
   title: string;
   subtitle: string;
-  subtitleLevel?: number;
   rarity: string;
   category: string | null;
   categoryLabel: string;

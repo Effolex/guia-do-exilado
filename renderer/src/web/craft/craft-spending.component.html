@@ -23,7 +23,7 @@
           }
           <span class="un">{{ u.shown }}</span>
           <span class="uc">×{{ u.n }}</span>
-          <span class="up">{{ u.total === null ? ('craft.noPrice' | t) : state.fmt(u.total) + ' ex' }}</span>
+          <span class="up">{{ u.total === null ? ((cd.pricesLoading() ? 'busy.price' : 'craft.noPrice') | t) : state.fmt(u.total) + ' ex' }}</span>
         </div>
       } @empty {
         <p class="muted">{{ 'craft.noUsed' | t }}</p>

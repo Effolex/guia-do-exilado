@@ -2,7 +2,9 @@
   <div class="sec-head">
     <h3><app-icon name="star" [size]="15" /> {{ 'svc.requests' | t }}</h3>
   </div>
-  @if (!state.loggedIn()) {
+  @if (!state.meAsked()) {
+    <p class="wait-line" role="status">{{ 'svc.loading' | t }}</p>
+  } @else if (!state.loggedIn()) {
     <p class="empty">{{ 'svc.requests.login' | t }}</p>
   } @else if (state.requestsError()) {
     <p class="bad small">{{ state.requestsError() }}</p>
@@ -37,7 +39,7 @@
               }
             </span>
             <input type="text" maxlength="300" [placeholder]="'svc.vouch.text' | t" [ngModel]="texts()[r.id] ?? ''" (ngModelChange)="setText(r.id, $event)" />
-            <button class="btn small primary" [disabled]="!!state.busy() || !picked()[r.id]" (click)="send(r)">{{ 'svc.vouch.btn' | t }}</button>
+            <button class="btn small primary" [disabled]="!!state.busy() || !picked()[r.id]" [appBusy]="state.busy()" (click)="send(r)">{{ 'svc.vouch.btn' | t }}</button>
           </div>
         } @else if (tooSoon(r)) {
           <span class="muted small"><app-icon name="clock" [size]="13" /> {{ 'svc.vouch.wait' | t: { t: waitLeft(r) } }}</span>

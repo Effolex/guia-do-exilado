@@ -25,7 +25,7 @@ const FOCUS_GRACE_MS = 300;
 const FOCUS_CHECKS_MS = [0, 40, 80];
 
 // Content size in page pixels; the window is this times the zoom.
-const runesState = { visible: false, booting: false, width: 480, height: 500, prevFg: null, focusMovedAt: 0 };
+const runesState = { visible: false, booting: false, width: 490, height: 440, prevFg: null, focusMovedAt: 0 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

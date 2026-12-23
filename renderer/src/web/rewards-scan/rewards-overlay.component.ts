@@ -6,12 +6,12 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { allClasses } from '../item-check/mod-tiers-data';
-import { tierClass, tierCountKey } from '../item-check/mod-tiers';
 import { formatAmount } from '../runes/runes-logic';
+import { IconComponent } from '../ui/icon.component';
 import { ninjaImage } from '../ui/ninja-image';
 import { DEMO_EX_PER_DIV, DEMO_PRICES } from './rewards-scan-demo';
 import { bestReward, remnantRows, type RemnantRow } from './remnant-match';
-import { failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, rollSpot, wellCardBox, type PriceLine, type RitualRow, type StepView } from './rewards-logic';
+import { failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, wellCenter, type PriceLine, type RitualRow, type StepView } from './rewards-logic';
 import { narrowByArt } from './well-art';
 import { classFits, classesDisagree, wellChoices, wellOptions, type WellChoice } from './well-match';
 
@@ -22,7 +22,12 @@ const CARD_ROWS = 6;
 // The error pill closes itself after this.
 const FAIL_MS = 4500;
 // Where the prices of the Remnant list go: right of it, as a fraction of the game height.
-const REMNANT_PRICE_X = 0.51;
+const REMNANT_PRICE_X = 588 / 1080;
+// Ritual tags, as fractions of a reward's box.
+const TAG_MIDDLE = 0.886;
+const TAG_WIDTH = 0.95;
+// More characters than this get a smaller font, or the tag would reach the next reward.
+const TAG_CHARS = 3;
 // poe.ninja keeps the Sagas and Alloys in these.
 const REMNANT_EXTRA = ['Ritual', 'Verisium'];
 
@@ -41,7 +46,7 @@ const tierSpan = ({ info }: WellChoice): string => (info.tierMax > info.tier ? `
 // Experimental (experimental.json). Shows what one key press read from the game window; the window never takes the mouse.
 @Component({
   selector: 'app-rewards-overlay',
-  imports: [TPipe],
+  imports: [TPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rewards-overlay.component.html',
   styleUrl: './rewards-overlay.component.scss',
@@ -64,11 +69,16 @@ export class RewardsOverlayComponent implements OnDestroy {
   private shown = 0;
   private unsub: () => void;
 
-  protected readonly best = computed(() => this.choices()?.[0] ?? null);
-  protected readonly wellBox = computed(() => {
-    const s = this.scan();
-    return s ? wellCardBox((this.choices() ?? []).map((c) => c.option), s.header, s.imgW, s.imgH) : null;
+  protected readonly tagMiddle = TAG_MIDDLE;
+  protected readonly tagWidth = TAG_WIDTH;
+  protected readonly tagChars = TAG_CHARS;
+
+  // A single option read has nothing to be better than.
+  protected readonly highlight = computed(() => {
+    const list = this.choices() ?? [];
+    return list.length > 1 ? list[0] : null;
   });
+  protected readonly wellX = computed(() => this.left(wellCenter((this.choices() ?? []).map((c) => c.option), this.scan()?.header)));
 
   protected readonly ritualBox = computed(() => {
     const s = this.scan();
@@ -89,6 +99,8 @@ export class RewardsOverlayComponent implements OnDestroy {
     if (!s || s.kind !== 'ritual') return [];
     return ritualRows(s.items, this.prices(), this.exPerDiv(), this.cfg.config().rewardsScan?.minExalted ?? 50);
   });
+  // Rows come sorted by price: without one (still loading, no internet) nothing is "worth most".
+  protected readonly topRow = computed(() => this.rows().find((r) => r.div !== null) ?? null);
   protected readonly cardRows = computed(() => this.rows().slice(0, CARD_ROWS));
   protected readonly moreRows = computed(() => Math.max(0, this.rows().length - CARD_ROWS));
 
@@ -215,8 +227,8 @@ export class RewardsOverlayComponent implements OnDestroy {
     return { text: formatAmount(inDiv ? div : div * exDiv, this.i18n.locale()), icon: this.icons.get(cur), cur: this.data.gameName(cur) };
   }
 
-  protected tierCls(c: WellChoice): string {
-    return c.rank === 1 ? 'best' : tierClass(c.info.tierMax, c.info.tiers);
+  protected middle(c: WellChoice): number {
+    return this.top(c.option.y + c.option.h / 2);
   }
 
   // "T2", or "T2–T5" when the numbers fit more than one tier or the item's class could not be told.
@@ -224,17 +236,9 @@ export class RewardsOverlayComponent implements OnDestroy {
     return tierSpan(c);
   }
 
-  protected sure(c: WellChoice): boolean {
-    return c.info.sure;
-  }
-
   // The roll only means something inside one known tier.
   protected oneTier(c: WellChoice): boolean {
     return c.info.sure && c.info.tierMax === c.info.tier;
-  }
-
-  protected tierNumber(c: WellChoice): string {
-    return tierSpan(c).slice(1);
   }
 
   protected remnantX(): number {
@@ -242,20 +246,8 @@ export class RewardsOverlayComponent implements OnDestroy {
     return s ? frac((s.left ?? 0) + REMNANT_PRICE_X * s.imgH, s.imgW) * 100 : 0;
   }
 
-  protected pct(roll: number): number {
-    return Math.round(roll * 100);
-  }
-
-  protected tierKey(c: WellChoice): string {
-    return tierCountKey('rscan.why.tier', c.info.tiers);
-  }
-
   protected moreKey(): string {
     return this.moreRows() === 1 ? 'rscan.more.one' : 'rscan.more';
-  }
-
-  protected spot(c: WellChoice): string {
-    return 'rscan.why.' + rollSpot(c.info.roll);
   }
 
   protected range(c: WellChoice): string {

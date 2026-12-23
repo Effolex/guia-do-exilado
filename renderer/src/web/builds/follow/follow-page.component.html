@@ -43,8 +43,8 @@
           <app-icon name="swap" [size]="15" /> {{ 'follow.head.change' | t }}
         </button>
         @if (canRefresh()) {
-          <button type="button" class="btn small" [disabled]="store.busy() || store.cooling()" [title]="'follow.head.refreshHint' | t" (click)="store.refresh()">
-            <app-icon name="reset" [size]="15" /> {{ 'follow.head.refresh' | t }}
+          <button type="button" class="btn small" [disabled]="store.busy() || store.cooling()" [attr.aria-busy]="store.refreshing() || null" [title]="(store.cooling() ? 'follow.err.wait' : 'follow.head.refreshHint') | t" (click)="store.refresh()">
+            <app-icon name="reset" [size]="15" /> {{ (store.cooling() && !store.busy() ? 'follow.head.wait' : 'follow.head.refresh') | t }}
           </button>
         }
         <button type="button" class="btn ghost small danger" [class.confirm]="confirmStop()" (click)="stop()" (blur)="confirmStop.set(false)">

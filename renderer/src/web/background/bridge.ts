@@ -329,7 +329,7 @@ function browserFallback(): ExiladoBridge {
     // Browser test: #/castelos?demo=1 and #/castles-card?demo=1 use sample data (castles-demo.ts).
     castles: ((): ExiladoBridge['castles'] => {
       const demo = () => /[?&]demo=1/.test(location.hash);
-      const none = { status: 'no-war' as const, league: '', leagues: [], updatedAt: '', fetchedAt: 0, nextAt: 0, castles: [], events: [], dayStart: null, account: '' };
+      const none = { status: 'no-war' as const, league: '', leagues: [], updatedAt: '', fetchedAt: 0, nextAt: 0, readyAt: 0, castles: [], events: [], dayStart: null, account: '' };
       const state = async () => (demo() ? demoCastlesState() : none);
       return {
         state,
@@ -502,7 +502,7 @@ function browserFallback(): ExiladoBridge {
       authStatus: async () => ({ ok: true, data: { loggedIn: false, account: '' } }),
       login: async () => ({ ok: false, error: appOnly() }),
       logout: async () => ({ ok: false, error: appOnly() }),
-      whisper: () => {},
+      whisper: async () => 'failed',
       travel: async () => ({ ok: false, error: appOnly() }),
       logUnmatched: (list) => console.warn('trade: lines with no site id', list),
     },

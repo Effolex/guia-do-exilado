@@ -10,7 +10,11 @@ import { asTurn, labelView, normalizeAreaId, pickKey, trimOldest, turnCss, valid
 const STORE_KEY = 'gde.zoneLayouts.v1';
 const MAX_PICKS = 300;
 const MAX_TURNS = 400;
-const PER_ROW = 3;
+// Up to four drawings make a square; more go three by row.
+const SQUARE_MAX = 4;
+// Room the number takes in the top left corner, in %.
+const CORNER_X = 20;
+const CORNER_Y = 18;
 
 interface Store {
   picks: Record<string, string[]>;
@@ -26,6 +30,8 @@ interface Tile {
   turned: boolean;
   canTurn: boolean;
   labels: LabelView[];
+  // A label of the drawing is where the number goes.
+  numberLow: boolean;
 }
 
 function readStore(): Store {
@@ -43,9 +49,9 @@ function readStore(): Store {
   imports: [TPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // display: contents keeps the overlay layout exactly as when this markup lived inside the card.
-  host: { style: 'display: contents' },
+  host: { style: 'display: contents', '[class.big]': 'large()' },
   templateUrl: './zone-layouts-view.component.html',
-  styleUrls: ['./zone-layouts.component.scss', './zone-layouts-view.component.scss'],
+  styleUrl: './zone-layouts-view.component.scss',
 })
 export class ZoneLayoutsViewComponent {
   private data = inject(DataService);
@@ -94,6 +100,7 @@ export class ZoneLayoutsViewComponent {
         // Drawings with text are not turned (the text would turn too).
         canTurn: labels.length === 0 && !legend,
         labels,
+        numberLow: labels.some((l) => l.left < CORNER_X && l.top < CORNER_Y),
       };
     };
     const out = view.options.map((id) => tile(id, false));
@@ -102,14 +109,18 @@ export class ZoneLayoutsViewComponent {
   });
 
   protected readonly single = computed(() => this.tiles().filter((t) => t.caption !== 'zl.legend').length <= 1);
-  protected readonly pickable = computed(() => this.tiles().some((t) => t.clickable));
-  protected readonly gridColumns = computed(() =>
-    this.large() ? null : `repeat(${Math.min(PER_ROW, Math.max(1, this.tiles().length))}, auto)`,
-  );
+  readonly pickable = computed(() => this.tiles().some((t) => t.clickable));
+  protected readonly columns = computed(() => (this.tiles().length > SQUARE_MAX ? 3 : Math.min(2, this.tiles().length)));
 
   constructor() {
     this.idx.load();
     this.data.load().catch(() => undefined);
+  }
+
+  // The overlay has room for the number only, and none is needed once the drawing is chosen; a legend speaks for itself.
+  protected caption(t: Tile): string {
+    if (this.large() || t.caption === 'zl.generic') return this.i18n.t(t.caption, { n: t.captionN });
+    return this.single() || t.caption === 'zl.legend' ? '' : t.captionN;
   }
 
   protected pick(t: Tile): void {

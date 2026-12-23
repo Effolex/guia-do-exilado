@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { PageHeadComponent } from '../ui/page-head.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
@@ -28,7 +29,7 @@ const strictnessName = (code: string): string => {
 
 @Component({
   selector: 'app-lootfilter',
-  imports: [TPipe, IconComponent, PageHeadComponent, SelectComponent, SideNavComponent, LootfilterTiersComponent, LootfilterSearchComponent, LootfilterChangesComponent, LootfilterHelpComponent, LootfilterAuthorComponent],
+  imports: [BusyDirective, TPipe, IconComponent, PageHeadComponent, SelectComponent, SideNavComponent, LootfilterTiersComponent, LootfilterSearchComponent, LootfilterChangesComponent, LootfilterHelpComponent, LootfilterAuthorComponent],
   providers: [LootfilterState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter.component.html',

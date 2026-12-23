@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { bridge, type LiveListing, type LiveSearchInfo, type LiveState, type TradeAuthState } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { keyLabel } from '../ui/key-label';
 import { GameTextService } from '../price-check/game-text.service';
@@ -24,7 +25,7 @@ interface TipView {
 // Ferramentas › Busca ao vivo. Browser test: #/ferramentas?tab=live&demo=1.
 @Component({
   selector: 'app-live-search',
-  imports: [FormsModule, TPipe, IconComponent, ItemBoxComponent],
+  imports: [BusyDirective, FormsModule, TPipe, IconComponent, ItemBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './live-search.component.html',
   styleUrl: './live-search.component.scss',

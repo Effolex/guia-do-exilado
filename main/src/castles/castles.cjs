@@ -298,7 +298,7 @@ class CastlesWatcher {
   view() {
     const s = this.snap();
     const leagues = s.status === 'ok' && this.league && !this.leagues.includes(this.league) ? [...this.leagues, this.league] : this.leagues;
-    return { league: this.league, status: s.status, castles: s.castles, updatedAt: s.updatedAt, fetchedAt: s.fetchedAt, nextAt: this.nextAt, error: s.error, leagues };
+    return { league: this.league, status: s.status, castles: s.castles, updatedAt: s.updatedAt, fetchedAt: s.fetchedAt, nextAt: this.nextAt, readyAt: s.checkedAt ? s.checkedAt + MANUAL_MIN_MS : 0, error: s.error, leagues };
   }
 
   // One quiet check a little after start, so the tab button knows whether there is a war.

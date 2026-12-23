@@ -9,13 +9,15 @@
         <p class="err">{{ 'lf.err.' + state.error() | t }}</p>
       }
 
-      @if (state.loaded()) {
+      @if (!state.loaded()) {
+        <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
+      } @else {
         @if (!state.status()?.gameDir) {
           <section class="card setup">
             <h2>{{ 'lf.noFolder.title' | t }}</h2>
             <p>{{ 'lf.noFolder.text' | t }}</p>
             <div class="row">
-              <button class="btn primary" (click)="state.pickFolder()" [disabled]="state.busy()"><app-icon name="folder" [size]="16" /> {{ 'lf.pickFolder' | t }}</button>
+              <button class="btn primary" (click)="state.pickFolder()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="folder" [size]="16" /> {{ 'lf.pickFolder' | t }}</button>
             </div>
           </section>
           <app-lootfilter-author />
@@ -25,8 +27,8 @@
               <h2>{{ 'lf.noOnline.title' | t }}</h2>
               <p>{{ 'lf.noOnline.text' | t }}</p>
               <div class="row">
-                <button class="btn primary" (click)="state.refresh()" [disabled]="state.busy()"><app-icon name="reset" [size]="16" /> {{ 'lf.lookAgain' | t }}</button>
-                <button class="btn" (click)="state.pickFolder()" [disabled]="state.busy()"><app-icon name="folder" [size]="16" /> {{ 'lf.otherFolder' | t }}</button>
+                <button class="btn primary" (click)="state.refresh()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="reset" [size]="16" /> {{ 'lf.lookAgain' | t }}</button>
+                <button class="btn" (click)="state.pickFolder()" [disabled]="state.busy()" [appBusy]="state.busy()"><app-icon name="folder" [size]="16" /> {{ 'lf.otherFolder' | t }}</button>
               </div>
             </section>
             <app-lootfilter-author />
@@ -39,7 +41,7 @@
               <p>{{ 'lf.choose.text' | t }}</p>
               <div class="pick">
                 @for (f of st.online; track f.file) {
-                  <button class="btn" (click)="state.select(f.file)" [disabled]="state.busy()">
+                  <button class="btn" (click)="state.select(f.file)" [disabled]="state.busy()" [appBusy]="state.busy()">
                     <app-icon name="scroll" [size]="16" /> {{ f.name }}
                     @if (f.version) {
                       <small>{{ f.version }}</small>
@@ -53,8 +55,8 @@
             <app-page-head>
               <input class="head-search" type="search" [value]="state.query()" (input)="onSearch($any($event.target).value)" [placeholder]="'lf.search' | t" [attr.aria-label]="'lf.search' | t" />
               <app-select [options]="filterOptions()" [value]="st.active.file" [label]="'lf.filter' | t" (valueChange)="state.select($any($event))" [disabled]="state.busy()" />
-              <button class="btn" (click)="state.fetchUpdate()" [disabled]="state.busy()" [title]="'lf.fetchTip' | t"><app-icon name="download" [size]="16" /> {{ 'lf.fetch' | t }}</button>
-              <button class="btn primary" (click)="state.apply()" [disabled]="state.busy()" [title]="'lf.applyTip' | t"><app-icon name="check" [size]="16" /> {{ 'lf.apply' | t }}</button>
+              <button class="btn" (click)="state.fetchUpdate()" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.fetchTip' | t"><app-icon name="download" [size]="16" /> {{ 'lf.fetch' | t }}</button>
+              <button class="btn primary" (click)="state.apply()" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.applyTip' | t"><app-icon name="check" [size]="16" /> {{ 'lf.apply' | t }}</button>
             </app-page-head>
 
             <p class="status">
@@ -72,7 +74,7 @@
             @if (st.updateAvailable) {
               <p class="banner up">
                 <app-icon name="download" [size]="16" /> <span class="grow">{{ 'lf.updateAvailable' | t }}</span>
-                <button class="btn small primary" (click)="state.apply()" [disabled]="state.busy()">{{ 'lf.apply' | t }}</button>
+                <button class="btn small primary" (click)="state.apply()" [disabled]="state.busy()" [appBusy]="state.busy()">{{ 'lf.apply' | t }}</button>
               </p>
             } @else if (st.pending) {
               <p class="banner"><app-icon name="info" [size]="16" /> {{ (st.changes ? 'lf.pendingHint' : 'lf.pendingUndone') | t }}</p>
@@ -102,7 +104,7 @@
                   <h2>{{ g.label | t }}</h2>
                   @if (state.groupChanges().get(g.id); as n) {
                     <span class="cat-changes">{{ 'lf.changesCount' | t: { n } }}</span>
-                    <button class="btn small" (click)="state.resetGroup(g)" [disabled]="state.busy()">{{ 'lf.resetGroup' | t }}</button>
+                    <button class="btn small" (click)="state.resetGroup(g)" [disabled]="state.busy()" [appBusy]="state.busy()">{{ 'lf.resetGroup' | t }}</button>
                   }
                 </div>
                 <app-lootfilter-tiers [group]="g" />

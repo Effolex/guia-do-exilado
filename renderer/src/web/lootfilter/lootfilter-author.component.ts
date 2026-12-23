@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { bridge, type AuthorFilter, type AuthorFiltersState, type LootfilterReply } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { LootfilterState } from './lootfilter.state';
 
@@ -9,7 +10,7 @@ const isState = (r: LootfilterReply<AuthorFiltersState> | undefined): r is Autho
 // The author's own filters, read from his profile page; following happens on the site, by the player's click.
 @Component({
   selector: 'app-lootfilter-author',
-  imports: [TPipe, IconComponent],
+  imports: [BusyDirective, TPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './lootfilter-author.component.html',
   styleUrl: './lootfilter-author.component.scss',

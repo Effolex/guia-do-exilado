@@ -17,7 +17,7 @@ const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WA
 
 const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
-const CARD_ROWS = 3;
+const CARD_ROWS = 4;
 // A listing with no hideout token stays on the card this long.
 const CARD_ROW_MS = 2 * 60 * 1000;
 const CARD_TICK_MS = 5000;
@@ -447,6 +447,7 @@ function registerTradeLiveIpc() {
       if (!foregroundInfo().poeFocused) throw new Error(tr('Abra o jogo para sussurrar.', 'Open the game to whisper.'));
       checkClick(row);
       const sent = await sendWhisper(row.whisper);
+      if (sent === 'invalid') throw new Error(tr('Este anúncio não tem um sussurro que caiba no chat.', 'This listing has no whisper that fits the chat.'));
       if (sent === 'busy') throw new Error(tr('Aguarde um instante.', 'Wait a moment.'));
       if (sent === 'failed') throw new Error(tr('O jogo saiu da frente antes do sussurro. Clique de novo.', 'The game lost focus before the whisper. Click again.'));
       dismissed.add(row.key);
@@ -461,6 +462,11 @@ function registerTradeLiveIpc() {
   });
   ipcMain.on('live:open-tab', () => openTab());
   liveWindow.registerLiveWindowIpc({
+    // The saved searches are only read on first use.
+    payload: () => {
+      getLive();
+      return cardPayload();
+    },
     // Closing the card drops what it showed; the listings stay in the tab.
     onClose: () => {
       const now = Date.now();

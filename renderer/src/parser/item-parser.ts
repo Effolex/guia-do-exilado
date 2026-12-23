@@ -61,7 +61,7 @@ export interface ParsedItem {
 }
 
 const SEP = /^-{8}$/;
-const CANNOT_USE = /^(You cannot use this item\. Its stats will be ignored\.?|Você não pode usar este item\. Os efeitos serão ignorados\.?)$/;
+export const CANNOT_USE = /^(You cannot use this item\. Its stats will be ignored\.?|Você não pode usar este item\. Os efeitos serão ignorados\.?)$/;
 const HEADER = /^\{\s*([A-Za-z ]*?)\s*Modifier(?:\s+"([^"]*)")?(?:\s*\((?:Tier|Rank):\s*(\d+)\))?(?:\s*—\s*(.+?))?\s*\}$/i;
 
 function headerKind(words: string): { kind: ModKind; origin: ModOrigin } {

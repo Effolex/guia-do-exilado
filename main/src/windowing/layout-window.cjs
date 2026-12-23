@@ -12,7 +12,7 @@ const overlayDrag = require('./overlay-drag.cjs');
 const { uiWorkArea } = require('./game-place.cjs');
 
 // Content size in page pixels; the window is this times the zoom.
-const layoutState = { visible: false, booting: false, width: 320, height: 130 };
+const layoutState = { visible: false, booting: false, width: 370, height: 440 };
 const MIN_SIZE = 60;
 const MAX_SIZE = 1800;
 const EDGE = 24;

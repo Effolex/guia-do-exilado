@@ -47,6 +47,7 @@ export class EconomyBynameComponent implements OnInit {
   protected readonly watchMax = signal('');
   protected readonly watchCur = signal<LiveCurrency>('divine');
   protected readonly watchMsg = signal<{ text: string; bad: boolean } | null>(null);
+  protected readonly watchBusy = signal(false);
   protected readonly currencies: readonly LiveCurrency[] = ['exalted', 'divine', 'chaos'];
 
   protected readonly suggestions = computed<Pick[]>(() => {
@@ -135,12 +136,19 @@ export class EconomyBynameComponent implements OnInit {
   }
 
   protected async startWatch(p: Pick): Promise<void> {
+    if (this.watchBusy()) return;
     const amount = parseAmount(this.watchMax(), this.i18n.locale());
     if (!(amount > 0)) return this.watchMsg.set({ text: this.i18n.t('live.badPrice'), bad: true });
     const q: TradeSearch = this.isUnique(p) ? uniqueSearch(p.name, p.base) : baseSearch(p.base);
     const filters = q.query['filters'] as Record<string, { filters: Record<string, unknown> }>;
     filters['trade_filters'] = { filters: { price: { option: this.watchCur(), max: amount } } };
-    const r = await bridge.live.addQuery(this.eco.league(), q, p.name, { amount, currency: this.watchCur() });
-    this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
+    this.watchBusy.set(true);
+    this.watchMsg.set(null);
+    try {
+      const r = await bridge.live.addQuery(this.eco.league(), q, p.name, { amount, currency: this.watchCur() });
+      this.watchMsg.set(r.ok ? { text: this.i18n.t('live.started'), bad: false } : { text: r.error, bad: true });
+    } finally {
+      this.watchBusy.set(false);
+    }
   }
 }

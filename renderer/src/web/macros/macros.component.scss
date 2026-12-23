@@ -102,6 +102,9 @@
 .mic {
   flex: none;
   color: #c9a06a;
+  &.visit {
+    color: var(--visit);
+  }
 }
 .mtxt {
   flex: 1;

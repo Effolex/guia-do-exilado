@@ -28,7 +28,7 @@
     <div class="form">
       <input class="link" type="text" [placeholder]="'live.linkPh' | t" [ngModel]="url()" (ngModelChange)="url.set($event)" (keydown.enter)="add()" />
       <input class="name" type="text" maxlength="60" [placeholder]="'live.namePh' | t" [ngModel]="name()" (ngModelChange)="name.set($event)" (keydown.enter)="add()" />
-      <button class="btn primary" [disabled]="!!busy() || full() || !url().trim()" (click)="add()">
+      <button class="btn primary" [disabled]="!!busy() || full() || !url().trim()" [attr.aria-busy]="busy() === 'add' || null" (click)="add()">
         <app-icon name="plus" [size]="15" /> {{ 'live.add' | t }}
       </button>
     </div>
@@ -49,7 +49,7 @@
           <span class="on-n"><i></i> {{ 'live.activeN' | t: { n: activeN() } }}</span>
         }
         @if (offN()) {
-          <button class="btn small ghost start-all" [disabled]="!!busy() || activeN() >= st().max" (click)="startAll()" [title]="'live.turnOnAllHint' | t: { max: st().max }">
+          <button class="btn small ghost start-all" [disabled]="!!busy() || activeN() >= st().max" [appBusy]="busy() === 'all'" (click)="startAll()" [title]="'live.turnOnAllHint' | t: { max: st().max }">
             <app-icon name="play" [size]="13" /> {{ 'live.turnOnAll' | t }}
           </button>
         }
@@ -96,11 +96,11 @@
             }
             <span class="grow"></span>
             @if (s.status === 'paused') {
-              <button class="btn small primary" [disabled]="!!busy()" (click)="start(s)" [title]="'live.turnOnHint' | t">
+              <button class="btn small primary" [disabled]="!!busy()" [appBusy]="busy() === s.id" (click)="start(s)" [title]="'live.turnOnHint' | t">
                 <app-icon name="play" [size]="14" /> {{ 'live.turnOn' | t }}
               </button>
             } @else {
-              <button class="btn small" [class.primary]="ending(s)" [disabled]="busy() === s.id" (click)="renew(s)" [title]="'live.renewHint' | t">
+              <button class="btn small" [class.primary]="ending(s)" [disabled]="busy() === s.id" [appBusy]="busy() === s.id" (click)="renew(s)" [title]="'live.renewHint' | t">
                 <app-icon name="reset" [size]="14" /> {{ 'live.renew' | t }}
               </button>
             }
@@ -178,7 +178,7 @@
             }
             @if (f.canTravel) {
               @if (left(f.tokenExp) > 0 || !f.tokenExp) {
-                <button class="btn small primary" [disabled]="busy() === f.key" (click)="travel(f)" [title]="'live.travelHint' | t">
+                <button class="btn small visit" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="travel(f)" [title]="'live.travelHint' | t">
                   <app-icon name="house" [size]="14" /> {{ 'live.travel' | t }}
                   @if (f.tokenExp) {
                     <span class="timer">{{ clock(left(f.tokenExp)) }}</span>
@@ -189,7 +189,7 @@
               }
             }
             @if (f.canWhisper) {
-              <button class="btn small" [disabled]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t">
+              <button class="btn small" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t">
                 <app-icon name="chat" [size]="14" /> {{ 'live.whisper' | t }}
               </button>
             }

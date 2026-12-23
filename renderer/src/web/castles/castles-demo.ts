@@ -54,6 +54,7 @@ export function demoCastlesState(): CastlesState {
     updatedAt: new Date(now - 3 * 60 * 1000).toISOString(),
     fetchedAt: now - 3 * 60 * 1000,
     nextAt: now + 2 * 60 * 1000,
+    readyAt: now + 40 * 1000,
     castles,
     events: [
       ev(4, 'attacked', 48, 'Ezomyte'),

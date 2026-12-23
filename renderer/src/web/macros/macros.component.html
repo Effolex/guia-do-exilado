@@ -35,7 +35,7 @@
       @for (m of items(); track m.id; let i = $index) {
         <div class="mrow">
           <span class="mnum">{{ i + 1 }}</span>
-          <app-icon [name]="icon(m)" [size]="24" [stroke]="1.6" class="mic" />
+          <app-icon [name]="icon(m)" [size]="24" [stroke]="1.6" class="mic" [class.visit]="isVisit(m.command)" />
           <div class="mtxt">
             <b>{{ m.label || m.command }}</b>
             @if (desc(m)) {
@@ -72,7 +72,6 @@
       <h3>{{ 'macros.preview' | t }}</h3>
       <div class="menu">
         <div class="head">
-          <app-icon name="chat" [size]="17" [stroke]="2" />
           <span class="t">{{ 'macros.menuTitle' | t }}</span>
           @if (key()) {
             <kbd>{{ key() }}</kbd>
@@ -82,8 +81,12 @@
           @for (m of items(); track m.id; let i = $index) {
             <div class="row" [class.on]="i === 0">
               <span class="num">{{ i + 1 }}</span>
-              <app-icon [name]="icon(m)" [size]="20" [stroke]="1.8" class="ic" />
-              <span class="name">{{ m.label || m.command }}</span>
+              <span class="name" [class.visit]="isVisit(m.command)">
+                @if (isVisit(m.command)) {
+                  <app-icon name="house" [size]="15" />
+                }
+                {{ m.label || m.command }}
+              </span>
               <span class="right">{{ m.command }}</span>
             </div>
           }
@@ -106,13 +109,15 @@
   <label>{{ 'macros.descLabel' | t }}
     <input [ngModel]="draft().desc" (ngModelChange)="patch('desc', $event)" maxlength="80" />
   </label>
-  <div class="icons">
-    <span class="lbl">{{ 'macros.iconLabel' | t }}</span>
-    <button class="ico" [class.on]="!draft().icon" (click)="patch('icon', '')" [title]="'macros.iconAuto' | t">{{ 'macros.iconAuto' | t }}</button>
-    @for (ic of icons; track ic) {
-      <button class="ico" [class.on]="draft().icon === ic" (click)="patch('icon', ic)"><app-icon [name]="ic" [size]="18" [stroke]="1.7" /></button>
-    }
-  </div>
+  @if (!isVisit(draft().command)) {
+    <div class="icons">
+      <span class="lbl">{{ 'macros.iconLabel' | t }}</span>
+      <button class="ico" [class.on]="!draft().icon" (click)="patch('icon', '')" [title]="'macros.iconAuto' | t">{{ 'macros.iconAuto' | t }}</button>
+      @for (ic of icons; track ic) {
+        <button class="ico" [class.on]="draft().icon === ic" (click)="patch('icon', ic)"><app-icon [name]="ic" [size]="18" [stroke]="1.7" /></button>
+      }
+    </div>
+  }
   <div class="f-actions">
     @if (editing() !== 'new') {
       <button class="btn small danger" (click)="remove(draft().id)"><app-icon name="trash" [size]="15" /> {{ (sureId() === draft().id ? 'tools.removeSure' : 'macros.remove') | t }}</button>

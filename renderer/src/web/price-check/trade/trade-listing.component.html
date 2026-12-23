@@ -33,9 +33,10 @@
           <span class="dot" [class]="r.status" [title]="statusTitle(r.status)"></span>
           {{ rate(r.amount) }}
           @if (r.image) {
-            <img [src]="r.image" alt="" class="ico s" />
+            <img [src]="r.image" [alt]="r.currencyText | game" [title]="r.currencyText | game" class="ico s" />
+          } @else {
+            <small>{{ r.currencyText | game }}</small>
           }
-          <small>{{ r.currencyText | game }}</small>
           @if (svc.normalized(r); as nv) {
             <small class="norm">({{ nv }})</small>
           }
@@ -85,8 +86,8 @@
             </button>
           }
           @if (r.hideoutToken) {
-            <button class="eye-b go" [disabled]="r.gone || svc.travelling()" (click)="svc.travel(r)" [title]="'price.travel' | t" [attr.aria-label]="'price.travel' | t">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6" /></svg>
+            <button class="eye-b go" [disabled]="r.gone || svc.travelling()" [appBusy]="svc.travelling()" (click)="svc.travel(r)" [title]="'price.travel' | t" [attr.aria-label]="'price.travel' | t">
+              <app-icon name="house" [size]="16" [stroke]="1.8" />
             </button>
           }
         </span>

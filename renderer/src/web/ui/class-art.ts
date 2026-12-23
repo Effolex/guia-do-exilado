@@ -1,6 +1,6 @@
-// Class and ascendancy art of the banner (builds/<name>.webp).
+// Class and ascendancy art (builds/<name>.webp).
 
-// Height of the face in each art, in %: the banner is a thin strip and has to show it.
+// Height of the face in each art, in %: thin strips and medals have to show it.
 const FACE_Y: Readonly<Record<string, number>> = {
   'abyssal-lich': 32,
   'acolyte-of-chayula': 42,

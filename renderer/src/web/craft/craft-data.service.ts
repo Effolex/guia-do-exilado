@@ -41,7 +41,7 @@ export class CraftDataService {
   // Bumped when the local icon map arrives so the screen rereads the icons.
   readonly localReady = signal(0);
   private readonly classes = new Map<string, Promise<CraftClassData>>();
-  private pricesLoading = false;
+  readonly pricesLoading = signal(false);
   readonly exPerDivine = signal(0);
 
   private readonly icons = inject(IconsService);
@@ -107,9 +107,9 @@ export class CraftDataService {
 
   // The main process answers from memory unless the quotes are old.
   loadPrices(): void {
-    if (this.pricesLoading) return;
-    this.pricesLoading = true;
-    void this.fetchPrices().finally(() => (this.pricesLoading = false));
+    if (this.pricesLoading()) return;
+    this.pricesLoading.set(true);
+    void this.fetchPrices().finally(() => this.pricesLoading.set(false));
   }
 
   private async fetchPrices(): Promise<void> {

@@ -2,17 +2,19 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { bridge, type CastlesCardState } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { TPipe } from '../i18n/i18n';
-import { OverlayTopbarComponent } from '../ui/overlay-topbar.component';
+import { holdDrag, startsDrag } from '../ui/hold-drag';
 import { CastlesEmblemComponent, CastlesMarkComponent } from './castles-art.component';
 import { FACTIONS } from './castles-data';
 
-// The castle war over the game. Browser test: #/castles-card?demo=1.
+const MAX_LISTED = 3;
+
+// The castle war over the game, in one capsule. Browser test: #/castles-card?demo=1.
 @Component({
   selector: 'app-castles-card',
-  imports: [TPipe, OverlayTopbarComponent, CastlesEmblemComponent, CastlesMarkComponent],
+  imports: [TPipe, CastlesEmblemComponent, CastlesMarkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './castles-card.component.html',
-  styleUrls: ['../tools/widgets.scss', './castles-card.component.scss'],
+  styleUrl: './castles-card.component.scss',
 })
 export class CastlesCardComponent implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
@@ -21,16 +23,26 @@ export class CastlesCardComponent implements AfterViewInit, OnDestroy {
   protected readonly pinned = linkedSignal(() => this.cfg.config().castles?.pinned === true);
   protected readonly state = signal<CastlesCardState | null>(null);
 
-  protected readonly bars = computed(() => {
+  protected readonly counts = computed(() => {
     const s = this.state();
-    if (!s) return [];
-    const total = FACTIONS.reduce((n, f) => n + (s.counts[f.id] ?? 0), 0) || 1;
-    return FACTIONS.map((f) => ({ id: f.id, color: f.medal, count: s.counts[f.id] ?? 0, pct: ((s.counts[f.id] ?? 0) / total) * 100 }));
+    return s ? FACTIONS.map((f) => ({ id: f.id, n: s.counts[f.id] ?? 0 })) : [];
   });
-  protected readonly danger = computed(() => this.state()?.mine.filter((m) => m.underAttack) ?? []);
+  // "48" or "48, 51…".
+  protected readonly attacked = computed(() => {
+    const all = this.state()?.mine.filter((m) => m.underAttack).map((m) => m.index) ?? [];
+    return { one: all.length === 1, list: all.slice(0, MAX_LISTED).join(', ') + (all.length > MAX_LISTED ? '…' : '') };
+  });
+  // On the whole capsule: with the mouse over it, the buttons cover the castle count.
+  protected readonly tipKey = computed(() => {
+    const s = this.state();
+    if (!s?.account || s.status === 'no-war' || this.attacked().list) return 'castles.title';
+    return s.mine.length ? 'castles.card.safe' : 'castles.mine.none';
+  });
+  protected readonly dragging = signal(false);
 
   private readonly off: (() => void)[] = [];
   private ro: ResizeObserver | null = null;
+  private stopListening: (() => void) | null = null;
 
   constructor() {
     document.body.classList.add('hud-mode');
@@ -45,6 +57,8 @@ export class CastlesCardComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.off.forEach((f) => f());
     this.ro?.disconnect();
+    this.stopListening?.();
+    if (this.dragging()) bridge.castles.dragEnd();
   }
 
   private reportSize(): void {
@@ -65,11 +79,16 @@ export class CastlesCardComponent implements AfterViewInit, OnDestroy {
     bridge.castles.close();
   }
 
-  protected dragStart(): void {
+  protected down(e: MouseEvent): void {
+    if (!startsDrag(e)) return;
+    e.preventDefault();
+    this.stopListening?.();
+    this.stopListening = holdDrag(() => {
+      this.stopListening = null;
+      this.dragging.set(false);
+      bridge.castles.dragEnd();
+    });
+    this.dragging.set(true);
     bridge.castles.dragStart();
-  }
-
-  protected dragEnd(): void {
-    bridge.castles.dragEnd();
   }
 }

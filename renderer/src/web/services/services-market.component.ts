@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { ServiceItem } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { SvcHoursComponent, SvcPriceComponent, SvcWhoComponent } from './services-bits.component';
@@ -12,7 +13,7 @@ type Sort = 'price' | 'qty' | 'rep';
 // Mercado tab: items in bulk, priced per unit; the detail picks how many to whisper for.
 @Component({
   selector: 'app-services-market',
-  imports: [TPipe, IconComponent, SelectComponent, SvcHoursComponent, SvcPriceComponent, SvcWhoComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, SvcHoursComponent, SvcPriceComponent, SvcWhoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services-market.component.html',
   styleUrls: ['./services-shared.scss', './services-market.component.scss'],

@@ -264,7 +264,7 @@ test('único não identificado (texto sintético): raridade única e "não ident
 
 test('gemas: nível 21 e qualidade 20 ligados; 2 encaixes não', () => {
   const plan = buildPlan(parseItem(byName('gemas-emocoes-reliquias#1')), EMPTY_DATA, BROAD);
-  assert.deepEqual([plan.gem, plan.baseType, plan.subtitleLevel], ['Ball Lightning', null, 21]);
+  assert.deepEqual([plan.gem, plan.baseType], ['Ball Lightning', null]);
   assert.deepEqual([plan.filters.gemLevel, plan.filters.quality.enabled, plan.filters.gemSockets.enabled], [{ enabled: true, min: 21, max: null }, true, false]);
   const sup = buildPlan(parseItem(byName('gemas-emocoes-reliquias#2')), EMPTY_DATA, BROAD);
   assert.deepEqual([sup.gem, sup.filters.gemLevel.enabled, sup.filters.quality.enabled], ['Shock Conduction', false, false]);
@@ -298,7 +298,7 @@ test('gemas de adaga com níveis do equipamento: busca o nível da própria gema
     ['items/gem-ethereal-knives-dagger.txt', 'Ethereal Knives', true],
   ]) {
     const plan = buildPlan(parseItem(byName(file)), EMPTY_DATA, BROAD);
-    assert.deepEqual([plan.mode, plan.gem, plan.subtitleLevel, plan.filters.gemLevel, plan.filters.quality.enabled], ['search', gem, 18, { enabled: false, min: 18, max: null }, quality], file);
+    assert.deepEqual([plan.mode, plan.gem, plan.filters.gemLevel, plan.filters.quality.enabled], ['search', gem, { enabled: false, min: 18, max: null }, quality], file);
   }
 });
 

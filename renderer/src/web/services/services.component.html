@@ -8,7 +8,7 @@
       @if (state.leagues().length) {
         <app-select [options]="state.leagues()" [value]="state.league()" (valueChange)="state.setLeague($any($event))" [label]="'svc.league' | t" />
       }
-      <button class="ic" (click)="state.refresh()" [disabled]="!!state.loading()" [class.spin]="!!state.loading()" [title]="'svc.refresh' | t" [attr.aria-label]="'svc.refresh' | t">
+      <button class="ic" (click)="state.refresh()" [disabled]="!!state.loading() || state.refreshing()" [class.spin]="!!state.loading() || state.refreshing()" [title]="'svc.refresh' | t" [attr.aria-label]="'svc.refresh' | t">
         <app-icon name="reset" [size]="18" />
       </button>
       <!-- My listings has its own button next to the count. -->

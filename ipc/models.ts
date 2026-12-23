@@ -302,8 +302,8 @@ export interface AppConfig {
   castles: { account: string; league: string; card: boolean; notifyAttack: boolean; notifyLost: boolean; follow: string[]; faction: '' | 'Ezomyte' | 'Maraketh' | 'Karui'; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   // --- slot: whiteboard ---
-  // color/width/bar/collapsed are changed only by the main process (the toolbar); bar = fraction of the free room (0..1).
-  whiteboard: { enabled: boolean; color?: string; width?: number; bar?: { x: number; y: number } | null; collapsed?: boolean };
+  // color/width/medalAt/collapsed are changed only by the main process (the toolbar); medalAt = its place as fractions (0..1).
+  whiteboard: { enabled: boolean; color?: string; width?: number; medalAt?: { x: number; y: number } | null; collapsed?: boolean };
 
   // --- slot: treq ---
   // card = requests over the game; notify = Windows notification with the game in the background; waitText/thanksText '' = default text.
@@ -413,6 +413,7 @@ export interface RewardItem {
 export type LevelState = 'none' | 'ok' | 'edge' | 'warn' | 'danger';
 
 export interface HudSnapshot {
+  act: number;
   actLabel: string;
   areaName: string;
   stepTitle: string;
@@ -424,7 +425,8 @@ export interface HudSnapshot {
   destination: string;
   optionalFocus?: boolean;
   vendorTip?: { count: number; key: string };
-  progress: string;
+  // Share of the campaign already behind, 0-1.
+  done: number;
   hasPrev: boolean;
   hasNext: boolean;
   timer: { enabled: boolean; total: string; act: string; state: 'idle' | 'running' | 'paused' | 'finished'; reason: string };
@@ -447,17 +449,18 @@ export interface HudQuestItem {
 export type WidgetKind = 'alarm' | 'note';
 
 export interface WidgetSnapshot {
+  // Set by the main process for each window: the capsule sits on the right side of the screen and opens to the left.
+  right?: boolean;
   alarmOverlay: boolean;
   // `at`: set for a time of day (no pause or restart).
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];
-  notes: { id: string; title: string; text: string; icon: string; tasks: { id: string; text: string; done: boolean }[] }[];
+  notes: { id: string; title: string; text: string; icon: string; open: boolean; tasks: { id: string; text: string; done: boolean }[] }[];
 }
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
   | { type: 'alarm-close' }
-  | { type: 'note-unpin'; id: string }
-  | { type: 'note-close' }
+  | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 
 export interface TimerRun {

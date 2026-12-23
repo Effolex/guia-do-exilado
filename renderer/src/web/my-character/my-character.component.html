@@ -137,6 +137,9 @@
   </aside>
 
   <div class="flow">
+    @if (mineLoading()) {
+      <p class="wait-line" role="status">{{ 'busy.loading' | t }}</p>
+    }
     @if (mine(); as m) {
       @if (m.items.length) {
         <app-follow-doll [stage]="m" [title]="'character.yours' | t" />

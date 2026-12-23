@@ -9,10 +9,11 @@ const { economyHistory } = require('./economy-history.cjs');
 
 // One message per player click, only with PoE2 focused; only the '@account ...' text the site provides, never '/' commands.
 let lastWhisperAt = 0;
-// 'sent', 'busy' (invalid text or inside the 3 s lock) or 'failed' (the game lost focus before typing).
+// 'sent', 'invalid' (text), 'busy' (inside the 3 s lock) or 'failed' (the game lost focus before typing).
 async function sendWhisper(text) {
   const msg = String(text || '').split(/\r?\n/)[0].trim();
-  if (!/^@\S+ \S/.test(msg) || msg.length > 256 || Date.now() - lastWhisperAt < 3000) return 'busy';
+  if (!/^@\S+ \S/.test(msg) || msg.length > 256) return 'invalid';
+  if (Date.now() - lastWhisperAt < 3000) return 'busy';
   lastWhisperAt = Date.now();
   const sent = await chat.sendChatCommand(msg).catch((err) => {
     dlog('whisper: erro', { msg: err.message });
@@ -32,7 +33,7 @@ function registerTradeIpc() {
       return { ok: false, error: String(err.message || err), retry: err.retry || 0, status: err.status || 0, ...(typeof err.code === 'string' ? { code: err.code } : {}) };
     }
   };
-  ipcMain.on('price:whisper', (_e, text) => void sendWhisper(text));
+  ipcMain.handle('price:whisper', (_e, text) => sendWhisper(text));
   // Opens the site so the player passes its check by hand; nothing is typed or clicked for them.
   ipcMain.on('price:open-check', () => {
     void Promise.resolve()

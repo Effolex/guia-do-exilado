@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, Input, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import type { MapInfo } from '../../parser/map-parser';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { skullsOf } from '../map-check/map-info.service';
-import { IconComponent } from '../ui/icon.component';
+import { ItemHeadComponent } from './item-head.component';
 import { ItemInfoState } from './item-info.state';
 import { ItemMapModsComponent } from './item-map-mods.component';
+import { modLabel } from './item-text';
 
 const MIN_TILE_COLS = 4;
 // Segment 1 is always lit for listed mods, so 3 skulls fill all 4.
@@ -21,7 +23,7 @@ const STATE_CHIPS: { key: 'corrupted' | 'sanctified'; icon: string }[] = [
 @Component({
   selector: 'app-item-verdict',
   host: { style: 'display: contents' },
-  imports: [TPipe, IconComponent, ItemMapModsComponent],
+  imports: [NgTemplateOutlet, TPipe, ItemHeadComponent, ItemMapModsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-verdict.component.html',
   styleUrls: ['./shared.scss', './item-verdict.component.scss'],
@@ -35,9 +37,10 @@ export class ItemVerdictComponent {
   @Input({ required: true }) mp!: MapInfo;
 
   protected readonly meterSlots = METER_SLOTS;
+  protected readonly modLabel = modLabel;
 
-  constructor() {
-    void this.icons.load();
+  protected plural(key: string, n: number): string {
+    return n === 1 ? key + '.one' : key;
   }
 
   protected wayName(): string {

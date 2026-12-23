@@ -6,6 +6,7 @@ import { CompareResultComponent } from '../compare/compare-result.component';
 import { readItemText, slotIcon } from '../compare/item-text';
 import { TPipe } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { keepsPickedSlot } from './gear-slots';
 import { GearStripComponent } from './gear-strip.component';
@@ -15,7 +16,7 @@ import { UpgraderGearService } from './upgrader-gear.service';
 
 @Component({
   selector: 'app-compare-tab',
-  imports: [TPipe, FormsModule, IconComponent, GearStripComponent, ItemCardComponent, CompareResultComponent],
+  imports: [BusyDirective, TPipe, FormsModule, IconComponent, GearStripComponent, ItemCardComponent, CompareResultComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './compare-tab.component.html',
   styleUrl: './compare-tab.component.scss',

@@ -84,6 +84,7 @@ export class MyCharacterComponent {
     loader: () => bridge.character.stage().catch(() => null),
   });
   protected readonly mine = computed(() => (this.mineData.hasValue() ? this.mineData.value() : null));
+  protected readonly mineLoading = computed(() => this.mineData.isLoading() && !this.mine());
   protected readonly mineGems = computed(() => !!this.mine()?.groups.some((g) => g.gems.length));
   protected readonly mineTree = computed(() => (this.mine()?.tree?.nodes.length ? this.mine()!.tree : null));
 

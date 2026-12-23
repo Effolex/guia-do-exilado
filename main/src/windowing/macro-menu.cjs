@@ -5,7 +5,7 @@ const shared = require('../app/shared.cjs');
 const { escHandledByGuide } = require('../shortcuts/guide-keys.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
-const { macroWidth, applyZoom, overlayZoom } = require('./zoom.cjs');
+const { menuWidth, menuZoom, applyZoom } = require('./zoom.cjs');
 const chat = require('../shortcuts/chat.cjs');
 const { watchClickOutside } = require('./click-outside.cjs');
 const overlays = require('./overlays.cjs');
@@ -20,7 +20,7 @@ function macroItems() {
 
 function createMacroWindow() {
   shared.macroWin = new BrowserWindow({
-    width: macroWidth(),
+    width: menuWidth(),
     height: macroState.height,
     show: false,
     frame: false,
@@ -45,9 +45,9 @@ function placeMacroWindow() {
   const c = screen.getCursorScreenPoint();
   const { bounds } = screen.getDisplayNearestPoint(c);
   const h = Math.min(macroState.height, bounds.height - 20);
-  const x = Math.max(bounds.x + 10, Math.min(c.x - Math.round(macroWidth() / 2), bounds.x + bounds.width - macroWidth() - 10));
+  const x = Math.max(bounds.x + 10, Math.min(c.x - Math.round(menuWidth() / 2), bounds.x + bounds.width - menuWidth() - 10));
   const y = Math.max(bounds.y + 10, Math.min(c.y - Math.round(h / 2), bounds.y + bounds.height - h - 10));
-  shared.macroWin.setBounds({ x, y, width: macroWidth(), height: h });
+  shared.macroWin.setBounds({ x, y, width: menuWidth(), height: h });
 }
 
 let macroBooting = false;
@@ -137,7 +137,7 @@ function registerMacroIpc() {
   ipcMain.on('macros:run', (_e, index) => runMacro(Number(index)).catch((err) => dlog('macro: erro', { msg: err.message })));
   ipcMain.on('macros:close', () => closeMacroMenu());
   ipcMain.on('macros:size', (_e, height) => {
-    macroState.height = Math.max(60, Math.min(1200, Math.round((Number(height) || 300) * overlayZoom())));
+    macroState.height = Math.max(60, Math.min(1200, Math.round((Number(height) || 300) * menuZoom())));
     if (macroState.visible) placeMacroWindow();
   });
 }

@@ -13,11 +13,11 @@ import { ActivatedRoute } from '@angular/router';
 import { EconomyBynameComponent } from './economy-byname.component';
 import { EconomyFlipComponent } from './economy-flip.component';
 import { EconomyGambleComponent } from './economy-gamble.component';
-import { agoKey } from './economy-history';
+import { agoKey, nextHistoryMin } from './economy-history';
 import { EconomyHistoryState } from './economy-history.state';
 import { EconomyLeagueComponent } from './economy-league.component';
 import { EconomyRatesComponent } from './economy-rates.component';
-import { ECONOMY_MODES, EconomyMode, EconomyState, FAV_KEY, KINDS } from './economy.state';
+import { ECONOMY_MODES, EconomyMode, EconomyState, FAV_KEY, JUST_LOADED_MS, KINDS } from './economy.state';
 
 const CLOCK_MS = 15 * 1000;
 const RESULT_MS = 8 * 1000;
@@ -75,8 +75,15 @@ export class EconomyComponent implements OnInit {
     const { key, n } = agoKey(at, Math.max(this.now(), Date.now()));
     const age = this.i18n.t(key, { n });
     if (!result) return { text: age, tone: '' };
-    return { text: `${this.i18n.t(result === 'new' ? 'eco2.upd.new' : 'eco2.upd.same')}\n${age}`, tone: 'ok' };
+    return { text: `${this.i18n.t(result === 'new' ? 'eco2.upd.new' : 'eco2.upd.same')}\n${(result === 'same' && this.waitText(at)) || age}`, tone: 'ok' };
   });
+
+  // When it is worth clicking Refresh again.
+  private waitText(at: number): string {
+    if (!this.usesHistory()) return Date.now() - at < JUST_LOADED_MS ? this.i18n.t('eco2.upd.wait') : '';
+    const n = nextHistoryMin(at, Date.now());
+    return n ? this.i18n.t('eco2.upd.next', { n }) : '';
+  }
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);

@@ -29,7 +29,7 @@ export class WidgetSyncService {
       notes: this.tools
         .notes()
         .filter((n) => n.pinned)
-        .map((n) => ({ id: n.id, title: n.title.trim(), text: n.text, icon: n.icon || 'edit', tasks: n.tasks ?? [] })),
+        .map((n) => ({ id: n.id, title: n.title.trim(), text: n.text, icon: n.icon || 'edit', open: !!n.open, tasks: n.tasks ?? [] })),
     }),
     { equal: (x, y) => JSON.stringify(x) === JSON.stringify(y) },
   );
@@ -57,8 +57,8 @@ export class WidgetSyncService {
         case 'alarm-close':
           this.tools.overlayClosed.set(true);
           break;
-        case 'note-close':
-          this.tools.unpinAll();
+        case 'note-open':
+          this.tools.toggleOpen(cmd.id);
           break;
         case 'note-unpin':
           this.tools.togglePin(cmd.id);

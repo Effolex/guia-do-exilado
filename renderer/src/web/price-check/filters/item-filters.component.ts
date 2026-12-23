@@ -1,8 +1,8 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { IconsService } from '../../background/icons.service';
 import { TPipe } from '../../i18n/i18n';
 import { GamePipe } from '../game-text.service';
+import { ItemTitleComponent } from '../header/item-title.component';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 import { impliedRarity } from '../trade/pathofexile-trade';
@@ -23,7 +23,7 @@ interface NumChip {
 
 @Component({
   selector: 'app-item-filters',
-  imports: [NgTemplateOutlet, TPipe, GamePipe, NumFieldComponent],
+  imports: [TPipe, GamePipe, ItemTitleComponent, NumFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-filters.component.html',
   styleUrl: './item-filters.component.scss',
@@ -68,7 +68,6 @@ export class ItemFiltersComponent {
     return !!p && p.mode === 'search' && !p.unique && !p.gem && !p.isWaystone;
   });
 
-  // Waystones have none of the three, so no empty grid cell is left for them.
   protected readonly hasFlags = computed(() => {
     const p = this.state.plan();
     return !!p && (!!p.foilItem || !p.isWaystone || this.showFlags());

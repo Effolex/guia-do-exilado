@@ -5,6 +5,7 @@ import { PobService } from '../background/pob.service';
 import { TPipe } from '../i18n/i18n';
 import { WaystoneTradeService } from '../map-check/waystone-trade.service';
 import { CharacterPasteComponent } from '../my-character/character-paste.component';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ModalComponent } from '../ui/modal.component';
 import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
@@ -25,6 +26,7 @@ const TABS: readonly Tab[] = ['gear', 'upgrade', 'compare'];
 @Component({
   selector: 'app-upgrader',
   imports: [
+    BusyDirective,
     TPipe,
     IconComponent,
     ModalComponent,

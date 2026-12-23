@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import type { ServiceRequest } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ServicesState } from './services.state';
 import { STARS, VOUCH_WAIT_MS, span } from './services-view';
 
 @Component({
   selector: 'app-services-requests',
-  imports: [FormsModule, TPipe, IconComponent],
+  imports: [BusyDirective, FormsModule, TPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services-requests.component.html',
   styleUrls: ['./services-shared.scss', './services-requests.component.scss'],

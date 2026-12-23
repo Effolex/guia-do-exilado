@@ -1,4 +1,4 @@
-<div class="card" [class.enter]="entering()">
+<div [class]="'card t-' + (state.head()?.tone ?? 'none')" [class.enter]="entering()">
   <app-price-topbar />
 
   <div class="body">
@@ -10,10 +10,12 @@
     }
 
     @if (state.plan(); as p) {
-      <app-item-title />
-
       @if (p.mode === 'bulk' && p.bulk) {
         <app-exchange-header />
+      }
+
+      @if (p.mode === 'unsupported') {
+        <app-item-title />
       }
 
       @if (p.mode === 'search') {

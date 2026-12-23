@@ -41,6 +41,8 @@ export class PobService implements OnDestroy {
   readonly loadedBuild = signal<PobLoadBuildData | null>(null);
   readonly presets = signal<PobPresetsData | null>(null);
   readonly busy = signal(false);
+  // The folder dialog is open: only its button waits.
+  readonly picking = signal(false);
   readonly error = signal('');
   readonly errorCode = signal('');
   readonly errorDetail = signal('');
@@ -160,9 +162,13 @@ export class PobService implements OnDestroy {
 
   async pickPobFolder(): Promise<boolean> {
     if (!bridge.isElectron) return false;
-    const picked = await bridge.pob.pickFolder();
-    if (!picked) return false;
-    return this.setPobPath(picked);
+    this.picking.set(true);
+    try {
+      const picked = await bridge.pob.pickFolder();
+      return !!picked && (await this.setPobPath(picked));
+    } finally {
+      this.picking.set(false);
+    }
   }
 
   async setPobPath(pobPath: string): Promise<boolean> {

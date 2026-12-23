@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { ServiceItem } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { SvcHoursComponent, SvcPriceComponent, SvcRepComponent, SvcWeekComponent, SvcWhoComponent } from './services-bits.component';
@@ -12,7 +13,7 @@ type Sort = 'rep' | 'price' | 'new';
 // Serviços tab: carry and help offers in a table; a click on a row opens its details below it.
 @Component({
   selector: 'app-services-list',
-  imports: [TPipe, IconComponent, SelectComponent, SvcHoursComponent, SvcPriceComponent, SvcRepComponent, SvcWeekComponent, SvcWhoComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, SvcHoursComponent, SvcPriceComponent, SvcRepComponent, SvcWeekComponent, SvcWhoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services-list.component.html',
   styleUrls: ['./services-shared.scss', './services-list.component.scss'],

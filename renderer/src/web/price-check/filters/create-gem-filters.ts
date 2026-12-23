@@ -14,7 +14,6 @@ export function createGemPlan(item: ParsedItem, base: PricePlan): PricePlan {
       fixedLabel: cls,
       baseType: null,
       subtitle: '',
-      subtitleLevel: lvl ?? undefined,
       // Level only counts from 19 up (3 on special supports) and quality from 16.
       filters: { ...base.filters, sockets: nf(null), gemSockets: nf(socketCount || null, socketCount >= 3 && !SPECIAL_SUPPORT.has(item.name)), gemLevel: nf(lvl, !!lvl && lvl >= (SPECIAL_SUPPORT.has(item.name) ? 3 : 19)), quality: nf(item.quality, !!item.quality && item.quality >= 16), corrupted: item.corrupted ? 'any' : 'no', mirrored: 'any', sanctified: 'any' },
     };

@@ -132,7 +132,7 @@
         }
         <span class="grow"></span>
         <button class="btn" (click)="close()">{{ 'svc.new.cancel' | t }}</button>
-        <button class="btn primary" [disabled]="!!state.busy() || full() || !!problem()" (click)="publish()">{{ 'svc.new.publish' | t }}</button>
+        <button class="btn primary" [disabled]="!!state.busy() || full() || !!problem()" [appBusy]="state.busy()" (click)="publish()">{{ 'svc.new.publish' | t }}</button>
       </div>
     }
   </div>

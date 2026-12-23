@@ -73,7 +73,7 @@ export const UNIQUE_KINDS: readonly string[] = KINDS.filter((k) => k.section ===
 // Same age the main process uses before asking poe.ninja again.
 const PRICE_AGE_MS = 30 * 60 * 1000;
 // Refresh right after a download has nothing new to bring.
-const JUST_LOADED_MS = 60 * 1000;
+export const JUST_LOADED_MS = 60 * 1000;
 
 export const ECONOMY_MODES: readonly EconomyMode[] = ['currency', 'rates', 'league', 'flip', 'byname', 'gamble', 'converter'];
 

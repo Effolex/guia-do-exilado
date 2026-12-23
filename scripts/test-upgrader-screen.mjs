@@ -10,7 +10,7 @@ registerHooks({
 });
 const web = '../renderer/src/web/upgrader/';
 const { pobInstallState } = await import('../renderer/src/web/background/pob-install.ts');
-const { classArt } = await import(web + 'class-art.ts');
+const { classArt } = await import(web + '../ui/class-art.ts');
 const { beforeAfter, gearSlots, keepsPickedSlot, pobSlotName, screenSlot, slotKey } = await import(web + 'gear-slots.ts');
 const { cardOfEquipped, cardOfListing } = await import(web + 'item-card.ts');
 const { SORT_MODES, sortListings } = await import(web + 'listings.ts');
@@ -31,7 +31,7 @@ const test = (name, fn) => {
 };
 
 test('every art in the table has its file', () => {
-  const src = fs.readFileSync(path.join(root, 'renderer/src/web/upgrader/class-art.ts'), 'utf8');
+  const src = fs.readFileSync(path.join(root, 'renderer/src/web/ui/class-art.ts'), 'utf8');
   const names = [...src.matchAll(/^ {2}'?([a-z-]+)'?: \d+,/gm)].map((m) => m[1]);
   assert.equal(names.length, 37);
   for (const n of names) assert.ok(fs.existsSync(path.join(root, 'renderer/public/builds', `${n}.webp`)), n);

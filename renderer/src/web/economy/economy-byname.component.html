@@ -85,7 +85,7 @@
               }
             </button>
           }
-          <button class="btn small" (click)="startWatch(p)">{{ 'live.start' | t }}</button>
+          <button class="btn small" [disabled]="watchBusy()" [attr.aria-busy]="watchBusy() || null" (click)="startWatch(p)">{{ 'live.start' | t }}</button>
         </div>
         @if (watchMsg(); as m) {
           <p class="small" [class.down]="m.bad" [class.up]="!m.bad">{{ m.text }}</p>

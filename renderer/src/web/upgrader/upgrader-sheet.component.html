@@ -1,5 +1,8 @@
 <h3>{{ 'upg.sheet' | t }}</h3>
 @if (pob.loadedBuild()) {
+  @if (pob.busy()) {
+    <p class="wait-line" role="status">{{ 'upg.loading' | t }}</p>
+  }
   <dl class="big">
     @for (s of big(); track s.key) {
       <div [class.main]="s.key === 'dps'">

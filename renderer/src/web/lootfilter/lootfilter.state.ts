@@ -433,7 +433,7 @@ export class LootfilterState {
     await this.run(async () => {
       const r = await this.api.fetchUpdate();
       if (isError(r)) return this.fail(r);
-      this.say(this.i18n.t(r.sent ? 'lf.fetchSent' : 'lf.fetchNotSent', { command: r.command }));
+      this.say(this.i18n.t(r.sent ? 'lf.fetchSent' : r.wait ? 'lf.fetchWait' : 'lf.fetchNotSent', { command: r.command }));
     });
   }
 

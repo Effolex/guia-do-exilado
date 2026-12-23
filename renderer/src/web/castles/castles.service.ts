@@ -6,6 +6,7 @@ import { type FollowError, addFollowed, bestTargets, defaultFaction, factionScor
 import { DEMO_FOLLOW } from './castles-demo';
 
 const TICK_MS = 20_000;
+const WAIT_NOTE_MS = 6_000;
 
 @Injectable({ providedIn: 'root' })
 export class CastlesService {
@@ -19,6 +20,9 @@ export class CastlesService {
   readonly busy = signal(false);
   // The last button action failed (league change refused, no answer): the hero shows a short line.
   readonly failed = signal(false);
+  // Update clicked too soon: seconds left, shown for a moment (0 = nothing to say).
+  readonly waitS = signal(0);
+  private waitTimer = 0;
   // Ticks so "3 min ago" texts stay current.
   readonly now = signal(Date.now());
 
@@ -111,10 +115,19 @@ export class CastlesService {
   }
 
   async refresh(): Promise<void> {
+    const left = Math.ceil(((this.state()?.readyAt ?? 0) - Date.now()) / 1000);
+    clearTimeout(this.waitTimer);
+    this.waitS.set(Math.max(0, left));
+    if (left > 0) {
+      this.waitTimer = window.setTimeout(() => this.waitS.set(0), WAIT_NOTE_MS);
+      return;
+    }
     await this.run(() => bridge.castles.refresh());
   }
 
   async setLeague(league: string): Promise<void> {
+    clearTimeout(this.waitTimer);
+    this.waitS.set(0);
     await this.run(() => bridge.castles.setLeague(league));
   }
 

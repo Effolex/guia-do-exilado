@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, output, signal } from '@angular/core';
 import type { ServiceCurrency, ServiceDraft, ServiceEta, ServiceKind } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { IconComponent } from '../ui/icon.component';
 import { SvcPriceComponent } from './services-bits.component';
@@ -24,7 +25,7 @@ const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({
   selector: 'app-services-create',
-  imports: [TPipe, IconComponent, SelectComponent, SvcPriceComponent],
+  imports: [BusyDirective, TPipe, IconComponent, SelectComponent, SvcPriceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services-create.component.html',
   styleUrls: ['./services-shared.scss', './services-create.component.scss'],

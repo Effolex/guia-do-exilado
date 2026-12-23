@@ -20,7 +20,7 @@ const MIN_SIZE = 80;
 const MAX_SIZE = 1200;
 // After a failed start the focus poll would retry (and log) every tick.
 const RETRY_MS = 30_000;
-const cardState = { visible: false, booting: false, failedAt: 0, width: 480, height: 170, payload: null, pendingDing: false };
+const cardState = { visible: false, booting: false, failedAt: 0, width: 412, height: 150, payload: null, pendingDing: false };
 
 function createRequestsWindow() {
   overlayDrag.unpin(KIND); // a pin from a previous session does not carry over

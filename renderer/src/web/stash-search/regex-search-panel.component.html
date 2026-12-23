@@ -109,7 +109,7 @@
       <app-icon [name]="done() === 'copy' ? 'check' : 'copy'" [size]="16" /> {{ (done() === 'copy' ? 'regex.copiedBtn' : 'rxb.copy') | t }}
     </button>
     @if (trade()) {
-      <button class="btn tr" (click)="openTrade.emit()" [disabled]="!canTrade() || busy()">
+      <button class="btn tr" (click)="openTrade.emit()" [disabled]="!canTrade() || busy()" [appBusy]="busy()">
         <app-icon name="external" [size]="16" /> {{ 'rxb.trade' | t }}
       </button>
     }

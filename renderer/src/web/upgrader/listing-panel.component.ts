@@ -6,6 +6,7 @@ import { PobService } from '../background/pob.service';
 import { ChangeRowsComponent, type ChangeRow } from '../compare/change-rows.component';
 import { groupPobLines, pobLines } from '../compare/compare-view';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { beforeAfter } from './gear-slots';
 import { cardOfListing } from './item-card';
@@ -19,7 +20,7 @@ const SAME_PCT = 0.05;
 // The picked listing: what it is, what it changes and how to buy it.
 @Component({
   selector: 'app-listing-panel',
-  imports: [TPipe, IconComponent, ItemCardComponent, ChangeRowsComponent],
+  imports: [BusyDirective, TPipe, IconComponent, ItemCardComponent, ChangeRowsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './listing-panel.component.html',
   styleUrl: './listing-panel.component.scss',
@@ -38,7 +39,7 @@ export class ListingPanelComponent {
 
   protected readonly allOpen = signal(false);
   // Gone when another listing is picked.
-  protected readonly notice = linkedSignal({ source: () => this.item().id, computation: () => '' });
+  protected readonly notice = linkedSignal<string, { text: string; bad: boolean }>({ source: () => this.item().id, computation: () => ({ text: '', bad: false }) });
   protected readonly travelling = signal(false);
   private readonly usedTravel = inject(PobUpgradeStore).usedTravel;
 
@@ -90,15 +91,16 @@ export class ListingPanelComponent {
   protected async travel(): Promise<void> {
     const { id, hideout_token: token } = this.item();
     // Another listing may be picked before the answer.
-    const tell = (text: string) => this.item().id === id && this.notice.set(text);
+    const tell = (text: string, bad: boolean) => this.item().id === id && this.notice.set({ text, bad });
     if (!token || this.travelling() || !this.canTravel()) return;
     this.travelling.set(true);
     try {
       const r = await bridge.price.travel(token);
       if (travelSpent(r)) this.usedTravel.update((s) => new Set([...s, token]));
-      tell(r.ok && r.data.success ? this.i18n.t('price.travelOk') : this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }));
+      const went = r.ok && r.data.success;
+      tell(went ? this.i18n.t('price.travelOk') : this.i18n.t('price.travelFail', { why: r.ok ? '' : r.error }), !went);
     } catch {
-      tell(this.i18n.t('price.travelFail', { why: '' }));
+      tell(this.i18n.t('price.travelFail', { why: '' }), true);
     } finally {
       this.travelling.set(false);
     }
@@ -106,6 +108,6 @@ export class ListingPanelComponent {
 
   protected copy(text: string, what: 'whisper' | 'item'): void {
     void bridge.clipboard.write(text);
-    this.notice.set(this.i18n.t('pob.up.copied.' + what));
+    this.notice.set({ text: this.i18n.t('pob.up.copied.' + what), bad: false });
   }
 }

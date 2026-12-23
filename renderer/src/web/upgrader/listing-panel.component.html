@@ -29,7 +29,7 @@
 </button>
 <div class="acts">
   @if (canTravel()) {
-    <button type="button" class="btn" [disabled]="travelling()" (click)="travel()"><app-icon name="house" [size]="15" /> {{ 'price.travel' | t }}</button>
+    <button type="button" class="btn visit" [disabled]="travelling()" [appBusy]="travelling()" (click)="travel()"><app-icon name="house" [size]="15" /> {{ 'price.travel' | t }}</button>
   }
   @if (item().whisper) {
     <button type="button" class="btn" (click)="copy(item().whisper, 'whisper')"><app-icon name="chat" [size]="15" /> {{ 'pob.up.whisper' | t }}</button>
@@ -38,5 +38,5 @@
 <div class="links">
   <button type="button" class="link-btn" (click)="test.emit()">{{ 'upg.compare' | t }}</button>
   <button type="button" class="link-btn" (click)="copy(item().item_raw, 'item')">{{ 'pob.up.copyItem' | t }}</button>
-  <span role="status">{{ notice() }}</span>
+  <span role="status" [class.bad]="notice().bad">{{ notice().text }}</span>
 </div>

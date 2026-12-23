@@ -19,6 +19,12 @@
   --blue-2: #6f9ad6;
   --ok: #7fd18b;
   --edge: #e8d36a;
+  // Going to another player's hideout: always green, always with the house icon.
+  --visit: #7fd18b;
+  --visit-line: #4f9a5e;
+  --visit-bg: #24502e;
+  --visit-bg-2: #2f683c;
+  --visit-text: #e8ffea;
   --warn: #f0a04b;
   // Attribute badges on the passive trees (ATTR_COLOR in passive-tree/tree-attr.ts).
   --attr-str: #ff8a78;
@@ -184,6 +190,64 @@ textarea {
   &.danger:hover:not(:disabled) {
     border-color: var(--danger);
     color: #ffd2cb;
+  }
+}
+
+// Something is being searched: a ring takes the place of the button's icon, or comes before its text.
+@mixin busy-ring {
+  content: '';
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: busy-ring 0.8s linear infinite;
+  animation-play-state: var(--loop-play, running);
+}
+
+@keyframes busy-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button[aria-busy='true'] {
+  // The ring must be seen on a disabled button.
+  opacity: 0.85 !important;
+  cursor: progress !important;
+  > app-icon {
+    position: relative;
+    svg {
+      visibility: hidden;
+    }
+    &::after {
+      @include busy-ring;
+      position: absolute;
+      inset: 0;
+      width: auto;
+      height: auto;
+    }
+  }
+  &:not(:has(> app-icon))::before {
+    @include busy-ring;
+    display: inline-block;
+    flex: none;
+    margin-right: 0.45em;
+    vertical-align: -0.12em;
+  }
+}
+
+.wait-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  &::before {
+    @include busy-ring;
+    flex: none;
   }
 }
 

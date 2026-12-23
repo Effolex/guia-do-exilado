@@ -160,5 +160,15 @@ same(gl.buildSearches(['a'.repeat(249)]), { searches: [], split: false, tooLong:
 same(gl.buildSearches(['Fork', 'a'.repeat(249)]), { searches: ['^fork$'], split: false, tooLong: true }, 'nome grande fica fora, o resto busca');
 same(gl.buildSearches(['a'.repeat(248)]).tooLong, false, 'nome de 248 cabe (250 com ^ e $)');
 
+// Chain of gems: up to five supports stay in one row.
+const chain = await import('../renderer/src/web/gems/gem-chain-rows.ts');
+const sizes = (n) => chain.chainRows(Array.from({ length: n }, (_, i) => i)).map((r) => r.length);
+same([0, 1, 5, 6, 7, 11].map(sizes), [[], [1], [5], [3, 3], [4, 3], [4, 4, 3]], 'linhas da corrente');
+same(chain.hyphenateToFit(['Pierce II', 'Cold Penetration', 'Chain II', 'Ice Bite I', 'Elemental Focus'], 'Ice Shot'), ['Pierce II', 'Cold Penetration', 'Chain II', 'Ice Bite I', 'Elemental Focus'], 'nomes que cabem ficam inteiros');
+const tight = ['Electromagnetism', 'Overabundance I', 'Haemocrystals', 'Bombardment', 'Pierce I'];
+const cut = chain.hyphenateToFit(tight, 'Ice Shot');
+same(cut.map((n) => n.replaceAll('\u00ad', '')), tight, 'o hífen não muda o nome');
+ok(cut[0].includes('\u00ad'), 'a palavra mais comprida é a primeira a dividir');
+
 console.log(errors ? `\n${errors} erro(s) em ${checked} checagens` : `ok: ${checked} checagens`);
 process.exit(errors ? 1 : 0);

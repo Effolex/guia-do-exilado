@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { FormsModule } from '@angular/forms';
 import { ConfigService } from '../background/config.service';
 import { I18n, TPipe } from '../i18n/i18n';
-import { MACRO_ICONS, isMacroCommand, macroIcon } from './macro-icons';
+import { MACRO_ICONS, isMacroCommand, isVisitMacro, macroIcon } from './macro-icons';
 import type { ChatMacro } from '../background/models';
 import { HotkeyFieldComponent } from '../ui/hotkey-field.component';
 import { IconComponent } from '../ui/icon.component';
@@ -31,6 +31,7 @@ export class MacrosComponent {
   protected readonly items = computed(() => this.cfg.config().macros.items);
   protected readonly max = MAX;
   protected readonly icons = MACRO_ICONS;
+  protected readonly isVisit = isVisitMacro;
   protected readonly key = computed(() => this.cfg.config().hotkeys.macroMenu || '');
 
   protected readonly editing = signal<string | null>(null);

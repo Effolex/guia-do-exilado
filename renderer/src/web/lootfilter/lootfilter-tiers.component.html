@@ -22,7 +22,7 @@
         @if (!t.editable) {
           <span class="lock" [title]="'lf.locked' | t"><app-icon name="shield" [size]="15" /></span>
         } @else if (!t.enabled) {
-          <button class="btn small" (click)="state.turnOn(t)" [disabled]="state.busy()" [title]="'lf.off' | t">{{ 'lf.turnOn' | t }}</button>
+          <button class="btn small" (click)="state.turnOn(t)" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.off' | t">{{ 'lf.turnOn' | t }}</button>
         } @else {
           <input
             type="checkbox"
@@ -96,7 +96,7 @@
                   }
                   <span class="label">{{ state.displayName(b) }}</span>
                   @if (t.editable) {
-                    <button class="x" (click)="state.removeBase(t, b)" [disabled]="state.busy()" [title]="'lf.removeTip' | t" [attr.aria-label]="'lf.remove' | t">
+                    <button class="x" (click)="state.removeBase(t, b)" [disabled]="state.busy()" [appBusy]="state.busy()" [title]="'lf.removeTip' | t" [attr.aria-label]="'lf.remove' | t">
                       ×
                     </button>
                   }
@@ -118,7 +118,7 @@
                 [placeholder]="'lf.addItem' | t"
                 [attr.aria-label]="'lf.addItem' | t"
               />
-              <button class="btn small" (click)="add(t)" [disabled]="state.busy() || !canAdd(t)">{{ 'lf.add' | t }}</button>
+              <button class="btn small" (click)="add(t)" [disabled]="state.busy() || !canAdd(t)" [appBusy]="state.busy()">{{ 'lf.add' | t }}</button>
               <datalist [id]="listId(t)">
                 @for (n of state.baseNamesFor(t.type); track n) {
                   <option [value]="n"></option>

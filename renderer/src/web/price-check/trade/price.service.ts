@@ -272,8 +272,12 @@ export class PriceService {
   });
 
   // One message per click.
-  whisper(row: ListingRow): void {
-    if (row.whisper) bridge.price.whisper(row.whisper);
+  async whisper(row: ListingRow): Promise<void> {
+    if (!row.whisper) return;
+    const my = this.token;
+    this.travelMsg.set(null);
+    const sent = await bridge.price.whisper(row.whisper).catch(() => 'failed' as const);
+    if (my === this.token && sent !== 'sent') this.travelMsg.set({ ok: false, text: this.i18n.t('price.whisper.' + sent) });
   }
 
   readonly travelMsg = signal<{ ok: boolean; text: string } | null>(null);

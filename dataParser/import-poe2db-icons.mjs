@@ -1,6 +1,7 @@
-// Usage: npm run icons:extra (one page per item, 1.2 s apart)
+// Usage: npm run icons:extra (one page per item, 1.2 s apart); -- --maps = only the waystone and tablet pictures
 import fs from 'node:fs';
 import path from 'node:path';
+import { downloadImage } from './lib/safe-download.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const miscDir = path.join(root, 'renderer', 'public', 'icons', 'misc');
@@ -21,8 +22,9 @@ for (const f of fs.readdirSync(dir)) {
   for (const s of d.sockets ?? []) want.add(s.name.en);
   for (const r of [...(d.essences ?? []), ...(d.alloys ?? [])]) if (r.essence?.en) want.add(r.essence.en);
 }
-const todo = [...want].filter((n) => !have(n));
-console.log(`${want.size} nomes no Craft, ${todo.length} sem ícone`);
+const TABLETS = ['Abyss', 'Breach', 'Delirium', 'Expedition', 'Irradiated', 'Overseer', 'Ritual', 'Temple'].map((n) => `${n} Tablet`);
+const todo = [...(process.argv.includes('--maps') ? [] : want), ...TABLETS].filter((n) => !have(n));
+console.log(`${want.size} nomes no Craft e ${TABLETS.length} tablets, ${todo.length} sem ícone`);
 
 const slug = (n) => n.replace(/['’]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const get = async (url) => {
@@ -32,6 +34,28 @@ const get = async (url) => {
 };
 
 const failed = [];
+
+// Waystones: one picture per tier, 108 px like the other item art, so nothing to resize.
+const WAYSTONE_ART = 'https://cdn.poe2db.tw/image/Art/2DItems/Maps/EndgameMaps/EndgameMap';
+const WAYSTONE_TIERS = 16;
+for (let tier = 1; tier <= WAYSTONE_TIERS; tier++) {
+  const name = `Waystone (Tier ${tier})`;
+  if (have(name)) continue;
+  try {
+    const file = `Waystone_Tier_${tier}.webp`;
+    const dest = path.join(miscDir, file);
+    if (!fs.existsSync(dest)) {
+      fs.writeFileSync(dest, await downloadImage(`${WAYSTONE_ART}${tier}.webp`, { hosts: ['cdn.poe2db.tw'], headers: { 'User-Agent': UA } }));
+      await sleep(500);
+    }
+    extra[name.toLowerCase()] = 'icons/misc/' + file;
+    console.log('ok  ', name);
+  } catch (e) {
+    failed.push(name);
+    console.log('FALHOU', name, e.message);
+  }
+}
+
 for (const name of todo) {
   try {
     const html = await (await get(`https://poe2db.tw/us/${slug(name)}`)).text();

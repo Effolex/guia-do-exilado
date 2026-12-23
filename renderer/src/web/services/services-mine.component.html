@@ -1,9 +1,11 @@
-@if (!me()?.loggedIn) {
+@if (!state.meAsked()) {
+  <p class="wait-line" role="status">{{ 'svc.loading' | t }}</p>
+} @else if (!me()?.loggedIn) {
   <section class="card login">
     <h3><app-icon name="users" [size]="16" /> {{ 'svc.login.title' | t }}</h3>
     <p class="muted">{{ 'svc.login.d' | t }}</p>
     <div class="row-acts">
-      <button class="btn primary" [disabled]="!!state.busy()" (click)="state.login()"><app-icon name="chat" [size]="15" /> {{ (state.busy() === 'login' ? 'svc.login.waiting' : 'svc.login.btn') | t }}</button>
+      <button class="btn primary" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="state.login()"><app-icon name="chat" [size]="15" /> {{ (state.busy() === 'login' ? 'svc.login.waiting' : 'svc.login.btn') | t }}</button>
       @if (state.note()?.key === 'login') {
         <span class="small" [class.bad]="state.note()!.bad">{{ state.note()!.text }}</span>
       }
@@ -20,7 +22,7 @@
             <span class="chip tier">{{ 'svc.tier.' + rep.tier | t }}</span>
           }
         }
-        <button class="btn small ghost" [disabled]="!!state.busy()" [title]="'svc.logout.d' | t" (click)="state.logout()"><app-icon name="logout" [size]="14" /> {{ 'svc.logout' | t }}</button>
+        <button class="btn small ghost" [disabled]="!!state.busy()" [appBusy]="state.busy()" [title]="'svc.logout.d' | t" (click)="state.logout()"><app-icon name="logout" [size]="14" /> {{ 'svc.logout' | t }}</button>
       </div>
     </div>
 
@@ -56,7 +58,7 @@
           }
           <span class="muted small">{{ l.league }}</span>
           <span class="grow"></span>
-          <button class="ic del" [disabled]="!!state.busy()" (click)="removeLink(l.id, l.character)" [title]="'svc.link.remove' | t" [attr.aria-label]="'svc.link.remove' | t">
+          <button class="ic del" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="removeLink(l.id, l.character)" [title]="'svc.link.remove' | t" [attr.aria-label]="'svc.link.remove' | t">
             <app-icon name="trash" [size]="15" />
           </button>
         </div>
@@ -77,7 +79,7 @@
               }
             </select>
           }
-          <button class="btn small primary" [disabled]="!!state.busy() || !character().trim() || !account().trim()" (click)="addLink()"><app-icon name="plus" [size]="14" /> {{ 'svc.link.add' | t }}</button>
+          <button class="btn small primary" [disabled]="!!state.busy() || !character().trim() || !account().trim()" [appBusy]="state.busy()" (click)="addLink()"><app-icon name="plus" [size]="14" /> {{ 'svc.link.add' | t }}</button>
         </div>
       }
       @if (state.note()?.key === 'link') {
@@ -137,8 +139,8 @@
         <div class="foot">
           <span class="muted small"><app-icon name="clock" [size]="12" /> {{ 'svc.expires' | t: { t: expires(s) } }}</span>
           <span class="grow"></span>
-          <button class="btn small" [disabled]="!!state.busy()" (click)="state.renew(s.id)" [title]="'svc.renew.d' | t"><app-icon name="reset" [size]="13" /> {{ 'svc.renew' | t }}</button>
-          <button class="btn small ghost danger" [disabled]="!!state.busy()" (click)="remove(s.id)" [title]="'svc.mine.remove' | t"><app-icon name="trash" [size]="13" /> {{ 'svc.mine.remove' | t }}</button>
+          <button class="btn small" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="state.renew(s.id)" [title]="'svc.renew.d' | t"><app-icon name="reset" [size]="13" /> {{ 'svc.renew' | t }}</button>
+          <button class="btn small ghost danger" [disabled]="!!state.busy()" [appBusy]="state.busy()" (click)="remove(s.id)" [title]="'svc.mine.remove' | t"><app-icon name="trash" [size]="13" /> {{ 'svc.mine.remove' | t }}</button>
         </div>
         @if (state.note()?.key === 'mine:' + s.id) {
           <p class="small" [class.bad]="state.note()!.bad" [class.good]="!state.note()!.bad">{{ state.note()!.text }}</p>
