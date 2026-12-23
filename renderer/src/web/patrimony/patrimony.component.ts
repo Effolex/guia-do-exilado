@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { PatrimonyItem, PatrimonyProgress, PatrimonyResult, PatrimonyState } from '../../../../ipc/types';
 import { bridge } from '../background/bridge';
@@ -7,7 +7,7 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { ACCOUNT_RE, UNPRICED, activeKind, chips, itemTotal, kindGroup, sparkPoints, tabRows } from './patrimony-view';
+import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chips, sparkPoints, tabRows, valueHistory, visibleItems } from './patrimony-view';
 
 const MAX_ROWS = 400;
 const MINUTE_MS = 60_000;
@@ -25,6 +25,7 @@ export class PatrimonyComponent {
   private cfg = inject(ConfigService);
   private game = inject(DataService);
   private icons = inject(IconsService);
+  private injector = inject(Injector);
 
   protected readonly state = signal<PatrimonyState | null>(null);
   protected readonly progress = signal<PatrimonyProgress | null>(null);
@@ -33,6 +34,8 @@ export class PatrimonyComponent {
   protected readonly query = signal('');
   protected readonly showUnpriced = signal(false);
   protected readonly kind = signal('');
+  private readonly tab = signal('');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   protected readonly UNPRICED = UNPRICED;
   protected readonly accountDraft = signal('');
   protected readonly editAccount = signal(false);
@@ -52,28 +55,43 @@ export class PatrimonyComponent {
   protected readonly account = computed(() => this.state()?.account || '');
   protected readonly league = computed(() => this.saved()?.league || this.state()?.league || '');
   private readonly off = computed(() => this.saved()?.off ?? []);
-  protected readonly tabs = computed(() => tabRows(this.saved()?.items ?? [], this.off(), (it) => this.icon(it)));
-  protected readonly checked = computed(() => this.tabs().filter((t) => t.on).length);
-  protected readonly sums = computed(() => chips(this.saved()?.items ?? [], this.off()));
+  // Tabs in the total first, then the ones left out.
+  protected readonly tabs = computed(() => {
+    const all = tabRows(this.saved()?.items ?? [], this.off(), (it) => this.icon(it));
+    return [...all.filter((t) => t.on), ...all.filter((t) => !t.on)];
+  });
+  protected readonly counted = computed(() => this.tabs().filter((t) => t.on));
+  protected readonly checked = computed(() => this.counted().length);
+  protected readonly countedItems = computed(() => this.counted().reduce((n, t) => n + t.items, 0));
+  // The open tab; null = all of them (also when the last reading no longer has it).
+  protected readonly open = computed(() => this.tabs().find((t) => t.name === this.tab()) ?? null);
+  protected readonly sums = computed(() => chips(this.saved()?.items ?? [], this.off(), (it) => this.icon(it)));
   protected readonly activeKind = computed(() => activeKind(this.kind(), this.sums()));
   protected readonly exTotal = computed(() => this.sums().total * (this.saved()?.exPerDiv ?? 0));
 
+  private readonly values = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
+
   protected readonly delta = computed(() => {
-    const h = this.saved()?.history ?? [];
+    const h = this.values();
     if (h.length < 2) return null;
     const last = h[h.length - 1];
     const prev = h[h.length - 2];
-    return { div: last.div - prev.div, at: prev.at };
+    // Rounded as shown, so a tiny change is not a coloured "-0.0".
+    return { div: Math.round((last.div - prev.div) * 10) / 10 || 0, at: prev.at };
   });
 
-  protected readonly spark = computed(() => sparkPoints((this.saved()?.history ?? []).map((p) => p.div)));
+  protected readonly chart = computed(() => {
+    const h = this.values();
+    const points = sparkPoints(h.map((p) => p.div));
+    if (!points) return null;
+    return { points, lastY: (Number(points.slice(points.lastIndexOf(',') + 1)) / CHART_H) * 100, from: h[0].at, to: h[h.length - 1].at };
+  });
 
   protected readonly rows = computed(() => {
-    const off = new Set(this.off());
     const q = this.query().trim().toLowerCase();
-    const k = this.activeKind();
-    const all = (this.saved()?.items ?? []).filter((it) => !off.has(it.tab) && (this.showUnpriced() || k === UNPRICED || it.price != null) && (!k || kindGroup(it) === k) && (!q || this.label(it).toLowerCase().includes(q) || it.tab.toLowerCase().includes(q)));
-    return all.sort((a, b) => itemTotal(b) - itemTotal(a) || (a.price == null ? 1 : 0) - (b.price == null ? 1 : 0) || a.name.localeCompare(b.name)).slice(0, MAX_ROWS);
+    const tab = this.open()?.name ?? '';
+    const all = visibleItems(this.saved()?.items ?? [], this.off(), { tab, kind: this.activeKind(), showUnpriced: this.showUnpriced() });
+    return all.filter((it) => !q || this.label(it).toLowerCase().includes(q) || (!tab && it.tab.toLowerCase().includes(q))).slice(0, MAX_ROWS);
   });
 
   protected readonly bar = computed(() => {
@@ -93,6 +111,10 @@ export class PatrimonyComponent {
       }
       this.progress.set(p);
       this.reading.set(true);
+    });
+    // A tab that is gone must not open by itself if a later reading brings it back.
+    effect(() => {
+      if (this.saved() && this.tab() && !this.open()) this.tab.set('');
     });
     effect(() => this.scheduleClock(this.state()?.readyAt ?? 0));
     inject(DestroyRef).onDestroy(() => {
@@ -163,9 +185,12 @@ export class PatrimonyComponent {
     return r.error;
   }
 
-  protected async toggleTab(name: string): Promise<void> {
+  protected async toggleTab(name: string, eye: HTMLElement): Promise<void> {
     const s = this.state();
     if (!s?.saved) return;
+    // The row moves to the other group and drops the focus. Only the keyboard follows it: with the mouse the list would jump.
+    const byKeyboard = eye.matches(':focus-visible');
+    if (document.activeElement === eye) afterNextRender(() => eye.focus({ preventScroll: !byKeyboard }), { injector: this.injector });
     const off = new Set(s.saved.off);
     if (off.has(name)) off.delete(name);
     else off.add(name);
@@ -208,8 +233,25 @@ export class PatrimonyComponent {
     }
   }
 
+  protected pickTab(name: string): void {
+    this.tab.set(name);
+    this.kind.set('');
+    this.list()?.nativeElement.scrollTo({ top: 0 });
+  }
+
+  protected countText(n: number): string {
+    return n === 1 ? this.i18n.t('pat.tab.one') : this.i18n.t('pat.tab.items', { n });
+  }
+
+  protected topTip(t: TabRow): string {
+    return t.top ? this.i18n.t('pat.tab.top', { name: this.game.gameName(t.top) }) : '';
+  }
+
   protected pickKind(id: string): void {
-    this.kind.set(this.activeKind() === id ? '' : id);
+    const next = this.activeKind() === id ? '' : id;
+    // Types filter all the tabs together, so an open tab closes.
+    this.pickTab('');
+    this.kind.set(next);
   }
 
   protected label(it: PatrimonyItem): string {
@@ -240,12 +282,12 @@ export class PatrimonyComponent {
   }
 
   // Under 1 Divine the unit price reads better in Exalted.
-  protected unit(it: PatrimonyItem): string {
-    if (it.price == null) return this.i18n.t('pat.noPrice');
+  protected unit(it: PatrimonyItem): { value: string; cur: string; icon: string } | null {
+    if (it.price == null) return null;
     const ex = this.saved()?.exPerDiv ?? 0;
-    if (it.price >= 1 || !ex) return `${this.num(it.price, it.price >= 10 ? 0 : 1)} div`;
+    if (it.price >= 1 || !ex) return { value: this.num(it.price, it.price >= 10 ? 0 : 1), cur: 'div', icon: 'icons/ninja/currency-divine.png' };
     const v = it.price * ex;
-    return `${this.num(v, v >= 10 ? 0 : 1)} ex`;
+    return { value: this.num(v, v >= 10 ? 0 : 1), cur: 'ex', icon: 'icons/ninja/currency-exalted.png' };
   }
 
   protected when(at: number): string {

@@ -1616,6 +1616,14 @@ export interface PatrimonyItem {
   unique: boolean;
 }
 
+export interface PatrimonyPoint {
+  at: number;
+  // Total of the checked tabs at that time, in Divine.
+  div: number;
+  // Value of every tab, unchecked ones included; missing in old points.
+  tabs?: [string, number][];
+}
+
 export interface PatrimonySaved {
   league: string;
   account: string;
@@ -1631,8 +1639,8 @@ export interface PatrimonySaved {
   items: PatrimonyItem[];
   // Unchecked tabs (left out of the value).
   off: string[];
-  // One point per update, oldest first (value of the checked tabs in Divine).
-  history: { at: number; div: number }[];
+  // One point per update, oldest first.
+  history: PatrimonyPoint[];
 }
 
 export interface PatrimonyProgress {

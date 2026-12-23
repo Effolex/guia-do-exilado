@@ -69,7 +69,7 @@
         <div class="blk rise" style="--i: 4">
           <span class="k"><app-icon name="bag" [size]="15" /> {{ 'camp.vendor' | t }}</span>
           <span class="v">
-            {{ 'camp.vendorFavs' | t: { n: favCount() } }}
+            {{ (favCount() === 1 ? 'camp.vendorFavs.one' : 'camp.vendorFavs') | t: { n: favCount() } }}
             · <button class="link" (click)="openRegex()">{{ 'camp.openWith' | t: { key: cfg.config().hotkeys.regexMenu || 'F6' } }} →</button>
           </span>
         </div>

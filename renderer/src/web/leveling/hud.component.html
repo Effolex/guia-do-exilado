@@ -64,7 +64,7 @@
     @if (s.vendorTip; as v) {
       <div class="vendor-tip">
         <app-icon name="bag" [size]="17" [stroke]="1.8" />
-        <span>{{ 'hud.vendorTip' | t: { n: v.count } }}</span>
+        <span>{{ (v.count === 1 ? 'hud.vendorTip.one' : 'hud.vendorTip') | t: { n: v.count } }}</span>
         @if (v.key) {
           <kbd>{{ v.key }}</kbd>
         }
