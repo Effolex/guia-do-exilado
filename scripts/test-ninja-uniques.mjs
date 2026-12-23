@@ -72,5 +72,58 @@ await test('categoria desconhecida não pede nada', async () => {
   assert.equal(t.urls.length, 0);
 });
 
-console.log(errors ? `${errors} de ${checked} testes falharam.` : `únicos do poe.ninja: ${checked} testes OK`);
+// Real numbers of 2026-12-23: Standard is quoted in Exalted.
+const STANDARD = {
+  core: { primary: 'exalted', rates: { divine: 0.04745, chaos: 0.2368 } },
+  items: [{ id: 'exalted', name: 'Exalted Orb' }, { id: 'divine', name: 'Divine Orb' }, { id: 'chaos', name: 'Chaos Orb' }],
+  lines: [
+    { id: 'exalted', primaryValue: 1, volumePrimaryValue: 91.33 },
+    { id: 'chaos', primaryValue: 4.22 },
+    { id: 'divine', primaryValue: 21.08 },
+  ],
+};
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} != ${b}`);
+
+await test('liga cotada em exalted é convertida para divine', async () => {
+  const r = await client(STANDARD).ninja('Standard', 'Currency');
+  assert.equal(r.primary, 'divine');
+  near(r.lines.exalted.value, 0.04745);
+  near(r.lines.divine.value, 1);
+  near(r.lines.chaos.value, 0.2);
+  near(r.rates.exalted, 21.07);
+  near(r.rates.chaos, 4.99);
+  assert.equal(r.rates.divine, undefined);
+});
+
+await test('sem a cotação do divine não há preço, em vez de preço errado', async () => {
+  const r = await client({ ...STANDARD, core: { primary: 'exalted', rates: { chaos: 0.2368 } } }).ninja('Standard', 'Currency');
+  assert.deepEqual([r.rates, r.lines], [{}, {}]);
+});
+
+const NINJA_LEAGUES = { economyLeagues: [{ name: 'Conquerors of Wraeclast', indexed: true, hardcore: false }, { name: 'Standard', indexed: false, hardcore: false }] };
+const leagueClient = (trade, state) => {
+  const t = client(null);
+  t.log = () => {};
+  t.recentFailure = () => null;
+  t.failed = (_key, err) => err;
+  t.http = async (url) => {
+    if (!url.includes('index-state')) return trade;
+    if (!state) throw new Error('offline');
+    return state;
+  };
+  return t;
+};
+
+await test('lista de ligas vazia no site de trade usa a liga atual do poe.ninja, não Standard', async () => {
+  assert.equal((await leagueClient({ result: [] }, NINJA_LEAGUES).leagues()).suggested, 'Conquerors of Wraeclast');
+  await assert.rejects(() => leagueClient({ result: [] }, null).leagues());
+});
+
+await test('lista de ligas normal continua igual', async () => {
+  const trade = { result: [{ id: 'Standard' }, { id: 'Conquerors of Wraeclast' }] };
+  assert.equal((await leagueClient(trade, NINJA_LEAGUES).leagues()).suggested, 'Conquerors of Wraeclast');
+  assert.equal((await leagueClient(trade, null).leagues()).suggested, 'Conquerors of Wraeclast');
+});
+
+console.log(errors ? `${errors} de ${checked} testes falharam.` : `preços do poe.ninja: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

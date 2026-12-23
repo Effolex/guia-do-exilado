@@ -115,6 +115,21 @@ class RateGate {
   }
 }
 
+// poe.ninja quotes some leagues in another currency (Standard in Exalted); the whole app expects Divine.
+function inDivine(core, lines) {
+  const rates = core?.rates || {};
+  const primary = core?.primary || 'divine';
+  if (primary === 'divine') return { rates, primary, lines };
+  const div = rates.divine;
+  // Without the Divine rate there is no way to convert: no price is better than a wrong one.
+  if (!(typeof div === 'number' && Number.isFinite(div) && div > 0)) return { rates: {}, primary: 'divine', lines: {} };
+  const outRates = { [primary]: 1 / div };
+  for (const [id, v] of Object.entries(rates)) if (id !== 'divine') outRates[id] = v / div;
+  const outLines = {};
+  for (const [id, l] of Object.entries(lines)) outLines[id] = { ...l, value: l.value * div, volume: l.volume == null ? l.volume : l.volume * div };
+  return { rates: outRates, primary: 'divine', lines: outLines };
+}
+
 class TradeClient {
   constructor(log = () => {}) {
     this.log = log;
@@ -280,17 +295,22 @@ class TradeClient {
     const list = (j.result || []).map((l) => ({ id: l.id, text: l.text || l.id }));
     let suggested = '';
     try {
-      const cur = (st?.economyLeagues || []).find((l) => l.indexed && !l.hardcore && l.name !== 'Standard' && list.some((x) => x.id === l.name));
+      const cur = (st?.economyLeagues || []).find((l) => l.indexed && !l.hardcore && l.name !== 'Standard' && (!list.length || list.some((x) => x.id === l.name)));
       suggested = cur?.name || '';
     } catch {
       /* without poe.ninja, use the first item that is neither Standard nor Hardcore */
     }
-    if (!suggested) suggested = list.find((l) => !/^(HC |Hardcore|Standard|SSF)/i.test(l.id))?.id || list[0]?.id || 'Standard';
+    // The trade site sometimes answers an empty list: without poe.ninja either, an error is better than prices of the wrong league.
+    if (!list.length) {
+      this.log('liga: o site de trade mandou a lista vazia', { suggested });
+      if (!suggested) throw this.failed('leagues', new TradeError(tr('O site de trade não informou as ligas agora. Tente de novo em instantes.', 'The trade site did not send the leagues now. Try again in a moment.')));
+    }
+    if (!suggested) suggested = list.find((l) => !/^(HC |Hardcore|Standard|SSF)/i.test(l.id))?.id || list[0].id;
     const result = { list, suggested };
     if (list.length && st) {
       this.leagueList = result;
       this.leagueGuess = null;
-    } else if (list.length) {
+    } else {
       this.leagueGuess = { at: Date.now(), value: result };
     }
     return result;
@@ -504,13 +524,13 @@ class TradeClient {
         spark: Array.isArray(l.sparkline?.data) ? l.sparkline.data : [],
       };
     }
-    // Divine has no line of its own: it enters with value 1.
+    // The main currency may have no line of its own: it enters with value 1.
     const primary = j.core?.primary || 'divine';
     const pit = names.get(primary);
     if (pit && !lines[primary]) lines[primary] = { name: pit.name, value: 1, change: null, volume: null, detailsId: pit.detailsId || '', image: pit.image || '', spark: [] };
     const unpriced = {};
     for (const [id, it] of names) if (!lines[id]) unpriced[id] = { name: it.name || id, image: it.image || '' };
-    return { rates: j.core?.rates || {}, primary, lines, unpriced, at: Date.now() };
+    return { ...inDivine(j.core, lines), unpriced, at: Date.now() };
   }
 
   // Keyed by detailsId: the same unique shows once per base (e.g. its Runemastered version).
@@ -538,7 +558,7 @@ class TradeClient {
         spark: lastDays(l.sparkLine?.data),
       };
     }
-    return { rates: j.core?.rates || {}, primary: j.core?.primary || 'divine', lines, unpriced: {}, at: Date.now() };
+    return { ...inDivine(j.core, lines), unpriced: {}, at: Date.now() };
   }
 
   _entryWeight(entry) {
