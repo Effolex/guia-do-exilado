@@ -16,15 +16,15 @@ import {
 import { DataService } from '../background/data.service';
 import { plainText as fold } from '../background/plain-text';
 import { I18n } from '../i18n/i18n';
-import type { SelectOption } from '../ui/select.component';
 import { LootfilterNoticeService } from './lootfilter-notice.service';
 import { LootfilterIconsService } from './lootfilter-icons.service';
-import { FilterGroup, buildGroups, groupLabelKey } from './lootfilter-groups';
+import { FilterGroup, buildGroups, groupLabelKey, subLabelKey } from './lootfilter-groups';
+import { Words, tierDetails, tierWords } from './lootfilter-names';
 import { tierId, tierName } from './lootfilter-text';
 
-export const CHANGES = 'changes';
-export const HELP = 'help';
-export const AUTHOR = 'author';
+export type FilterScreen = 'adjust' | 'changes' | 'author' | 'help';
+export type TierShow = 'all' | 'shown' | 'hidden';
+
 const TOAST_MS = 5000;
 const MIN_QUERY = 2;
 const MAX_HITS = 80;
@@ -63,7 +63,10 @@ export class LootfilterState {
   readonly error = signal<LootfilterError | ''>('');
   readonly busy = signal(false);
   readonly loaded = signal(false);
+  readonly screen = signal<FilterScreen>('adjust');
+  // The open category.
   readonly open = signal('');
+  readonly show = signal<TierShow>('all');
   readonly query = signal('');
   readonly toast = signal('');
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -84,18 +87,6 @@ export class LootfilterState {
   private readonly byType = computed(() => {
     const map = new Map<string, LootfilterTier[]>();
     for (const g of this.groups()) for (const t of g.tiers) map.set(t.type, [...(map.get(t.type) ?? []), t]);
-    return map;
-  });
-
-  private readonly moveChoices = computed(() => {
-    const hides = this.i18n.t('lf.hidesTag');
-    const map = new Map<string, SelectOption[]>();
-    for (const g of this.groups())
-      for (const t of g.tiers)
-        map.set(
-          tierId(t),
-          this.moveTargets(t).map((d) => ({ value: tierId(d), label: `${tierName(d.type, d.tier)}${d.visibility === 'Hide' ? ' ' + hides : ''}` })),
-        );
     return map;
   });
 
@@ -136,22 +127,64 @@ export class LootfilterState {
   revealTier(tier: LootfilterTier): void {
     const group = this.groups().find((g) => g.tiers.some((t) => tierId(t) === tierId(tier)));
     if (!group) return;
+    this.query.set('');
+    this.show.set('all');
+    this.screen.set('adjust');
     this.open.set(group.id);
     this.reveal.set(tierId(tier));
   }
 
+  private readonly labels = computed(() => {
+    const words = (w: Words) => this.i18n.t(w.key, w.params);
+    const all = this.groups()
+      .flatMap((g) => g.tiers)
+      .map((t) => {
+        const w = tierWords(t);
+        return { id: tierId(t), code: t.tier, place: this.placeLabel(t.type), name: w ? words(w) : tierName(t.type, t.tier), detail: tierDetails(t).map(words) };
+      });
+    const repeated = (key: (l: (typeof all)[number]) => string) => {
+      const count = new Map<string, number>();
+      for (const l of all) count.set(key(l), (count.get(key(l)) ?? 0) + 1);
+      return (l: (typeof all)[number]) => (count.get(key(l)) ?? 0) > 1;
+    };
+    const sameName = repeated((l) => JSON.stringify([l.place, l.name]));
+    const sameRow = repeated((l) => JSON.stringify([l.place, l.name, l.detail]));
+    return new Map(
+      all.map((l) => {
+        // Rules equal in everything the app can say: only the code of the filter tells them apart.
+        const detail = (sameRow(l) ? [...l.detail, l.code] : l.detail).join(' · ');
+        return [l.id, { name: l.name, detail, full: sameName(l) && detail ? `${l.name} · ${detail}` : l.name }];
+      }),
+    );
+  });
+
+  nameOf(tier: LootfilterTier): string {
+    return this.labels().get(tierId(tier))?.name ?? tier.tier;
+  }
+
+  detailOf(tier: LootfilterTier): string {
+    return this.labels().get(tierId(tier))?.detail ?? '';
+  }
+
+  // With the detail when another tier of the same place has the same name.
+  fullNameOf(tier: LootfilterTier): string {
+    return this.labels().get(tierId(tier))?.full ?? tier.tier;
+  }
+
+  placeLabel(type: string): string {
+    const sub = subLabelKey(type);
+    return [groupLabelKey(type), sub].filter(Boolean).map((k) => this.i18n.t(k)).join(' › ');
+  }
+
+  // A tier the new version of the filter no longer has keeps its own name.
   tierLabel(type: string, tier: string): string {
-    return `${this.i18n.t(groupLabelKey(type))} › ${tierName(type, tier)}`;
+    const found = this.findTier(type, tier);
+    return `${this.placeLabel(type)} › ${found ? this.fullNameOf(found) : tierName(type, tier)}`;
   }
 
   // A tier without a list of names cannot take a base (adding one would narrow it).
   moveTargets(tier: LootfilterTier): LootfilterTier[] {
     return (this.byType().get(tier.type) ?? []).filter((t) => tierId(t) !== tierId(tier) && t.editable && t.bases.length > 0);
-  }
-
-  // The same array while the view does not change.
-  moveOptions(tier: LootfilterTier): SelectOption[] {
-    return this.moveChoices().get(tierId(tier)) ?? [];
   }
 
   setVisibility(tier: LootfilterTier, visibility: 'Show' | 'Hide'): Promise<boolean> {
@@ -398,6 +431,8 @@ export class LootfilterState {
       if (isError(status)) return this.fail(status);
       this.setStatus(status);
       this.open.set('');
+      this.query.set('');
+      this.screen.set('adjust');
       // Never the tiers of the previous filter under the name of the new one.
       this.view.set(null);
       await this.loadView();
@@ -446,7 +481,7 @@ export class LootfilterState {
     const view = await this.api.view();
     if (isError(view)) return this.fail(view);
     this.view.set(view);
-    if (!this.open()) this.open.set(buildGroups(view)[0]?.id ?? CHANGES);
+    if (!this.open()) this.open.set(buildGroups(view)[0]?.id ?? '');
   }
 
   private async refreshStatus(): Promise<void> {
