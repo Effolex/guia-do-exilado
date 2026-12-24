@@ -497,6 +497,8 @@ export interface SavedCampaign {
   // Level-ups seen with it.
   seen: number;
   at: number;
+  // Seen in a single session, already in maps: most likely a party member.
+  guest?: true;
 }
 
 export interface PersistedState {

@@ -746,5 +746,110 @@ test('fechar o app enquanto olha outro guarda o tempo de quem jogava', () => {
   assert.equal(time(s.app.state.get().characters.Ana), 1200);
 });
 
+// Ana in maps, with the campaign finished.
+function anaInMaps() {
+  const s = open({ saved: { guide: { stepId: 'a6-05', finished: true }, timer: { run: null, currentAct: 6, manualPause: false }, history: [] }, seed: 'Ana', history: ['Ana', 93, 'hideoutfelled'] });
+  s.app.login();
+  s.go('mapsteppe');
+  return s;
+}
+
+test('alguém que você carrega nos mapas aparece só naquela sessão', () => {
+  const s = anaInMaps();
+  for (let level = 70; level < 82; level++) s.app.level('Cliente', level);
+  assert.equal(s.who(), 'Cliente');
+  s.app.login();
+  assert.deepEqual([s.who(), s.app.log.character(), s.app.log.level(), s.names(), s.e.finished()], ['Ana', 'Ana', 93, ['Ana'], true]);
+});
+
+test('fechar o app com o visitante na tela: ao abrir volta o seu', () => {
+  const s = anaInMaps();
+  for (let level = 70; level < 75; level++) s.app.level('Cliente', level);
+  const again = open({ saved: lastSaved(), seed: 'Cliente' });
+  assert.deepEqual([again.who(), again.app.log.character(), again.names()], ['Ana', 'Ana', ['Ana']]);
+});
+
+test('personagem de mapas que volta a subir em outra sessão é seu e fica', () => {
+  const s = anaInMaps();
+  for (let level = 70; level < 75; level++) s.app.level('Bia', level);
+  s.app.login();
+  s.go('mapsteppe');
+  s.app.level('Bia', 75);
+  s.app.login();
+  assert.deepEqual([s.who(), s.names()], ['Bia', ['Ana', 'Bia']]);
+});
+
+test('muitos visitantes não tiram um personagem seu da lista', () => {
+  const s = anaInMaps();
+  playAs(s, 'Bia', 'g1_4', 9);
+  s.app.login();
+  for (let n = 0; n < 25; n++) {
+    s.go('mapsteppe', 'mapblossom');
+    s.app.level(`Cliente${n}`, 70);
+    s.app.level(`Cliente${n}`, 71);
+    s.app.login();
+  }
+  assert.deepEqual(s.names(), ['Ana', 'Bia']);
+});
+
+// Ana in Act 6, with a friend in maps level on screen.
+function guestOverAna() {
+  const s = open();
+  playAs(s, 'Ana', 'g6_1', 62);
+  s.app.login();
+  s.go('g6_1');
+  s.app.level('Amigo', 70);
+  s.app.level('Amigo', 71);
+  assert.equal(s.who(), 'Amigo');
+  return s;
+}
+
+test('escolher o seu com o visitante na tela: o que você joga depois fica guardado', () => {
+  const s = guestOverAna();
+  s.c.choose('Ana');
+  s.play(600);
+  s.app.level('Ana', 64);
+  const secs = s.secs();
+  assert.equal(lastSaved().unsure, false);
+  const again = open({ saved: lastSaved(), seed: 'Ana' });
+  assert.deepEqual([again.who(), again.secs() >= 600, secs >= 600], ['Ana', true, true]);
+  s.app.login();
+  playAs(s, 'Bia', 'g1_4', 9);
+  assert.deepEqual(s.names(), ['Ana', 'Bia']);
+});
+
+test('fechar o app sem voltar à seleção: o seu personagem de mapas é aprendido', () => {
+  const s = anaInMaps();
+  for (let level = 70; level < 74; level++) s.app.level('Bia', level);
+  const again = open({ saved: lastSaved(), seed: 'Bia' });
+  again.go('mapsteppe');
+  again.app.level('Bia', 74);
+  again.app.login();
+  assert.deepEqual([again.who(), again.names()], ['Bia', ['Ana', 'Bia']]);
+});
+
+test('visitante que sobe depois de você se escolher continua visitante', () => {
+  const s = anaInMaps();
+  for (let level = 70; level < 75; level++) s.app.level('Cliente', level);
+  clock.now += 1000;
+  s.c.choose('Ana');
+  s.app.level('Cliente', 75);
+  s.app.level('Cliente', 76);
+  s.app.login();
+  assert.deepEqual([s.who(), s.names()], ['Ana', ['Ana']]);
+});
+
+test('nome escrito em Configurações nunca é visitante', () => {
+  const config = defaultConfig();
+  config.log.character = '';
+  const s = open({ config, saved: { guide: { stepId: 'a6-05', finished: true }, timer: { run: null, currentAct: 6, manualPause: false }, history: [] }, seed: 'Ana', history: ['Ana', 93, 'hideoutfelled'] });
+  config.log.character = 'Bia';
+  s.app.login();
+  s.go('mapsteppe');
+  s.app.level('Bia', 90);
+  s.app.login();
+  assert.equal(s.who(), 'Bia');
+});
+
 console.log(errors ? `${errors} de ${checked} falharam` : `campanha por personagem: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

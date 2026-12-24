@@ -2,7 +2,7 @@
 import { ENDGAME_ACT } from './campaign-acts';
 
 // Maps have no act; no campaign area reaches this level.
-const MAP_LEVEL = 65;
+export const MAP_LEVEL = 65;
 
 export interface SessionArea {
   id: string;

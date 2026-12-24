@@ -4,7 +4,7 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import type { GuideProgress, LogAreaEvent, LogLevelEvent, SavedCampaign, TimerProgress } from '../background/models';
-import { type SessionArea, fitsCampaign } from './campaign-fit';
+import { MAP_LEVEL, type SessionArea, fitsCampaign } from './campaign-fit';
 import { GuideEngine } from './guide-engine.service';
 import { PersistedStateService } from './persisted-state.service';
 import { type PlayTime, TimerService } from './timer.service';
@@ -54,6 +54,8 @@ export class CampaignCharactersService {
   private parked: Parked | null = null;
   // Unknown and already past the first levels: maybe a party member.
   private doubtful = false;
+  // Who comes back at the next login, when the one on screen is a guest.
+  private home = '';
   private levels = 0;
   private areas: SessionArea[] = [];
   private opened = false;
@@ -65,7 +67,7 @@ export class CampaignCharactersService {
     const all = this.saved();
     const names = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
     const live = this.log.character() === owner;
-    return [...(owner ? [owner] : []), ...names.filter((n) => n !== owner)].slice(0, MAX_CHARACTERS).map((name) => ({
+    return [...(owner ? [owner] : []), ...names.filter((n) => n !== owner && (!all[n].guest || n === this.parked?.name))].slice(0, MAX_CHARACTERS).map((name) => ({
       name,
       className: (name === owner && live && this.log.className()) || all[name]?.className || '',
       level: (name === owner && live ? this.log.level() : null) ?? all[name]?.level ?? null,
@@ -80,7 +82,7 @@ export class CampaignCharactersService {
     const own = this.saved()[owner];
     if (owner && (!st.unsure || !own)) this.store();
     else if (own) this.restore(own);
-    if (owner && this.log.character() !== owner) this.log.show({ character: owner, className: own?.className ?? '', level: own?.level ?? null });
+    if (owner && this.log.character() !== owner) this.log.show({ character: owner, className: own?.className ?? '', level: own?.level ?? null }, false);
     this.log.rankOf = (name) => (this.saved()[name] ? this.saved()[name].seen + 1 : 0);
     this.log.ownLevel$.subscribe((ev) => this.onLevel(ev));
     this.log.login$.subscribe(() => this.onLogin());
@@ -106,6 +108,7 @@ export class CampaignCharactersService {
       this.parked = this.park(kept);
       if (kept) this.store();
     }
+    this.home = '';
     this.owner.set(name);
     this.freeze(!mine);
     this.guide.takeOver(c.guide, mine ? (c.level ?? 0) : null);
@@ -118,6 +121,7 @@ export class CampaignCharactersService {
   // Back to the one that was on screen before, with what was played meanwhile.
   private resume(p: Parked): void {
     const c = this.saved()[p.name];
+    this.home = '';
     this.freeze(false);
     this.owner.set(p.name);
     this.guide.takeOver(p.guide, this.areas.length > p.areas ? (c?.level ?? 0) : null);
@@ -130,8 +134,25 @@ export class CampaignCharactersService {
 
   private onLogin(): void {
     this.endSession();
+    if (this.home) this.goHome();
     this.beginSession(false);
     this.persist();
+  }
+
+  private goHome(): void {
+    const c = this.saved()[this.home];
+    this.owner.set(this.home);
+    this.home = '';
+    if (!c) return;
+    this.restore(c);
+    this.log.show({ character: this.owner(), className: c.className, level: c.level });
+  }
+
+  // Past the campaign there is nothing to follow, and most names seen for the first time are from the party.
+  private isGuest(ev: LogLevelEvent, old: SavedCampaign | undefined): boolean {
+    if (this.cfg.config().log.character?.trim()) return false;
+    const firstTime = !old || (!!old.guest && old.at > this.startedAt);
+    return firstTime && (ev.level >= MAP_LEVEL || (this.areas.at(-1)?.level ?? 0) >= MAP_LEVEL);
   }
 
   private onArea(ev: LogAreaEvent): void {
@@ -198,6 +219,7 @@ export class CampaignCharactersService {
     const recreated = !ev.initial && old?.level != null && ev.level < old.level;
     const c = recreated ? undefined : old;
     if (this.trust === 'look') this.store();
+    this.home = this.isGuest(ev, old) ? this.home || (this.saved()[from] ? from : '') : '';
     if (back) this.parked = null;
     else if (this.trust !== 'look') this.parked = from ? this.park(false) : null;
     // Two that level in the same session are never both the player's.
@@ -289,26 +311,32 @@ export class CampaignCharactersService {
   private store(): void {
     const name = this.owner();
     if (!name) return;
-    const old = this.saved()[name];
-    const live = this.log.character() === name;
-    const now: SavedCampaign = {
-      guide: this.guide.snapshot(),
-      timer: this.timer.snapshot(),
-      className: (live && this.log.className()) || old?.className || '',
-      level: (live ? this.log.level() : null) ?? old?.level ?? null,
-      seen: (old?.seen ?? 0) + this.levels,
-      at: Date.now(),
-    };
-    const all = Object.entries({ ...this.saved(), [name]: now }).sort(([, a], [, b]) => b.at - a.at);
+    const all = Object.entries({ ...this.saved(), [name]: this.copy() }).sort(([, a], [, b]) => Number(!!a.guest) - Number(!!b.guest) || b.at - a.at);
     this.saved.set(Object.fromEntries(all.slice(0, MAX_CHARACTERS)));
     this.levels = 0;
   }
 
+  // What is on screen, as it is saved.
+  private copy(): SavedCampaign {
+    const old = this.saved()[this.owner()];
+    const live = this.log.character() === this.owner();
+    return {
+      guide: this.guide.snapshot(),
+      timer: this.timer.snapshot(),
+      className: (live && this.log.className()) || old?.className || '',
+      level: (live ? this.log.level() : null) ?? old?.level ?? null,
+      seen: this.home ? 1 : (old?.seen ?? 0) + this.levels,
+      at: Date.now(),
+      ...(this.home && { guest: true as const }),
+    };
+  }
+
   private persist(now = true): void {
     this.state.update((s) => {
-      s.owner = this.owner();
-      s.unsure = !this.keeps();
-      s.characters = this.withParkedTime();
+      s.owner = this.home || this.owner();
+      s.unsure = !!this.home || !this.keeps();
+      // A guest is only in memory until the session ends; without the copy it would be new again after closing the app.
+      s.characters = this.home && this.trust === 'sure' ? { ...this.withParkedTime(), [this.owner()]: this.copy() } : this.withParkedTime();
     }, now);
   }
 }

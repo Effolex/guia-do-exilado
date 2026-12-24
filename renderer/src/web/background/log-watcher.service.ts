@@ -121,11 +121,12 @@ export class LogWatcherService {
     this.show(c);
   }
 
-  show(c: { character: string; className: string; level: number | null }): void {
+  // `now` = false: not a new choice, so what the log says since the last one still counts.
+  show(c: { character: string; className: string; level: number | null }, now = true): void {
     this.character.set(c.character);
     this.className.set(c.className);
     this.level.set(c.level);
-    this.shownAt = Date.now();
+    if (now) this.shownAt = Date.now();
     if (c.level != null) this.saveLevel({ character: c.character, className: c.className, level: c.level });
   }
 
