@@ -262,6 +262,8 @@ export interface PobTreeSpec {
   str?: number[];
   dex?: number[];
   int?: number[];
+  // Followed build: id of the tree it is compared with (null = none). Missing = the one before it.
+  baseId?: number | null;
 }
 
 export interface PobBuildData {
@@ -1079,6 +1081,8 @@ export interface FollowCardState {
   level: number | null;
   // Start level of each stage (null = unknown), same order as build.stages.
   starts: (number | null)[];
+  // The stage each one is compared with (-1 = none), same order as build.stages.
+  bases: number[];
   // Stage the character is at (level and act entered); missing in older states: worked out from the levels.
   here?: number;
 }

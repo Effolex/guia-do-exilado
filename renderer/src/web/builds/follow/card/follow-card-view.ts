@@ -59,10 +59,11 @@ export interface StageChange {
   addedNodes: number;
 }
 
-export function stageChange(stages: readonly FollowStage[], index: number): StageChange {
+// base = the stage it is compared with, worked out by the main window (-1 = none).
+export function stageChange(stages: readonly FollowStage[], index: number, base: number): StageChange {
   const cur = stages[index];
   if (!cur) return { added: new Set(), removed: [], addedNodes: 0 };
-  const diff = diffStages(index > 0 ? stages[index - 1] : null, cur);
+  const diff = diffStages(stages[base] ?? null, cur);
   return { added: new Set(diff.addedGems), removed: diff.removedGems, addedNodes: diff.addedNodes };
 }
 

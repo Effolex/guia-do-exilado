@@ -5,7 +5,7 @@ import { DataService } from '../../background/data.service';
 import { PobService } from '../../background/pob.service';
 import { LogWatcherService } from '../../background/log-watcher.service';
 import type { FollowBuild } from '../../background/models';
-import { actStarts, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStage, stageStart, type StageProgress } from './follow-stage';
+import { actStarts, areaAct, currentStageIndex, diffStages, enteredStage, nextStageStart, noticeGroups, previousStageIndex, stageStart, type StageProgress } from './follow-stage';
 
 // The followed build lives in the main window (the level only reaches it); the Alt+B card and the notice get what it publishes.
 // Its PoB, when it has one, joins the saved builds and is marked there as the followed one.
@@ -56,6 +56,8 @@ export class FollowService {
     computation: () => this.current(),
   });
   readonly starts = computed(() => (this.build()?.stages ?? []).map((s) => stageStart(s, this.acts())));
+  // The stage each one is compared with (-1 = none).
+  readonly bases = computed(() => (this.build()?.stages ?? []).map((_, i, list) => previousStageIndex(list, i, this.acts())));
 
   constructor() {
     effect(() => {
@@ -82,16 +84,18 @@ export class FollowService {
   private cardState(): FollowCardState {
     const b = this.build();
     const level = this.level();
-    if (!b) return { build: null, current: -1, level, starts: [] };
+    if (!b) return { build: null, current: -1, level, starts: [], bases: [] };
     const all = this.starts();
     const kept = b.stages.map((s, i) => ({ s, i })).filter(({ s }) => !s.skipped);
+    const stages = kept.map(({ s }) => s);
     const viewed = kept.findIndex(({ i }) => i === this.viewed());
     const here = kept.findIndex(({ i }) => i === this.current());
     return {
-      build: { ...b, stages: kept.map(({ s }) => s) },
+      build: { ...b, stages },
       current: viewed >= 0 ? viewed : here,
       level,
       starts: kept.map(({ i }) => all[i] ?? null),
+      bases: stages.map((_, i) => previousStageIndex(stages, i, this.acts())),
       here,
     };
   }
@@ -193,7 +197,7 @@ export class FollowService {
     const cur = this.current();
     if (!b || cur < 0) return false;
     const later = b.stages.findIndex((s, i) => i > cur && !s.skipped);
-    const idx = (previousStage(b.stages, cur) || later < 0) ? cur : later;
+    const idx = (this.bases()[cur] >= 0 || later < 0) ? cur : later;
     const level = this.starts()[idx] ?? this.level() ?? 1;
     setTimeout(() => bridge.follow.notify(this.noticeFor(b, idx, level)), TEST_DELAY_MS);
     return true;
@@ -244,7 +248,7 @@ export class FollowService {
 
   private noticeFor(b: FollowBuild, idx: number, level: number): FollowNotice {
     const cur = b.stages[idx];
-    const prev = previousStage(b.stages, idx);
+    const prev = b.stages[this.bases()[idx]] ?? null;
     const diff = diffStages(prev, cur);
     const gems = cur.groups.flatMap((g) => g.gems);
     const newSkill = gems.find((g) => !g.support && diff.addedGems.includes(g.name));

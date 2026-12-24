@@ -210,4 +210,7 @@ function publishedStage() {
   return Number.isInteger(followState.last?.current) ? followState.last.current : -1;
 }
 
-Object.assign(exports, { publishedStage, toggleFollow, closeFollow, isFollowOpen, isFollowPinned, resizeFollowWindow, registerFollowWindowIpc });
+// What the main window compares each stage with (Alt+T).
+const publishedBases = () => followState.last?.bases ?? [];
+
+Object.assign(exports, { publishedStage, publishedBases, toggleFollow, closeFollow, isFollowOpen, isFollowPinned, resizeFollowWindow, registerFollowWindowIpc });

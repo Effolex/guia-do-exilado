@@ -9,7 +9,7 @@ import { classArt } from '../ui/class-art';
 import { startsDrag } from '../ui/hold-drag';
 import { IconComponent } from '../ui/icon.component';
 import { keyLabel } from '../ui/key-label';
-import { ascendancyOf, classOf, diffSpecs, startIndex, stepIndex } from './tree-diff';
+import { ascendancyOf, baseSpec, classOf, diffSpecs, startIndex, stepIndex } from './tree-diff';
 import { ascendancyInNodes, ascendancyStartOf, buildScene, type Scene } from './tree-scene';
 import { paintScene, type Viewport } from './tree-paint';
 import { TREE_OPACITY_DEFAULT, TREE_OPACITY_MIN } from './tree-settings';
@@ -122,7 +122,7 @@ export class TreeOverlayComponent implements AfterViewInit, OnDestroy {
   private viewReady = false;
 
   private readonly spec = computed(() => this.specs()[this.index()] ?? null);
-  private readonly prevSpec = computed(() => (this.index() > 0 ? (this.specs()[this.index() - 1] ?? null) : null));
+  private readonly prevSpec = computed(() => baseSpec(this.specs(), this.index()));
 
   private readonly ascendancy = computed(() => {
     const t = this.tree();

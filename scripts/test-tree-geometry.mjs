@@ -60,6 +60,8 @@ same(diffMod.diffSpecs(specs[0].nodes, null), { added: [100, 200, 300], kept: []
 same(diffMod.diffSpecs(specs[0].nodes, specs[1].nodes), { added: [], kept: [100, 200, 300], removed: [400, 500] }, 'árvore 1 contra a 2');
 same(diffMod.diffSpecs([1, 2, 2, 3], [3, 4]), { added: [1, 2], kept: [3], removed: [4] }, 'repetidos contam uma vez');
 same(diffMod.startIndex(specs), 1, 'começa na árvore ativa');
+same([diffMod.baseSpec(specs, 0), diffMod.baseSpec(specs, 1)?.id], [null, specs[0].id], 'build do PoB: compara com a árvore anterior');
+same([[{ id: 1, baseId: null }, { id: 2, baseId: null }, { id: 3, baseId: 1 }]].map((l) => l.map((_, i) => diffMod.baseSpec(l, i)?.id ?? null))[0], [null, null, 1], 'build seguida: compara com a árvore indicada');
 same(diffMod.startIndex([{ title: '', active: false, nodes: [] }, { title: '', active: false, nodes: [] }]), 1, 'sem ativa: a última');
 same([diffMod.stepIndex(0, -1, 2), diffMod.stepIndex(0, 1, 2), diffMod.stepIndex(1, 1, 2), diffMod.stepIndex(0, 1, 0)], [0, 1, 1, 0], 'Q/E param nas pontas');
 same(['kept,kept', 'kept,added', 'added,added', 'kept,removed', 'removed,added'].map((p) => diffMod.edgeState(...p.split(','))), ['kept', 'added', 'added', 'removed', 'removed'], 'cor das linhas');

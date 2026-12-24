@@ -998,6 +998,7 @@ export const EN: Record<string, string> = {
   'follow.tree.tip.attr': 'Attribute picked: {attr}',
   'follow.notes.stage': 'Author notes',
   'follow.notes.build': 'About the build',
+  'follow.notes.cut': 'These notes are very long. Only the beginning is shown here.',
   'follow.head.noName': 'Unnamed build',
   'follow.head.level': 'You are level',
   'follow.head.imported': '{src} · imported on {date}',

@@ -9,9 +9,10 @@ import { GuideTocComponent } from './guide-toc.component';
 import { type Guide, type GuideBlock } from './guide-types';
 import { TWITCH_PATH, YOUTUBE_PATH } from '../ui/brand-paths';
 import { GuidesState, KEY, KEY2 } from './guides.state';
+import { DataService } from '../background/data.service';
 import { plainText } from '../background/plain-text';
 
-
+// Line breaks keep the parts apart: a name never runs into the next text.
 function blockText(b: GuideBlock): string {
   switch (b.t) {
     case 'p':
@@ -20,19 +21,19 @@ function blockText(b: GuideBlock): string {
       return b.text;
     case 'rarity':
     case 'cur':
-      return b.items.map((i) => i.name + ' ' + i.desc).join(' ');
+      return b.items.map((i) => i.name + '\n' + i.desc).join('\n');
     case 'flow':
-      return b.note + ' ' + b.curName;
+      return b.note + '\n' + b.curName;
     case 'table':
-      return [...b.head, ...b.rows.flat()].join(' ');
+      return [...b.head, ...b.rows.flat()].join('\n');
     case 'goto':
       return b.label;
     case 'code':
-      return b.label + ' ' + b.pattern + ' ' + (b.note ?? '');
+      return b.label + '\n' + b.pattern + '\n' + (b.note ?? '');
     case 'image':
-      return b.alt + ' ' + (b.caption ?? '');
+      return b.alt + '\n' + (b.caption ?? '');
     case 'video':
-      return b.title + ' ' + (b.meta ?? '') + ' ' + b.label;
+      return b.title + '\n' + (b.meta ?? '') + '\n' + b.label;
     default:
       return '';
   }
@@ -49,6 +50,7 @@ function blockText(b: GuideBlock): string {
 export class GuidesComponent {
   protected icons = inject(GuideIconsService);
   protected readonly state = inject(GuidesState);
+  private readonly game = inject(DataService);
 
   protected readonly youtubePath = YOUTUBE_PATH;
   protected readonly twitchPath = TWITCH_PATH;
@@ -68,7 +70,7 @@ export class GuidesComponent {
       new Map<string, string>(
         this.state.all().map((g) => [
           g.id,
-          plainText([g.title, g.desc, this.state.creator(g.creator)?.name ?? '', ...(g.about ?? []).map(blockText), ...g.chapters.map((c) => [c.title, c.intro ?? '', ...c.blocks.map(blockText)].join(' '))].join(' ')),
+          plainText(this.game.searchable([g.title, g.desc, this.state.creator(g.creator)?.name ?? '', ...(g.about ?? []).map(blockText), ...g.chapters.flatMap((c) => [c.title, c.intro ?? '', ...c.blocks.map(blockText)])].join('\n'))),
         ]),
       ),
   );
@@ -80,7 +82,7 @@ export class GuidesComponent {
     const who = this.state.creatorId();
     const view = this.state.view();
     const s = this.state.saved();
-    const idx = this.index();
+    const idx = words.length ? this.index() : null;
     const list = this.state.all().filter((g) => {
       if (cat !== 'all' && g.category !== cat) return false;
       if (lvl && g.level !== lvl) return false;
@@ -88,7 +90,7 @@ export class GuidesComponent {
       if (view === 'fav' && !s.fav.includes(g.id)) return false;
       if (view === 'later' && !s.later.includes(g.id)) return false;
       if (view === 'recent' && !s.recent.includes(g.id)) return false;
-      const text = idx.get(g.id) ?? '';
+      const text = idx?.get(g.id) ?? '';
       return words.every((w) => text.includes(w));
     });
     return view === 'recent' ? [...list].sort((a, b) => s.recent.indexOf(a.id) - s.recent.indexOf(b.id)) : list;

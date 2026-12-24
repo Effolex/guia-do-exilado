@@ -147,7 +147,7 @@ function tidy(text) {
 
 function joinNotes(parts) {
   const text = parts.filter(Boolean).join('\n\n');
-  return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS).trimEnd() + '…' : text;
+  return text.length > MAX_NOTES_CHARS ? text.slice(0, MAX_NOTES_CHARS - 1).trimEnd() + '…' : text;
 }
 
 Object.assign(exports, {

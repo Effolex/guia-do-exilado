@@ -56,6 +56,7 @@
     "test:pob-data": "node --no-warnings scripts/test-pob-build-data.mjs",
     "test:pob-discovery": "node --no-warnings scripts/test-pob-discovery-async.mjs",
     "test:gems": "node --no-warnings scripts/test-gems.mjs",
+    "test:game-text": "node --no-warnings scripts/test-game-text.mjs",
     "test:follow": "node --no-warnings scripts/test-follow.mjs",
     "test:follow-import": "node --no-warnings scripts/test-follow-import.mjs",
     "test:follow-art": "node --no-warnings scripts/test-follow-art.mjs",

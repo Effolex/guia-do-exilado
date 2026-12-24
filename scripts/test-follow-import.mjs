@@ -672,9 +672,21 @@ same(
   'Maxroll: resposta quebrada',
 );
 
+// --- long notes ---
+{
+  const { joinNotes } = require('../main/src/follow/import-common.cjs');
+  const { notesCut } = await import('../renderer/src/web/builds/follow/follow-stage.ts');
+  const kept = (text) => store.cleanBuild({ ...ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n' }), notes: text }).notes;
+  same([kept(joinNotes(['a'.repeat(9000)])), kept('b'.repeat(9000)), kept(joinNotes(['curta…']))].map(notesCut), [true, true, false], 'notas cortadas no limite são avisadas; curtas não');
+}
+
 // --- poe.ninja ---
 const pathfinder = ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n' });
 const st = pathfinder.stages[0];
+{
+  const { pobXmlOf } = require('../main/src/follow/pob-follow.cjs');
+  same([/<PathOfBuilding2?\b/.test(pobXmlOf(pathfinder)), pobXmlOf(pathfinder) === pobXmlOf(ninja.buildFromNinjaModel(fixture('ninja-character.json'), { id: 'n2' }))], [true, true], 'poe.ninja: o PoB do personagem vem junto e é igual quando nada mudou');
+}
 same(
   [
     pathfinder.className,
@@ -1041,6 +1053,21 @@ try {
     same(sameAsSaved(next).id, next.id, 'planner sem código no link: outra build não apaga a salva');
     same(sameAsSaved({ ...withUid, id: store.newId() }).id, withUid.id, 'planner com código: atualiza a mesma build');
     for (const b of [bare, withUid]) store.removeBuild(b.id);
+    // Only the last few builds are kept, but the saved builds list keeps them all.
+    const shared = require('../main/src/app/shared.cjs');
+    const { pobXmlOf, withPobXml } = require('../main/src/follow/pob-follow.cjs');
+    const url = 'https://pobb.in/abcDEF123';
+    const profile = (id, xmlPath, over = {}) => ({ id, name: 'Nome do jogador', sourceKind: 'code', sourceRef: url, xmlPath, ...over });
+    const linked = (id, over) => profile(id, path.join(tmp, `follow-${id}.xml`), over);
+    const importAgain = (profiles) => {
+      const kept = shared.config;
+      shared.config = { pob: { profiles } };
+      const res = sameAsSaved(withPobXml({ ...saved, id: 'nova', name: 'Do site', source: { kind: 'pobbin', url } }, '<PathOfBuilding2/>'));
+      shared.config = kept;
+      return [res.id, res.name, pobXmlOf(res)];
+    };
+    same(importAgain([linked('antiga1'), linked('antiga2'), linked('outra', { sourceRef: 'https://pobb.in/outra' })]), ['antiga2', 'Nome do jogador', '<PathOfBuilding2/>'], 'build salva que já saiu das últimas: usa a mesma (a mais nova das repetidas)');
+    same(importAgain([profile('character', path.join(tmp, 'follow-character.xml')), profile('minha', path.join(tmp, 'minha.xml'))]), ['nova', 'Do site', '<PathOfBuilding2/>'], 'personagem e PoB do jogador com o mesmo link: não são trocados');
   }
   same(
     [

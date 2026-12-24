@@ -24,6 +24,9 @@ function cleanTitle(title) {
 }
 
 const RE_ACT = /\b(?:acts?|atos?)\s*(\d)\b/;
+// The app counts the interludes as act 5.
+const RE_INTERLUDE = /\binterl(?:ude|udio)s?\b/;
+const INTERLUDE_ACT = 5;
 const RE_RANGE = /(?:^|[^\d])(\d{1,3})\s*(?:-|–|ao|a|to)\s*(\d{1,3})(?!\d)/;
 const RE_UP_TO = /\b(?:ate|up to|until|till)\s+(?:o\s+)?(?:level|lvl|lv|nivel|nv)?\.?\s*\d{1,3}\b/;
 const RE_LABELED = /\b(?:level|lvl|lv|nivel|nv)\.?\s*(\d{1,3})\b/;
@@ -43,7 +46,7 @@ function levelHints(title) {
   else if (RE_UP_TO.test(lv)) level = 1;
   else if (labeled) level = validLevel(Number(labeled[1]));
   else if (plus) level = validLevel(Number(plus[1]));
-  return { level, act: act ? Number(act[1]) : null };
+  return { level, act: act ? Number(act[1]) : RE_INTERLUDE.test(t) ? INTERLUDE_ACT : null };
 }
 
 // PoB, Mobalytics and Maxroll name the equipment slots differently.

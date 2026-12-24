@@ -43,6 +43,13 @@ export function startIndex(specs: readonly SpecLike[]): number {
   return i >= 0 ? i : Math.max(0, specs.length - 1);
 }
 
+// The tree a stage is compared with; a plain PoB build has no baseId and uses the one before.
+export function baseSpec<T extends { id: number; baseId?: number | null }>(specs: readonly T[], index: number): T | null {
+  const id = specs[index]?.baseId;
+  if (id === undefined) return specs[index - 1] ?? null;
+  return specs.find((s) => s.id === id) ?? null;
+}
+
 // Stops at the ends (no wrap).
 export function stepIndex(index: number, step: number, count: number): number {
   if (count <= 0) return 0;

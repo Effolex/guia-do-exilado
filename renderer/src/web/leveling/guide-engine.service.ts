@@ -142,6 +142,11 @@ export class GuideEngine {
     if (!initial && Date.now() - this.lastManual < MANUAL_GRACE_MS) return;
     const cur = this.current();
     if (!cur) return;
+    // A finished campaign only starts over for a new character: towns, Trials and old acts are visits from the endgame.
+    if (this.finished()) {
+      if (backward && areaId === this.steps()[0]?.area) this.setIndex(0, false);
+      return;
+    }
 
     // At the last step's destination or past its act (no guide yet, or endgame town): campaign over.
     const reached = this.data.actOf(areaId);

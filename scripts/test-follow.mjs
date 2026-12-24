@@ -35,7 +35,7 @@ const hints = {
   'Level 29-58+ (Act 3+)': { level: 29, act: 3 },
   'Act 1 {1}': { level: null, act: 1 },
   'Ato 3': { level: null, act: 3 },
-  'Interludes+ {5}': { level: null, act: null },
+  'Interludes+ {5}': { level: null, act: 5 },
   'Leaguestart Absolute Minimum Entry (lvl 70 ish)': { level: 70, act: null },
   'Besos-Maxing Step 1 [ ~500-600 Div ish ]': { level: null, act: null },
   'Medium Budget Step 2': { level: null, act: null },
@@ -197,7 +197,7 @@ same(stage.currentStageIndex([], 10, acts), -1, 'sem etapas');
 same(stage.nextStageStart(mob, 20, acts), 31, 'próxima etapa');
 same(stage.nextStageStart(mob, 70, acts), null, 'sem próxima etapa');
 const byAct = [mk('Act 1 {1}'), mk('Act 2 {2}'), mk('Act 3 {3}'), mk('Interludes+ {5}')];
-same([1, 12, 13, 27, 28, 60].map((lv) => stage.currentStageIndex(byAct, lv, acts)), [0, 0, 1, 1, 2, 2], 'etapa pelo ato');
+same([1, 12, 13, 27, 28, 48, 49, 60].map((lv) => stage.currentStageIndex(byAct, lv, acts)), [0, 0, 1, 1, 2, 2, 3, 3], 'etapa pelo ato');
 const typed = [mk('Act 1'), mk('Medium Budget', { userLevel: 70 })];
 same(stage.currentStageIndex(typed, 75, acts), 1, 'nível digitado pelo jogador vale');
 same(stage.enteredStage(mob, 14, 15, acts), 1, 'subir 14 → 15 entra na etapa 2');
@@ -236,6 +236,33 @@ const swap = [mk('Do 52 ao 58'), mk('59+'), mk('59+ Flameblast Swap (Opcional)')
 same(stage.currentStageIndex(swap, 60, acts), 1, 'mesmo nível: a etapa opcional não toma o lugar da principal');
 const seq = [mk('Campaign: Level 2: Clearfell'), mk('Campaign: Level 3: Defeat Devourer'), mk('Campaign: Level 3 to 5')];
 same(stage.currentStageIndex(seq, 4, acts), 2, 'mesmo nível em sequência: vale a última');
+
+// --- stages the creator listed out of order (titles of three library builds) ---
+same(['Interludes', 'Interlúdios', 'Interlude 1', 'Act 4 / Interludes', 'Interludes (Level 60)'].map((t) => model.levelHints(t)).map((h) => [h.level, h.act]), [[null, 5], [null, 5], [null, 5], [null, 4], [60, 5]], 'interlúdios = ato 5');
+const titles = (list) => list.map((t) => mk(t));
+const oil = titles(['Endgame (crit and CI)', 'Act 1 (before Rend)', 'Act 1 (Rend swap)', 'Act 2-3 (before oil barrage)', 'Act 3+ (oil barrage NO tier 4 support)', 'Act 4 (oil barrage Tier 4 supports)', 'Interludes', 'Weapon swap setup', 'Early maps']);
+const giga = titles(['Mirror Tier Investment', 'High Investment - Giga Bonk', 'Late Endgame Falling Thunder + Ailiths (Budget)', 'Act 1', 'Act 2', 'Act 3', 'Act 4 - Hollow Form Temp Swap', 'Interludes', 'Early Endgame - Ailiths Chimes', 'Mid Endgame - Chaos Inoculation Swap']);
+const tactician = titles(['Spear Stage 0', 'Stage 1', 'Stage 2', 'Stage 3', 'Stage 4', 'Act 1', 'Act 2', 'Act 3', 'Act 4', 'Act 5-6']);
+const walk = [{ level: 1, act: 1 }, { level: 16, act: 2 }, { level: 32, act: 3 }, { level: 45, act: 4 }, { level: 50, act: 5 }, { level: 58, act: 6 }, { level: 65, act: 9 }, { level: 92, act: 9 }];
+const walked = (list) => walk.map((p) => stage.currentStageIndex(list, p, acts));
+same(walked(oil), [1, 3, 4, 5, 6, 6, 8, 8], 'endgame no começo da lista: a etapa de mapas depois dos atos entra no endgame');
+same(walked(giga), [3, 4, 5, 6, 7, 7, 8, 8], 'endgame no começo da lista: "Early Endgame" entra no endgame');
+same(walked(tactician), [5, 6, 7, 8, 9, 9, 9, 9], 'títulos que não dizem endgame: fica na última etapa de ato');
+const endFirst = titles(['Endgame', 'Act 1', 'Act 2']);
+same(walked(endFirst).slice(-2), [0, 0], 'única etapa de endgame antes dos atos também entra no endgame');
+same([10, 40, 70].map((level) => stage.currentStageIndex(titles(['Endgame', 'Do 1 ao 30', 'Do 31 ao 59']), { level, act: level < 60 ? 2 : 9 }, acts)), [1, 2, 0], 'endgame antes de etapas de nível da campanha');
+same(stage.enteredStage(oil, { level: 64, act: 6 }, { level: 64, act: 9 }, acts), 8, 'entrar no endgame avisa mesmo fora de ordem');
+const base = (list, i) => { const at = stage.previousStageIndex(list, i, acts); return at < 0 ? null : at; };
+same(oil.map((_, i) => base(oil, i)), [null, null, 1, 1, 3, 4, 5, 6, 6], 'compara com a etapa anterior na progressão (ato 1 não tem)');
+same([3, 4, 6, 7, 8, 9].map((i) => base(giga, i)), [null, 3, 5, 6, 7, 8], '"Temp Swap" sozinha no ato 4 serve de base');
+same([0, 1, 5, 6].map((i) => base(tactician, i)), [null, 0, null, 5], 'ato 1 depois das etapas de endgame não tem anterior');
+const gemling = titles(['Do 52 ao 58', '59+', '59+ Flameblast Swap (Opcional)', 'Early Endgame (Grenades)', 'Mid Endgame (Grenades)']);
+same(gemling.map((_, i) => base(gemling, i)), [null, 0, 1, 1, 3], 'etapa opcional não serve de base');
+same(base(titles(['Level 10', 'Budget (Optional)', 'Rich']), 2), 0, 'sem posição: a de cima na lista que não é opcional');
+const typedEnd = gemling.map((x, i) => (i === 3 ? { ...x, userLevel: 68 } : x));
+same([66, 68].map((level) => stage.currentStageIndex(typedEnd, { level, act: 9 }, acts)), [1, 3], 'nível posto à mão no endgame não pula para a etapa seguinte');
+
+same([[1, 13], [13, 28], [59, 60], [59, 59], [60, null]].map(([a, b]) => stage.lastLevel(a, b)), [12, 27, null, null, null], 'a etapa acaba um nível antes da próxima');
 
 // --- what changed between stages ---
 const a = { ...mk('a'), groups: [{ label: '', enabled: true, gems: [{ name: 'Ice Shot', support: false, level: 1, gameId: '' }, { name: 'Pierce I', support: true, level: 1, gameId: '' }] }], tree: { version: '0_5', nodes: [1, 2] } };
@@ -279,7 +306,7 @@ ok(!followPob.pobPathAllowed('C:/outra/b.xml', [{ xmlPath: 'C:/x/b.xml' }], 'C:/
 const sk = [mob[0], { ...mob[1], skipped: true }, mob[2], mob[3]];
 same([20, 40].map((lv) => stage.currentStageIndex(sk, lv, acts)), [0, 2], 'etapa pulada nunca é a atual');
 same(stage.nextStageStart(sk, 10, acts), mob[2].level ?? stage.stageStart(mob[2], acts), 'próxima etapa ignora a pulada');
-same(stage.previousStage(sk, 2)?.id, mob[0].id, 'compara com a etapa antes da pulada');
+same(stage.previousStageIndex(sk, 2, acts), 0, 'compara com a etapa antes da pulada');
 same(stage.enteredStage(sk, 14, 15, acts), null, 'subir para uma etapa pulada não avisa');
 const skSets = followPob.toBuildData({ id: 'b', name: 'B', className: '', ascendancy: '', stages: sk }, 1, (n) => `Etapa ${n}`);
 same([skSets.skillSets.length, skSets.skillSets.findIndex((x) => x.active)], [3, 1], 'Caps sem a etapa pulada, na etapa do card');
@@ -321,6 +348,17 @@ same([view.nextStart(startsOf, 1), view.nextStart(startsOf, 4), view.nextStart(s
 same([view.stageProgress(15, 30, 15), view.stageProgress(15, 30, 22.5), view.stageProgress(15, 30, 40), view.stageProgress(15, null, 20)], [0, 0.5, 1, null], 'card: barra da etapa');
 same([view.gemColor('red'), view.gemColor('purple'), view.gemColor(undefined)], ['red', 'white', 'white'], 'card: cor da gema');
 
+{
+  const kept = gemling;
+  const bases = kept.map((_, i) => stage.previousStageIndex(kept, i, acts));
+  same(view.stageChange(kept, 3, bases[3]).removed, ['59+'], 'card: "Early Endgame" compara com a 59+, não com a opcional');
+  same(view.stageChange(kept, 0, bases[0]).removed, [], 'card: sem etapa anterior nada sai');
+  const treed = kept.map((x, i) => (i === 1 ? x : { ...x, tree: { version: '', nodes: [i] } }));
+  const specs = followPob.toBuildData({ id: 'b', name: 'B', className: '', ascendancy: '', stages: treed }, 3, (n) => `Etapa ${n}`, bases).treeSpecs;
+  same(specs.map((t) => [t.id, t.baseId]), [[1, null], [3, 1], [4, 1], [5, 4]], 'Alt+T: compara com a árvore da etapa anterior; etapa sem árvore usa a de antes dela');
+  same(followPob.toBuildData({ id: 'b', name: 'B', className: '', ascendancy: '', stages: treed }, 3, String).treeSpecs.every((t) => t.baseId === undefined), true, 'Alt+T: sem dado da janela principal, a árvore anterior');
+}
+
 // --- what the main window sends to the card and the notice ---
 const payloads = require('../main/src/follow/follow-payloads.cjs');
 const clean = payloads.cleanFollowNotice({ level: '22', fromLevel: null, toLevel: '', addedNodes: -3, addedGems: ['A', 5], groups: [null, { skill: 'X', isNew: 'yes', supports: 'no' }], buildName: 'x'.repeat(500) });
@@ -329,7 +367,7 @@ same([payloads.cleanFollowNotice(null), payloads.cleanFollowNotice({ level: null
 same(payloads.cleanFollowNotice({ level: 30, fromLevel: 29.6, toLevel: 44 }).toLevel, 44, 'aviso: faixa de níveis');
 const many = Array.from({ length: payloads.MAX_STAGES + 1 }, () => ({}));
 same(
-  [{ build: null, starts: [] }, { build: { stages: [] }, starts: [] }, { build: { stages: many }, starts: [] }, { build: null }, null, { build: 'x', starts: [] }].map(payloads.validCardState),
+  [{ build: null, starts: [], bases: [] }, { build: { stages: [] }, starts: [], bases: [] }, { build: { stages: many }, starts: [], bases: [] }, { build: null }, null, { build: 'x', starts: [], bases: [] }].map(payloads.validCardState),
   [true, true, false, false, false, false],
   'card: estado aceito só quando faz sentido',
 );

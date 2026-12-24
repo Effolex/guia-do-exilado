@@ -12,7 +12,6 @@ import { FollowImportStore } from './follow-import.store';
 import { FollowNotesComponent } from './follow-notes.component';
 import { FollowStagesComponent } from './follow-stages.component';
 import { FollowSwapDialogComponent } from './follow-swap-dialog.component';
-import { previousStage } from './follow-stage';
 import { FollowTreeComponent } from './follow-tree.component';
 import { SavedBuildsComponent } from './saved-builds.component';
 import { FollowService } from './follow.service';
@@ -46,7 +45,7 @@ export class FollowPageComponent {
   // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);
-  protected readonly prev = computed(() => previousStage(this.build()?.stages ?? [], this.selected()));
+  protected readonly prev = computed(() => this.build()?.stages[this.follow.bases()[this.selected()]] ?? null);
   protected readonly stageTitle = computed(() => this.stage()?.title.trim() || this.i18n.t('follow.stage.n', { n: this.selected() + 1 }));
   protected readonly hasGems = computed(() => !!this.stage()?.groups.some((g) => g.gems.length));
   protected readonly hasTree = computed(() => !!this.stage()?.tree?.nodes.length);

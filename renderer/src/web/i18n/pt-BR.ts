@@ -994,6 +994,7 @@ export const PT_BR: Record<string, string> = {
   'follow.tree.tip.attr': 'Atributo escolhido: {attr}',
   'follow.notes.stage': 'Notas do autor',
   'follow.notes.build': 'Sobre a build',
+  'follow.notes.cut': 'As notas são muito longas. Aqui aparece só o começo.',
   'follow.head.noName': 'Build sem nome',
   'follow.head.level': 'Você está no nível',
   'follow.head.imported': '{src} · importada em {date}',

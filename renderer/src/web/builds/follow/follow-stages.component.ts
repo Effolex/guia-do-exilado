@@ -3,7 +3,7 @@ import type { FollowStage } from '../../../../../ipc/models';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { FollowGemData } from './card/follow-gem-data';
-import { diffStages, previousStage } from './follow-stage';
+import { diffStages, lastLevel } from './follow-stage';
 
 const MAX_LEVEL = 100;
 
@@ -83,6 +83,8 @@ export class FollowStagesComponent {
   private readonly gems = inject(FollowGemData);
   readonly stages = input.required<readonly FollowStage[]>();
   readonly starts = input.required<readonly (number | null)[]>();
+  // The stage each one is compared with (-1 = none).
+  readonly bases = input.required<readonly number[]>();
   readonly current = input(-1);
   readonly selected = input(0);
   readonly level = input<number | null>(null);
@@ -96,17 +98,19 @@ export class FollowStagesComponent {
   protected readonly views = computed<StageView[]>(() => {
     const list = this.stages();
     const starts = this.starts();
+    const bases = this.bases();
     const lv = this.level();
     return list.map((s, i) => {
       const start = starts[i] ?? null;
+      const prev = list[bases[i]] ?? null;
       return {
         id: s.id,
         title: s.title.trim(),
         start,
         user: s.userLevel,
         range: this.range(start, this.nextStart(list, starts, i)),
-        summary: this.summary(previousStage(list, i), s),
-        icon: this.icon(previousStage(list, i), s),
+        summary: this.summary(prev, s),
+        icon: this.icon(prev, s),
         done: !s.skipped && lv != null && start != null && start <= lv && i !== this.current(),
         skipped: !!s.skipped,
       };
@@ -140,7 +144,8 @@ export class FollowStagesComponent {
 
   private range(start: number | null, next: number | null): string {
     if (start == null) return '';
-    return next != null ? this.i18n.t('follow.stage.range', { a: start, b: next }) : this.i18n.t('follow.stage.level', { n: start });
+    const last = lastLevel(start, next);
+    return last != null ? this.i18n.t('follow.stage.range', { a: start, b: last }) : this.i18n.t('follow.stage.level', { n: start });
   }
 
   // The skill that arrives in the stage, else its first one.

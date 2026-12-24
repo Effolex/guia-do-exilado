@@ -90,13 +90,15 @@ app-hud-medal {
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 20px;
+  min-height: 20px;
   margin-bottom: 3px;
   font-size: 15px;
 }
 .where {
   @include hud.area;
   flex: 1;
+  // Long names take a second line instead of being cut.
+  white-space: normal;
 }
 .lvl {
   flex: none;
@@ -165,9 +167,7 @@ app-hud-medal {
 .opt-text,
 .dest-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .opt-rw {
   flex: none;

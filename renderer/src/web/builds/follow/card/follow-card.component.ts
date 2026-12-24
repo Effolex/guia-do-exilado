@@ -110,7 +110,8 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
     const next = nextStart(this.starts(), this.index());
     return next == null ? null : next - 1;
   });
-  private readonly change = computed(() => stageChange(this.stages(), this.index()));
+  private readonly base = computed(() => this.state()?.bases[this.index()] ?? -1);
+  private readonly change = computed(() => stageChange(this.stages(), this.index(), this.base()));
   protected readonly removed = computed(() => this.change().removed.map((n) => this.gems.name(n)));
 
   protected readonly groups = computed<GroupView[]>(() => {
@@ -144,7 +145,7 @@ export class FollowCardComponent implements AfterViewInit, OnDestroy {
 
   protected readonly points = computed(() => {
     const tree = this.stage()?.tree;
-    return tree ? { added: this.change().addedNodes, total: tree.nodes.length, first: this.index() === 0 } : null;
+    return tree ? { added: this.change().addedNodes, total: tree.nodes.length, first: this.base() < 0 } : null;
   });
 
   protected readonly items = computed(() => (this.stage()?.items ?? []).slice(0, MAX_ITEMS));

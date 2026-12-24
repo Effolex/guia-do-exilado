@@ -441,7 +441,7 @@ export type QuestVerb = 'use' | 'give' | 'take' | 'place' | 'sacrifice';
 
 export interface HudQuestItem {
   name: string;
-  icon: string;
+  icon?: string;
   verb: QuestVerb;
 }
 
