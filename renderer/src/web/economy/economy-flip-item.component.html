@@ -39,7 +39,7 @@
 @if (it) {
   <h4>{{ 'eco2.flip.week' | t }}</h4>
   @if (series().length) {
-    <app-eco-chart [series]="series()" [volumes]="it.sv.slice(-series().length)" [change]="it.c7" [hoursPerPoint]="12" [format]="axis()" />
+    <app-eco-chart [series]="series()" [volumes]="it.sv.slice(-series().length)" [change]="it.c7" [hoursPerPoint]="12" [format]="format" />
   } @else {
     <p class="muted small">{{ 'eco2.noChart' | t }}</p>
   }

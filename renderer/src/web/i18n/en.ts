@@ -80,7 +80,7 @@ export const EN: Record<string, string> = {
   'eco2.flip.week': '7-day price',
   'eco2.flip.withItem': 'Loops with this item',
   'eco2.flip.none': 'No margin with this volume in the last hour.',
-  'eco2.flip.hits': 'Had a margin in {n} of the last {of} hours',
+  'eco2.flip.hits': 'Had a margin in {n} of the {of} hours measured in the last day',
   'eco2.flip.loops': 'Loops',
   'eco2.flip.noLoops': 'No loop with a gain in the last hour.',
   'eco2.flip.trend': 'Trend',

@@ -148,6 +148,18 @@ export function priceIn(pEx: number, divEx: number | null, id = ''): { value: nu
   return { value: pEx / divEx, unit: 'div' };
 }
 
+// The item in the currency its price is shown in. Old blocks use the Divine of their own time: today's rate would bend the whole line.
+export function inShownCurrency(it: EcoItem, divine: EcoItem | undefined): EcoItem {
+  if (!divine || priceIn(it.p, divine.p, it.id).unit === 'ex') return it;
+  const against = (c: number | null, d: number | null): number | null => (c === null || d === null || d <= -1 ? null : (1 + c) / (1 + d) - 1);
+  let rate = divine.s.find((v) => !!v) ?? divine.p;
+  const s = it.s.map((v, i) => {
+    rate = divine.s[i] || rate;
+    return v === null ? null : v / rate;
+  });
+  return { ...it, s, c24: against(it.c24, divine.c24), c7: against(it.c7, divine.c7), c30: against(it.c30, divine.c30) };
+}
+
 // Lower case without accents, so "mjolner" finds Mjölner and "essencia" finds Essência.
 export const fold = (s: string): string =>
   s
@@ -156,7 +168,14 @@ export const fold = (s: string): string =>
     .toLowerCase()
     .trim();
 
-const nameHit = (q: string, names: readonly string[]): boolean => !q || names.some((n) => fold(n).includes(q));
+// q = already folded.
+export const nameHit = (q: string, names: readonly string[]): boolean => !q || names.some((n) => fold(n).includes(q));
+
+// Prices table: name and base (uniques), in English and in the game language.
+export function filterRows<T extends { name: string; base?: string }>(rows: readonly T[], text: string, alias: (name: string) => string): T[] {
+  const q = fold(text);
+  return rows.filter((r) => nameHit(q, [r.name, alias(r.name), ...(r.base ? [r.base, alias(r.base)] : [])]));
+}
 
 // alias = the name in the game language, so the search finds what the table shows.
 export function filterItems<T extends { n: string; c: string }>(items: readonly T[], f: { cat: string; text: string }, alias: (name: string) => string = (n) => n): T[] {
@@ -314,7 +333,8 @@ export function priceChart(series: readonly (number | null)[], volumes: readonly
   const hi = Math.max(...known);
   const pad = (hi - lo || Math.abs(hi) * 0.05 || 1) * 0.15;
   const top = hi + pad;
-  const range = hi - lo + 2 * pad;
+  // A price never goes below zero, so neither does the scale.
+  const range = top - (lo >= 0 ? Math.max(0, lo - pad) : lo - pad);
   const x = (i: number): number => (i / (days.length - 1)) * 100;
   const y = (v: number): number => ((top - v) / range) * 100;
   const pts = days.flatMap((v, i) => (v === null ? [] : [{ x: x(i), y: y(v) }]));

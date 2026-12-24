@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
-import { gapPath } from './economy-history';
+import { filterRows, gapPath } from './economy-history';
 import { EconomyState, Row, SortKey } from './economy.state';
 
 @Component({
@@ -13,12 +12,11 @@ import { EconomyState, Row, SortKey } from './economy.state';
   styleUrls: ['./shared.scss', './economy-table.component.scss'],
 })
 export class EconomyTableComponent {
-  private game = inject(DataService);
   private i18n = inject(I18n);
   protected readonly state = inject(EconomyState);
 
   protected readonly rows = computed(() => {
-    const q = this.state.filter().trim().toLowerCase();
+    const q = this.state.filter().trim();
     const all = this.state.data();
     let list: Row[];
     if (q) {
@@ -28,7 +26,7 @@ export class EconomyTableComponent {
     } else {
       list = all[this.state.view()] ?? [];
     }
-    list = list.filter((r) => !q || r.name.toLowerCase().includes(q) || this.game.gameName(r.name).toLowerCase().includes(q) || !!r.base?.toLowerCase().includes(q));
+    list = filterRows(list, q, (n) => this.state.nm(n));
     const key = this.state.sortKey();
     const dir = this.state.sortDesc() ? -1 : 1;
     return [...list].sort((a, b) => {

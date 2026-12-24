@@ -3,10 +3,10 @@ import { bridge } from '../background/bridge';
 import { IconsService } from '../background/icons.service';
 import { ConfigService } from '../background/config.service';
 import type { CraftClassData, CraftIndex, CraftItem, Omen } from './craft-types';
+import { MaterialInfo, readPrices, withoutPrices } from './craft-prices';
 import { ninjaImage } from '../ui/ninja-image';
 
 const CACHE_KEY = 'gde.craft.prices.v1';
-const CACHE_MS = 6 * 60 * 60 * 1000;
 const MAX_RETRY_S = 15;
 
 // Kept here to survive tab switches (the component is recreated on each visit).
@@ -20,12 +20,6 @@ export interface CraftSession {
   omens: Omen[];
   keepOmens: boolean;
   repeat: number;
-}
-
-export interface MaterialInfo {
-  icon: string;
-  // null = no quote.
-  ex: number | null;
 }
 
 // Without network, craft works with no icons and no prices.
@@ -43,6 +37,8 @@ export class CraftDataService {
   private readonly classes = new Map<string, Promise<CraftClassData>>();
   readonly pricesLoading = signal(false);
   readonly exPerDivine = signal(0);
+  // League of the prices in `info`.
+  private pricesLeague = '';
 
   private readonly icons = inject(IconsService);
   private readonly cfg = inject(ConfigService);
@@ -50,15 +46,18 @@ export class CraftDataService {
   constructor() {
     void this.icons.load().then(() => this.localReady.update((n) => n + 1));
     // Icons and prices from last time: they show instantly (the update arrives right after).
-    try {
-      const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as { at: number; info: Record<string, MaterialInfo>; ex: number } | null;
-      if (c && Date.now() - c.at < CACHE_MS) {
-        this.info.set(c.info);
-        this.exPerDivine.set(c.ex);
-      }
-    } catch {
-      /* no cache */
-    }
+    const c = readPrices(localStorage.getItem(CACHE_KEY), Date.now());
+    if (!c) return;
+    this.info.set(c.info);
+    this.exPerDivine.set(c.ex);
+    this.pricesLeague = c.league;
+  }
+
+  private useLeague(league: string): void {
+    if (league === this.pricesLeague) return;
+    this.pricesLeague = league;
+    this.info.set(withoutPrices(this.info()));
+    this.exPerDivine.set(0);
   }
 
   async loadIndex(): Promise<void> {
@@ -114,11 +113,14 @@ export class CraftDataService {
 
   private async fetchPrices(): Promise<void> {
     try {
-      const l = await bridge.price.leagues();
-      if (!l.ok) return;
       // The league picked in Settings, like the price check and the runes overlay.
       const wanted = this.cfg.config().price.league;
+      // Before the network: offline, the prices of the other league must go too.
+      if (wanted) this.useLeague(wanted);
+      const l = await bridge.price.leagues();
+      if (!l.ok) return;
       const league = wanted && l.data.list.some((x) => x.id === wanted) ? wanted : l.data.suggested;
+      this.useLeague(league);
       const out: Record<string, MaterialInfo> = { ...this.info() };
       const load = async (kind: string): Promise<number | null> => {
         try {
@@ -148,7 +150,7 @@ export class CraftDataService {
       // With a category still missing, the cache is not saved: the next visit asks again instead of waiting 6 h.
       if (missing) return;
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), info: out, ex: this.exPerDivine() }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), league, info: out, ex: this.exPerDivine() }));
       } catch {
         /* no space left */
       }

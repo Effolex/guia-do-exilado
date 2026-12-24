@@ -33,7 +33,7 @@ export class EconomyRatesComponent {
   protected readonly picked = signal('');
 
   protected readonly rows = computed(() => {
-    const list = filterItems(this.h.summary()?.items ?? [], { cat: this.h.searchingRates() ? '' : this.h.rateCat(), text: this.h.rateText() }, (n) => this.eco.nm(n));
+    const list = filterItems(this.h.items(), { cat: this.h.searchingRates() ? '' : this.h.rateCat(), text: this.h.rateText() }, (n) => this.eco.nm(n));
     return sortRows(list, this.sortKey(), this.sortDesc());
   });
 
@@ -53,7 +53,7 @@ export class EconomyRatesComponent {
       series,
       volumes,
       change: week ? it.c7 : it.c30,
-      format: this.h.axis(it.p, it.id),
+      format: (v: number) => this.eco.fmt(v),
       lo: Math.min(...known),
       hi: Math.max(...known),
       avgVol: traded.reduce((sum, v) => sum + v, 0) / Math.max(1, traded.length),

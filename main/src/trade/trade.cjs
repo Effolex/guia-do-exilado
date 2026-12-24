@@ -8,6 +8,7 @@ const tradeAuth = require('./trade-auth.cjs');
 const checkWindow = require('./trade-check-window.cjs');
 
 const site = require('./trade-site.cjs');
+const { pricesInDivine } = require('./ninja-divine.cjs');
 
 const API = site.API;
 const { siteDataFull, siteDataLang } = site;
@@ -53,6 +54,8 @@ class TradeError extends Error {
 }
 
 const siteDown = (extra = {}) => new TradeError(tr('O site de trade parece estar fora do ar ou em manutenção. Tente de novo em alguns minutos.', 'The trade site seems to be down or under maintenance. Try again in a few minutes.'), extra);
+const offline = (host, err) =>
+  new TradeError(host === 'poe.ninja' ? tr('Sem conexão com o poe.ninja.', 'No connection to poe.ninja.') : tr('Sem conexão com o site de trade.', 'No connection to the trade site.'), { network: true, detail: String(err && err.message) });
 const cancelled = () => new TradeError(tr('Leitura cancelada.', 'Reading cancelled.'), { code: 'cancelled' });
 
 // A wait that ends early when the reading is cancelled.
@@ -278,7 +281,7 @@ class TradeClient {
       });
     } catch (err) {
       if (signal?.aborted) throw cancelled();
-      throw new TradeError(tr('Sem conexão com o site de trade.', 'No connection to the trade site.'), { network: true, detail: String(err && err.message) });
+      throw offline(host, err);
     }
     this.log('preço: pedido', { path: new URL(url).pathname.slice(0, 40), ms: Date.now() - t0, status: res.status, signed });
     if (g) g.sync(res.headers);
@@ -293,7 +296,7 @@ class TradeClient {
       text = await res.text();
     } catch (err) {
       if (signal?.aborted) throw cancelled();
-      throw new TradeError(tr('Sem conexão com o site de trade.', 'No connection to the trade site.'), { network: true, detail: String(err && err.message) });
+      throw offline(host, err);
     }
     let json = null;
     try {
@@ -589,13 +592,22 @@ class TradeClient {
         spark: Array.isArray(l.sparkline?.data) ? l.sparkline.data : [],
       };
     }
-    // Divine has no line of its own: it enters with value 1.
+    // The main currency may have no line of its own: it enters with value 1.
     const primary = j.core?.primary || 'divine';
     const pit = names.get(primary);
     if (pit && !lines[primary]) lines[primary] = { name: pit.name, value: 1, change: null, volume: null, detailsId: pit.detailsId || '', image: pit.image || '', spark: [] };
+    const own = type === 'Currency' ? { change: lines.divine?.change ?? null, spark: lines.divine?.spark ?? [] } : await this.divineMove(league, primary);
+    const priced = pricesInDivine(j.core, lines, own);
     const unpriced = {};
-    for (const [id, it] of names) if (!lines[id]) unpriced[id] = { name: it.name || id, image: it.image || '' };
-    return { rates: j.core?.rates || {}, primary, lines, unpriced, at: Date.now() };
+    for (const [id, it] of names) if (!priced.lines[id]) unpriced[id] = { name: it.name || id, image: it.image || '' };
+    return { ...priced, primary: 'divine', unpriced, divineMove: own, at: Date.now() };
+  }
+
+  // Only the Currency page has the Divine's line; needed when the league is not quoted in Divine.
+  async divineMove(league, primary) {
+    if (primary === 'divine') return null;
+    const page = await this.ninja(league, 'Currency', false, { watch: false }).catch(() => null);
+    return page?.divineMove ?? null;
   }
 
   // Keyed by detailsId: the same unique shows once per base (e.g. its Runemastered version).
@@ -623,7 +635,8 @@ class TradeClient {
         spark: lastDays(l.sparkLine?.data),
       };
     }
-    return { rates: j.core?.rates || {}, primary: j.core?.primary || 'divine', lines, unpriced: {}, at: Date.now() };
+    const primary = j.core?.primary || 'divine';
+    return { ...pricesInDivine(j.core, lines, await this.divineMove(league, primary)), primary: 'divine', unpriced: {}, at: Date.now() };
   }
 }
 

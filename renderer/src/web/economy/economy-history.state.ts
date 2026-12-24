@@ -3,8 +3,9 @@ import { bridge } from '../background/bridge';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
+import { PriceDataService } from '../price-check/trade/price-data.service';
 import { ninjaImage } from '../ui/ninja-image';
-import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, isStale, pctText, priceIn } from './economy-history';
+import { DIVINE_ID, EcoItem, EcoSummary, LeagueStartData, dataTimeText, inShownCurrency, isStale, pctText, priceIn } from './economy-history';
 import { currencyPicture } from './economy-trade';
 import { EconomyState, RefreshResult } from './economy.state';
 
@@ -18,6 +19,7 @@ export class EconomyHistoryState {
   private game = inject(DataService);
   private icons = inject(IconsService);
   private i18n = inject(I18n);
+  private siteData = inject(PriceDataService);
 
   readonly summary = signal<EcoSummary | null>(null);
   readonly loaded = signal(false);
@@ -31,6 +33,10 @@ export class EconomyHistoryState {
   private inFlightFor = '';
   private again = false;
 
+  // Pictures poe.ninja does not have: lineage gems from the app, the rest from the trade site's lists already in memory.
+  private readonly gemIcons = signal<Record<string, string>>({});
+  private picturesAsked = false;
+
   readonly leagueStart = signal<LeagueStartData | null>(null);
   readonly leagueStartFailed = signal(false);
 
@@ -39,11 +45,25 @@ export class EconomyHistoryState {
   readonly rateText = signal('');
   readonly searchingRates = computed(() => this.rateText().trim().length > 0);
 
-  readonly byId = computed(() => new Map((this.summary()?.items ?? []).map((i) => [i.id, i])));
+  private readonly divine = computed(() => this.summary()?.items.find((i) => i.id === DIVINE_ID));
   // One Divine rate for the whole tab: the Divine row's own price (older files wrote a different hour in `div`).
-  readonly divEx = computed(() => this.byId().get(DIVINE_ID)?.p || this.summary()?.div || null);
+  readonly divEx = computed(() => this.divine()?.p || this.summary()?.div || null);
+  // Series and changes in the currency each price is shown in; `p` stays in Exalted.
+  readonly items = computed(() => (this.summary()?.items ?? []).map((i) => inShownCurrency(i, this.divine())));
+  readonly byId = computed(() => new Map(this.items().map((i) => [i.id, i])));
+
+  private loadPictures(): void {
+    if (this.picturesAsked) return;
+    this.picturesAsked = true;
+    void this.siteData.load().catch(() => undefined);
+    void fetch('data/gem-icons.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { names?: Record<string, string> } | null) => this.gemIcons.set(j?.names ?? {}))
+      .catch(() => undefined);
+  }
 
   async load(force = false): Promise<void> {
+    this.loadPictures();
     const league = this.eco.league();
     // A league change during a download loads the new league as soon as the old one finishes.
     if (this.busy()) {
@@ -97,6 +117,7 @@ export class EconomyHistoryState {
   }
 
   async loadLeagueStart(): Promise<void> {
+    this.loadPictures();
     if (this.leagueStart()) return;
     try {
       await this.icons.load();
@@ -110,7 +131,9 @@ export class EconomyHistoryState {
   }
 
   icon(name: string, img = ''): string {
-    return this.icons.get(name) || ninjaImage(img);
+    const known = this.icons.get(name) || ninjaImage(img) || this.gemIcons()[name.toLowerCase()];
+    if (known || !this.siteData.loaded()) return known ?? '';
+    return this.siteData.currency(name)?.image ?? '';
   }
 
   itemIcon(id: string): string {
@@ -133,10 +156,9 @@ export class EconomyHistoryState {
     return { text: this.eco.fmt(p.value), icon: this.icons.get(name), alt: this.game.gameName(name) };
   }
 
-  // Every label of a chart in the currency of today's price.
-  axis(pEx: number, id: string): (v: number) => string {
-    const rate = priceIn(pEx, this.divEx(), id).unit === 'div' ? (this.divEx() ?? 1) : 1;
-    return (v) => this.eco.fmt(v / rate);
+  // A value taken from the item's own series.
+  past(v: number, it: EcoItem): { text: string; icon: string; alt: string } {
+    return { ...this.price(it.p, it.id), text: this.eco.fmt(v) };
   }
 
   pct(v: number | null): string {

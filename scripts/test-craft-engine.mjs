@@ -415,3 +415,19 @@ console.log('ok (runas presas)');
   assert.ok(E.addManual(a.item, other, rnd, 'normal').ok);
   console.log('ok (um profanado só, também na mão)');
 }
+
+// Prices belong to one league: a saved copy without it is ignored, and another league keeps only the pictures.
+{
+  const { readPrices, withoutPrices } = await import('../renderer/src/web/craft/craft-prices.ts');
+  const now = 10 * 60 * 60 * 1000;
+  const info = { 'orb of annulment': { icon: 'a.png', ex: 115.7 } };
+  const saved = { at: now - 1000, league: 'Conquerors of Wraeclast', ex: 300, info };
+  assert.deepEqual(readPrices(JSON.stringify(saved), now), saved);
+  assert.equal(readPrices(JSON.stringify({ ...saved, league: undefined }), now), null);
+  assert.equal(readPrices(JSON.stringify({ ...saved, at: now - 7 * 60 * 60 * 1000 }), now), null);
+  assert.equal(readPrices('{', now), null);
+  assert.equal(readPrices(null, now), null);
+  assert.deepEqual(withoutPrices(info), { 'orb of annulment': { icon: 'a.png', ex: null } });
+  assert.equal(info['orb of annulment'].ex, 115.7);
+  console.log('ok (preços do craft presos à liga)');
+}

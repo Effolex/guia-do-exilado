@@ -11,7 +11,7 @@ import { EconomyAmountComponent } from './economy-amount.component';
 import { fold, movers, pctText } from './economy-history';
 import { EconomyItemComponent } from './economy-item.component';
 import { EconomySearchBoxComponent } from './economy-search-box.component';
-import { TradeSearch, amountText, baseSearch, exchangeUrl, onExchange, parseAmount, searchUrl, typeSearch, uniqueSearch } from './economy-trade';
+import { TradeSearch, amountText, baseSearch, exchangeUrl, onExchange, parseAmount, searchUrl, siteBase, typeSearch, uniqueSearch } from './economy-trade';
 
 const MAX_SUGGESTIONS = 8;
 const MIN_CHARS = 2;
@@ -139,6 +139,10 @@ export class EconomyBynameComponent implements OnInit {
     return !!p.row?.base;
   }
 
+  private uniqueQuery(p: Pick): TradeSearch {
+    return uniqueSearch(p.name, siteBase(p.name, p.base, this.siteData.loaded() ? this.siteData.uniquesOf(p.base) : null));
+  }
+
   // Exchange items open on the exchange page; uniques and bases on the item search.
   // The item search carries English names, which the Portuguese site refuses, so only the exchange page follows the game language.
   protected openTrade(p: Pick): void {
@@ -148,7 +152,7 @@ export class EconomyBynameComponent implements OnInit {
       const url = onExchange(id, kind, this.siteData.exchangeIds()) ? tradeSiteUrl(exchangeUrl(league, id), this.game.namesMode()) : searchUrl(league, typeSearch(p.name));
       return void bridge.files.openExternal(url);
     }
-    const url = this.isUnique(p) ? searchUrl(league, uniqueSearch(p.name, p.base)) : searchUrl(league, baseSearch(p.base));
+    const url = this.isUnique(p) ? searchUrl(league, this.uniqueQuery(p)) : searchUrl(league, baseSearch(p.base));
     void bridge.files.openExternal(url);
   }
 
@@ -166,7 +170,7 @@ export class EconomyBynameComponent implements OnInit {
     if (this.watchBusy()) return;
     const amount = parseAmount(this.watchMax(), this.i18n.locale());
     if (!(amount > 0)) return this.watchMsg.set({ text: this.i18n.t('live.badPrice'), bad: true });
-    const q: TradeSearch = this.isUnique(p) ? uniqueSearch(p.name, p.base) : baseSearch(p.base);
+    const q: TradeSearch = this.isUnique(p) ? this.uniqueQuery(p) : baseSearch(p.base);
     const filters = q.query['filters'] as Record<string, { filters: Record<string, unknown> }>;
     filters['trade_filters'] = { filters: { price: { option: this.watchCur(), max: amount } } };
     this.watchBusy.set(true);

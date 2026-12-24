@@ -69,8 +69,8 @@
       </div>
       @if (chart(); as c) {
         <app-eco-chart class="chart" [series]="c.series" [volumes]="c.volumes" [change]="c.change" [hoursPerPoint]="12" [format]="c.format" />
-        @let lo = h.price(c.lo, d.id);
-        @let hi = h.price(c.hi, d.id);
+        @let lo = h.past(c.lo, d);
+        @let hi = h.past(c.hi, d);
         <div class="stats small">
           <div>
             {{ 'eco2.low' | t: { d: chartSpan() } }}: <b><app-eco-amount [text]="lo.text" [src]="lo.icon" [name]="lo.alt" /></b>
