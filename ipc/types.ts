@@ -789,7 +789,8 @@ export interface ExiladoBridge {
   isElectron: boolean;
   config: {
     get(): Promise<Partial<AppConfig> | null>;
-    set(cfg: AppConfig): Promise<boolean>;
+    // base: the config the change was made from, so a change another window saved meanwhile stays.
+    set(cfg: AppConfig, base?: AppConfig): Promise<boolean>;
     onChanged(cb: (cfg: Partial<AppConfig>) => void): Unsub;
   };
   state: { get(): Promise<PersistedState | null>; set(data: PersistedState): Promise<boolean> };
@@ -1393,7 +1394,7 @@ export interface CastlesCardState {
   status: CastlesStatus;
   counts: Record<CastleFaction, number>;
   account: string;
-  mine: { index: number; faction: CastleFaction; underAttack: boolean }[];
+  mine: { index: number; faction: CastleFaction; underAttack: boolean; safe: boolean }[];
 }
 
 // --- slot: treq --- (trade requests read from the Client.txt: card #/trade-requests-card)

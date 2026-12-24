@@ -15,7 +15,9 @@ function readWithRetry(file) {
 }
 
 class JsonStore {
-  constructor(dir, name, onProblem) {
+  // objectOnly: a file holding null or a list counts as damaged too.
+  constructor(dir, name, onProblem, { objectOnly = false } = {}) {
+    this.objectOnly = objectOnly;
     this.file = path.join(dir, name + '.json');
     this.backup = path.join(dir, name + '.bak.json');
     this.onProblem = onProblem || (() => {});
@@ -33,12 +35,11 @@ class JsonStore {
     }
     try {
       // Notepad saves UTF-8 with a BOM, which JSON.parse rejects.
-      return JSON.parse(text.replace(/^\uFEFF/, ''));
+      return this.parse(text);
     } catch {
       // Keeps the damaged file for the player (or for support) and falls back to the last good copy.
-      const aside = this.file.replace(/\.json$/, `.corrupt-${Date.now()}.json`);
       try {
-        fs.renameSync(this.file, aside);
+        fs.renameSync(this.file, this.asideName());
       } catch {
         /* the copy aside is a courtesy: the backup below still protects the data */
       }
@@ -50,9 +51,42 @@ class JsonStore {
 
   readBackup() {
     try {
-      return JSON.parse(fs.readFileSync(this.backup, 'utf8').replace(/^\uFEFF/, ''));
+      return this.parse(fs.readFileSync(this.backup, 'utf8'));
     } catch {
       return null;
+    }
+  }
+
+  parse(text) {
+    const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+    if (this.objectOnly && (!data || typeof data !== 'object' || Array.isArray(data))) throw new Error('not an object');
+    return data;
+  }
+
+  asideName() {
+    return this.file.replace(/\.json$/, `.corrupt-${Date.now()}.json`);
+  }
+
+  isMissing() {
+    return !fs.existsSync(this.file);
+  }
+
+  // Copies the file as it is to the side; false when that failed.
+  keepCopy() {
+    try {
+      if (fs.existsSync(this.file)) fs.copyFileSync(this.file, this.asideName());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Saving the same text again would replace the older copy with this one.
+  isSaved(text) {
+    try {
+      return fs.readFileSync(this.file, 'utf8') === text;
+    } catch {
+      return false;
     }
   }
 
@@ -60,7 +94,9 @@ class JsonStore {
   write(data) {
     const tmp = this.file + '.tmp';
     try {
-      fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+      const text = JSON.stringify(data, null, 2);
+      if (this.isSaved(text)) return true;
+      fs.writeFileSync(tmp, text, 'utf8');
       // The previous version becomes the backup; it is only replaced by a file that was written completely.
       try {
         if (fs.existsSync(this.file)) fs.copyFileSync(this.file, this.backup);

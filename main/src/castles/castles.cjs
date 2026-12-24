@@ -8,8 +8,8 @@ const FACTIONS = ['Ezomyte', 'Maraketh', 'Karui'];
 const EVENT_KINDS = ['captured', 'lost', 'attacked'];
 const LEAGUE_RE = /^[\w .'()-]{1,80}$/;
 const WAR_LEAGUE_RE = /Conquerors of Wraeclast/i;
-// Used when the trade site's league list is not available (the HC name is a guess).
-const FALLBACK_LEAGUES = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'SSF Conquerors of Wraeclast', 'HC SSF Conquerors of Wraeclast'];
+// The trade site never lists the SSF ones.
+const WAR_LEAGUES = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'SSF Conquerors of Wraeclast', 'HC SSF Conquerors of Wraeclast'];
 const AUTO_MIN_MS = 5 * 60 * 1000;
 const MANUAL_MIN_MS = 60 * 1000;
 const NO_WAR_MS = 30 * 60 * 1000;
@@ -435,9 +435,9 @@ class CastlesWatcher {
   async checkLeagues(candidates) {
     if (this.leaguesChecked || this.stopped) return this.leagues;
     const found = (candidates || []).map(cleanLeague).filter((n) => n && WAR_LEAGUE_RE.test(n));
-    // With no list from the trade site the names are a guess: ask again on the next visit.
+    // With no list from the trade site a later league would be missing: ask again on the next visit.
     this.leaguesChecked = found.length > 0;
-    const names = [...new Set(found.length ? found : FALLBACK_LEAGUES)].slice(0, MAX_CANDIDATES);
+    const names = [...new Set([...found, ...WAR_LEAGUES])].slice(0, MAX_CANDIDATES);
     for (const name of names) {
       const s = this.snap(name);
       if (!s.checkedAt || this.now() - s.checkedAt >= AUTO_MIN_MS) await this.check(name);

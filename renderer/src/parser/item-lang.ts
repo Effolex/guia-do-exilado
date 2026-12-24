@@ -318,7 +318,7 @@ function translateHeader(raw: string): string {
   const m = /^\{\s*(.*?)\s*(?:"([^"]+)")?\s*(?:\((?:Nível|Nivel|Categoria|Tier|Rank)\s*:\s*(\d+)\))?\s*(?:—\s*(.+?))?\s*\}$/i.exec(line);
   if (!m) return line;
   const words = m[1].toLowerCase();
-  const origin = /profan/.test(words) ? 'Desecrated' : /rompid|fratur/.test(words) ? 'Fractured' : /cri(ou|ado)|mestre/.test(words) ? 'Crafted' : /ess[êe]ncia/.test(words) ? 'Essence' : /corromp/.test(words) ? 'Corrupted' : '';
+  const origin = /rompid|fratur/.test(words) ? 'Fractured' : /profan/.test(words) ? 'Desecrated' : /cri(ou|ado)|mestre/.test(words) ? 'Crafted' : /ess[êe]ncia/.test(words) ? 'Essence' : /corromp/.test(words) ? 'Corrupted' : '';
   const kind = /prefixo/.test(words) ? 'Prefix Modifier' : /sufixo/.test(words) ? 'Suffix Modifier' : /impl[íi]cito/.test(words) ? 'Implicit Modifier' : /[úu]nico/.test(words) ? 'Unique Modifier' : /runa/.test(words) ? 'Rune Modifier' : /melhoria/.test(words) ? 'Enchant Modifier' : 'Modifier';
   const name = m[2] ? ` "${m[2]}"` : '';
   const tier = m[3] ? ` (Tier: ${m[3]})` : '';
@@ -327,7 +327,8 @@ function translateHeader(raw: string): string {
 }
 
 const WEAPON_CLASS = /^Item Class: (Bows|Crossbows|Spears|Flails|Daggers|Claws|Quarterstaves|Talismans|Traps|Quivers|(One|Two) Hand (Maces|Swords|Axes))$/;
-const leadingSign = (text: string): string => /^[ㅤ\s]*([+-])/.exec(text)?.[1] ?? '';
+// The sign of the first signed number: it may come mid-sentence ("Jogadores têm -36% de...").
+const signOf = (text: string): string => /(?:^|[ㅤ\s])([+-])(?=[\d#])/.exec(text)?.[1] ?? '';
 const WEAPON_LEECH = /^Leeches #% of Physical Damage as /;
 
 function translateModLine(line: string, d: PtDicts, weapon = false): string {
@@ -353,8 +354,8 @@ function translateModLine(line: string, d: PtDicts, weapon = false): string {
   // The same Portuguese text is one mod on weapons and another on rings and gloves.
   const onWeapon = weapon ? found.filter((c) => WEAPON_LEECH.test(c.en)) : [];
   // "+5%" and "-5%" are "more" and "less" in English: the text with the same sign goes first.
-  const sign = leadingSign(text);
-  const sameSign = (c: StatCand) => Number(!!sign && leadingSign(c.pt) === sign);
+  const sign = signOf(text);
+  const sameSign = (c: StatCand) => Number(!!sign && signOf(c.pt) === sign);
   const cands = [...(onWeapon.length ? onWeapon : found)].sort((a, b) => sameSign(b) - sameSign(a));
   let filled = '';
   for (const c of cands) {
@@ -362,7 +363,7 @@ function translateModLine(line: string, d: PtDicts, weapon = false): string {
     if (!m) continue;
     // "-#" in Portuguese has an inverted meaning ("-7% de dano" = "7% less Damage"): the number goes in without the sign.
     const inverted = /-#/.test(c.pt);
-    if (sign === '+' && leadingSign(c.pt) === '-') continue;
+    if (sign === '+' && signOf(c.pt) === '-') continue;
     let i = 1;
     filled = c.en.replace(/\+?#/g, () => {
       const t = m[i++];

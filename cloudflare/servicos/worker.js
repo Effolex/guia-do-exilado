@@ -84,8 +84,9 @@ const RE = {
   snowflake: /^\d{17,20}$/,
 };
 // Same list as main/src/services/services-model.cjs.
+// "T15.Me passa" is two sentences: an everyday word with a capital after the dot is not an address.
 const LINK_RE =
-  /https?:|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun)(?![\p{L}\p{N}])/iu;
+  /https?:|www\.|discord\s*\.\s*(?:gg|com|io)|bit\s*\.\s*ly|(?<![\p{L}\p{N}])t\s*\.\s*me(?![\p{L}\p{N}])|@(?:everyone|here)\b|\p{L}[\p{L}\p{N}_-]*\.(?!(?-i:Me|To|Us|De|Top|Live|Online|Link|Shop|Store|Click|Fun)(?![\p{L}\p{N}/]))(?:com|net|org|gg|io|ly|me|br|xyz|co|app|shop|store|site|link|tv|info|ru|cn|top|live|online|club|dev|us|uk|to|cc|biz|gl|ws|sh|pw|click|icu|vip|fun|pro|ai|de)(?![\p{L}\p{N}])/iu;
 // Zero-width and bidi marks too: they can hide a link inside a title.
 const CONTROL_RE = /[\p{Cc}\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu;
 const enc = new TextEncoder();

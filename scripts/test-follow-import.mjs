@@ -1067,6 +1067,8 @@ try {
       return [res.id, res.name, pobXmlOf(res)];
     };
     same(importAgain([linked('antiga1'), linked('antiga2'), linked('outra', { sourceRef: 'https://pobb.in/outra' })]), ['antiga2', 'Nome do jogador', '<PathOfBuilding2/>'], 'build salva que já saiu das últimas: usa a mesma (a mais nova das repetidas)');
+    fs.writeFileSync(path.join(tmp, 'follow-mudada.xml'), '<PathOfBuilding2>meu</PathOfBuilding2>');
+    same(importAgain([linked('mudada')])[0], 'nova', 'build salva mudada no PoB2: a importada entra como outra');
     same(importAgain([profile('character', path.join(tmp, 'follow-character.xml')), profile('minha', path.join(tmp, 'minha.xml'))]), ['nova', 'Do site', '<PathOfBuilding2/>'], 'personagem e PoB do jogador com o mesmo link: não são trocados');
   }
   same(

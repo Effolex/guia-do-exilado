@@ -1,5 +1,5 @@
 // Usage: npm run test:hotkeys
-const { assignHotkey, assignHotkeys, hotkeyGroup, swappedActions } = await import('../renderer/src/web/ui/hotkey-swap.ts');
+const { assignHotkey, assignHotkeys, hotkeyGroup, movedActions, swappedActions } = await import('../renderer/src/web/ui/hotkey-swap.ts');
 
 let errors = 0;
 let checked = 0;
@@ -34,6 +34,13 @@ same(swappedActions({ priceCheck: 'Ctrl+D', next: '' }, 'next', 'Ctrl+D'), [{ id
 same(swappedActions(keys, 'passiveTree', 'Alt+B'), [{ id: 'followBuild', key: 'Alt+T' }], 'aviso: a outra ação ganhou a tecla antiga');
 same(swappedActions(keys, 'passiveTree', 'Alt+K'), [], 'tecla livre: nenhum aviso');
 same(swappedActions(keys, 'passiveTree', 'Alt+T'), [], 'mesma tecla: nenhum aviso');
+{
+  // Regression: restoring a key another action was using left that action with no key and no warning.
+  const now = { hideout: '', macroMenu: 'F5', next: 'F2' };
+  same(movedActions(now, assignHotkeys(now, [['hideout', 'F5']]), ['hideout']), [{ id: 'macroMenu', key: '' }], 'restaurar: avisa quem ficou sem tecla');
+  const pair = { treePrev: 'A', treeNext: 'Q' };
+  same(movedActions(pair, assignHotkeys(pair, [['treePrev', 'Q'], ['treeNext', 'E']]), ['treePrev', 'treeNext']), [], 'restaurar o par: a própria linha não vira aviso');
+}
 same([hotkeyGroup('passiveTree'), hotkeyGroup('treeZoomIn'), hotkeyGroup('gemSetPrev')], ['global', 'tree', 'gem'], 'grupos');
 
 console.log(errors ? `\n${errors} de ${checked} conferências falharam.` : `atalhos: ${checked} conferências OK`);

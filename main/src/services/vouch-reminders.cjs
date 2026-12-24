@@ -12,9 +12,12 @@ const MAX_KEPT = 200;
 const FINAL_CODES = new Set(['already', 'not_found', 'self', 'banned']);
 
 // owner: Discord id signed in now ('' = signed out). Items and ratings keep their own owner, so changing accounts loses nothing.
-const EMPTY = Object.freeze({ owner: '', items: [], rated: [] });
+// skew: ms to add to this computer's clock to get the server's. Every date here is the server's.
+const EMPTY = Object.freeze({ owner: '', items: [], rated: [], skew: 0 });
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+// A reply takes a moment and its date has no milliseconds.
+const SKEW_MIN_MS = 10_000;
 const past = (v, now) => (Number.isFinite(v) && v > 0 ? Math.min(v, now) : 0);
 
 function cleanItem(raw, now) {
@@ -44,8 +47,21 @@ function clean(raw, now) {
     .filter(isObj)
     .map((x) => ({ owner: text(x.owner, 40), character: text(x.character, 40), at: past(x.at, now) }))
     .filter((x) => x.character && now - x.at < RATED_MS);
-  return { owner: text(o.owner, 40), items: items.slice(0, MAX_KEPT), rated: rated.slice(0, MAX_KEPT) };
+  return { owner: text(o.owner, 40), items: items.slice(0, MAX_KEPT), rated: rated.slice(0, MAX_KEPT), skew: skewIn(o) };
 }
+
+const skewIn = (o) => (Number.isFinite(o?.skew) ? o.skew : 0);
+
+// date: header of a reply. null when it says nothing.
+function skewOf(date, pcNow) {
+  const diff = Date.parse(date ?? '') - pcNow;
+  if (!Number.isFinite(diff)) return null;
+  return Math.abs(diff) < SKEW_MIN_MS ? 0 : diff;
+}
+
+const withSkew = (state, skew) => (skew === null || (skew !== 0 && Math.abs(skew - state.skew) < SKEW_MIN_MS) || skew === state.skew ? state : { ...state, skew });
+
+const load = (raw, pcNow) => clean(raw, pcNow + skewIn(raw));
 
 const wasRated = (state, character) => state.rated.some((x) => x.owner === state.owner && x.character === character);
 
@@ -86,7 +102,7 @@ function finish(state, id, character, at) {
 function signIn(state, owner) {
   if (!owner || state.owner === owner) return state;
   const adopt = (x) => (x.owner ? x : { ...x, owner });
-  return { owner, items: state.items.map(adopt), rated: state.rated.map(adopt) };
+  return { ...state, owner, items: state.items.map(adopt), rated: state.rated.map(adopt) };
 }
 
 const signOut = (state) => (state.owner ? { ...state, owner: '' } : state);
@@ -96,4 +112,7 @@ const open = (state, now) =>
     .filter((x) => !x.gone && x.owner === state.owner && now - x.createdAt < KEEP_MS)
     .map(({ id, character, title, type, createdAt, askedAt }) => ({ id, character, title, type, askedAt, until: createdAt + KEEP_MS }));
 
-module.exports = { EMPTY, FINAL_CODES, clean, add, ask, sync, dismiss, finish, signIn, signOut, open };
+// For the page, which only knows this computer's clock.
+const forPc = (state, pcNow) => open(state, pcNow + state.skew).map((x) => ({ ...x, askedAt: x.askedAt - state.skew, until: x.until - state.skew }));
+
+module.exports = { EMPTY, FINAL_CODES, skewOf, withSkew, load, forPc, clean, add, ask, sync, dismiss, finish, signIn, signOut, open };

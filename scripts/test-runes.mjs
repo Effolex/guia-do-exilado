@@ -132,5 +132,11 @@ for (const n of ['Warding Rune of Nourishment', 'Warding Rune of Reinforcement',
   ok(data.rewards.some((r) => r.name === n), `lista: falta ${n} (visto no jogo)`);
 }
 
+{
+  const pt = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const has = (n) => ['uniques', 'items', 'monsters', 'bases', 'classes', 'areas'].some((k) => pt[k]?.[n] || pt[k]?.[n.replace(/'/g, '')]);
+  for (const r of data.rewards) ok(has(r.name), `lista: sem nome em português (${r.name})`);
+}
+
 console.log(errors ? `${errors} erro(s) em ${checked} conferências` : `ok: ${checked} conferências`);
 process.exit(errors ? 1 : 0);

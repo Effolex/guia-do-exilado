@@ -1,9 +1,11 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { ConfigService, defaultHotkeys } from '../background/config.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { isLayoutKey } from '../ui/key-label';
-import { assignHotkeys } from '../ui/hotkey-swap';
+import { MOVED_NOTE_MS, movedTexts } from '../ui/hotkey-moved';
+import { assignHotkeys, movedActions } from '../ui/hotkey-swap';
+import { I18n } from '../i18n/i18n';
 import { hotkeyState, type HotkeyId, type HotkeyState } from '../ui/hotkey-state';
 import { hasConflict, hotkeyColumns } from './help-hotkeys';
 
@@ -11,13 +13,19 @@ import { hasConflict, hotkeyColumns } from './help-hotkeys';
 export class HelpKeysService {
   private cfg = inject(ConfigService);
   private log = inject(LogWatcherService);
+  private i18n = inject(I18n);
+  private movedTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly defaults = defaultHotkeys();
   private readonly experimental = signal(false);
   private readonly conflicts = computed(() => this.log.env().hotkeyConflicts ?? []);
 
   readonly columns = computed(() => hotkeyColumns(this.experimental()));
 
+  // Actions left without their key by the last restore, under the row that was restored.
+  readonly moved = signal<{ ids: readonly HotkeyId[]; texts: string[] }>({ ids: [], texts: [] });
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.movedTimer));
     void bridge.rewardsScan.available().then((on) => this.experimental.set(on === true), () => undefined);
   }
 
@@ -39,7 +47,11 @@ export class HelpKeysService {
 
   restore(ids: readonly HotkeyId[]): void {
     const hotkeys = this.cfg.config().hotkeys as unknown as Record<string, string>;
-    this.cfg.patch('hotkeys', assignHotkeys(hotkeys, ids.map((id) => [id, this.defaults[id] ?? ''])) as never);
+    const next = assignHotkeys(hotkeys, ids.map((id) => [id, this.defaults[id] ?? '']));
+    clearTimeout(this.movedTimer);
+    this.moved.set({ ids, texts: movedTexts(this.i18n, movedActions(hotkeys, next, ids)) });
+    this.movedTimer = setTimeout(() => this.moved.set({ ids: [], texts: [] }), MOVED_NOTE_MS);
+    this.cfg.patch('hotkeys', next as never);
   }
 
   restoreAll(): void {

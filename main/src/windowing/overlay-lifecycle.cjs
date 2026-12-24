@@ -34,6 +34,7 @@ let overlayCoolTimer = null;
 let overlaysWarm = false;
 
 function trackGameForOverlays(inGame) {
+  if (shared.quitting) return;
   if (inGame) {
     if (overlayCoolTimer) clearTimeout(overlayCoolTimer);
     overlayCoolTimer = null;

@@ -9,7 +9,7 @@ const { kindZoom, applyZoom } = require('./zoom.cjs');
 const overlays = require('./overlays.cjs');
 const { showOverlay, hideOverlay } = require('./overlay-show.cjs');
 const { uiArea } = require('./game-place.cjs');
-const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize } = require('./widget-place.cjs');
+const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight } = require('./widget-place.cjs');
 
 const WIDGET_KINDS = ['alarm', 'note'];
 
@@ -60,7 +60,9 @@ function placeWidget(kind) {
 }
 
 function sendWidgetState(kind) {
-  if (widgetState) overlays.send(widgetWins[kind], 'widgets:state', { ...widgetState, right: !!widgetAnchor[kind]?.right });
+  if (!widgetState || !widgetAnchor[kind]) return;
+  const area = areaOf(boundsFrom(widgetAnchor[kind], screenSize(kind)));
+  overlays.send(widgetWins[kind], 'widgets:state', { ...widgetState, right: !!widgetAnchor[kind].right, maxHeight: maxHeight(area, kindZoom(kind)) });
 }
 
 function createWidgetWindow(kind) {
@@ -108,7 +110,7 @@ function saveWidgetPosition(kind) {
 
 // A ringing alarm always shows.
 function evalWidgets(fg = shared.lastFg) {
-  if (!widgetState) return;
+  if (!widgetState || shared.quitting) return;
   const inGame = !fg.available || fg.poeFocused || BrowserWindow.getFocusedWindow() !== null;
   const ringing = widgetState.alarms.some((a) => a.state === 'ringing');
   const want = {
@@ -227,6 +229,7 @@ function resizeWidgets() {
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) continue;
     applyZoom(win);
+    sendWidgetState(kind);
     placeWidget(kind);
   }
 }

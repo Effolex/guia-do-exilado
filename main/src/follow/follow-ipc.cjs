@@ -84,6 +84,13 @@ function readPob(xmlPath) {
 
 const pobFileName = (id) => `follow-${id}.xml`;
 
+// What the player changed in PoB2 stays beside the new file.
+function keepEdited(id, xmlPath) {
+  const pob = store.loadBuild(id)?.pob;
+  if (!pob || !fs.existsSync(xmlPath) || (!pob.edited && fs.statSync(xmlPath).mtimeMs === pob.mtimeMs)) return;
+  fs.copyFileSync(xmlPath, path.join(pobDir, `follow-${id}.old.xml`));
+}
+
 // The imported PoB goes to the app's builds folder; the page then lists it in the saved builds (profile id = build id).
 function withPobFile(build) {
   const xml = pobXmlOf(build);
@@ -92,6 +99,7 @@ function withPobFile(build) {
   try {
     fs.mkdirSync(pobDir, { recursive: true });
     const xmlPath = path.join(pobDir, pobFileName(build.id));
+    keepEdited(build.id, xmlPath);
     fs.writeFileSync(xmlPath, xml, 'utf8');
     return { ...build, pob: { profileId: build.id, xmlPath, mtimeMs: fs.statSync(xmlPath).mtimeMs } };
   } catch (err) {
@@ -126,6 +134,9 @@ function asLinkedProfile(build) {
   const linked = (p) => p?.sourceRef === build.source.url && p.id !== CHARACTER_PROFILE_ID && path.basename(String(p.xmlPath)) === pobFileName(p.id);
   const profile = pobProfiles().filter(linked).at(-1);
   if (!profile) return build;
+  // Its record is only busy, or its file is not what the site gives (maybe edited in PoB2): a new entry, nothing is written over.
+  if (store.loadBuild(profile.id, { busy: true }) === undefined) return build;
+  if (fs.existsSync(profile.xmlPath) && readPob(profile.xmlPath)?.xml !== pobXmlOf(build)) return build;
   // Its name there is cut at 50.
   const name = profile.name && profile.name !== build.name.slice(0, 50) ? profile.name : build.name;
   return withPobXml({ ...build, id: profile.id, name }, pobXmlOf(build));

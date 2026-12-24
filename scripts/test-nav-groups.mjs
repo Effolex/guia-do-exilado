@@ -37,4 +37,10 @@ for (const g of NAV_GROUPS) for (const t of texts) assert.ok(t.includes(`'${g.la
 
 assert.ok(read('map-check/session-recap.component.ts').includes("navigateByUrl('/sessoes')"), '"Ver detalhes" abre a tela Sessões');
 
+// Settings links: every section opens, also with Settings already open.
+const { SECTIONS, knownSection } = await import('../renderer/src/web/settings/settings-sections.ts');
+for (const s of SECTIONS) assert.equal(knownSection(s.id), s.id, s.id);
+// Regression: ?s=support was ignored when Settings was already open.
+assert.deepEqual(['support', 'community', 'pob', 'overlays', 'nada', '', null].map(knownSection), ['support', 'community', 'game', 'interface', null, null, null], 'endereço das Configurações');
+
 console.log('menu: ok');

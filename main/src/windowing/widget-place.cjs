@@ -32,9 +32,27 @@ function readAnchor(saved, oldWidth, areaOf) {
   return anchorFrom(old, areaOf(old));
 }
 
+const MAX_HEIGHT = 900;
+
+// Css px a capsule may grow to: at a big size 900 of them are taller than the screen.
+const maxHeight = (area, zoom) => Math.min(MAX_HEIGHT, Math.floor(area.height / zoom));
+
 function cleanSize(width, height) {
   const fit = (v, min, max, fallback) => Math.max(min, Math.min(max, Math.round(Number(v)) || fallback));
-  return { width: fit(width, 40, 700, 160), height: fit(height, 40, 900, 58) };
+  return { width: fit(width, 40, 700, 160), height: fit(height, 40, MAX_HEIGHT, 58) };
 }
 
-module.exports = { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize };
+// Css px a HUD panel still draws above its highest button.
+const ABOVE_BUTTONS = 10;
+
+// Empty css px above the HUD panel, from the buttons its page reports; null before the first ones.
+function emptyAbove(rects) {
+  return rects.length ? Math.max(0, Math.min(...rects.map((r) => r.y)) - ABOVE_BUTTONS) : null;
+}
+
+// Top of a window whose first `empty` px draw nothing: only what is drawn has to be on the screen.
+function fitDrawn(y, height, empty, area) {
+  return Math.max(area.y - empty, Math.min(y, area.y + area.height - height));
+}
+
+module.exports = { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight, fitDrawn, emptyAbove };

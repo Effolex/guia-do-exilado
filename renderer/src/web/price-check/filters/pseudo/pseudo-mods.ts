@@ -93,7 +93,7 @@ export function pseudoFilters(stats: StatFilter[], range: number, unique = false
   const chaosFromRune = src.chaos.length === 1 && src.chaos[0].tag === 'rune';
   if (sum.chaos > 0) push(PSEUDO.chaos, `+${sum.chaos}% total to Chaos Resistance`, sum.chaos, !chaosFromRune, src.chaos, spread('chaos'), chaosFromRune || undefined);
   if (lifeTotal > 0) push(PSEUDO.life, `+${lifeTotal} total maximum Life`, lifeTotal, true, [...src.life, ...src.str], { lo: low.life + low.str * 2, hi: high.life + high.str * 2 });
-  if (manaTotal > 0) push(PSEUDO.mana, `+${manaTotal} total maximum Mana`, manaTotal, false, [...src.mana, ...src.int], spread('mana'));
+  if (manaTotal > 0) push(PSEUDO.mana, `+${manaTotal} total maximum Mana`, manaTotal, false, [...src.mana, ...src.int], { lo: low.mana + low.int * 2, hi: high.mana + high.int * 2 });
   if (sum.es > 0) push(PSEUDO.es, `+${sum.es} total maximum Energy Shield`, sum.es, false, src.es, spread('es'));
   if (sum.esInc > 0) push(PSEUDO.esInc, `${sum.esInc}% total increased maximum Energy Shield`, sum.esInc, false, src.esInc, spread('esInc'));
   if (sum.move > 0 && !moveOnlyImplicit) push(PSEUDO.move, `${sum.move}% increased Movement Speed`, sum.move, true, src.move, spread('move'));

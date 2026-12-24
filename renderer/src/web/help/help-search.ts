@@ -1,9 +1,11 @@
 import type { HotkeyId } from '../ui/hotkey-state';
+import { NAV_GROUPS, linkKey } from '../shell/nav-groups';
 import { FIX_FLOWS, flowTextKeys } from './help-fix';
 import { LISTED_HOTKEYS } from './help-hotkeys';
 import { blockText, plain } from './help-text';
 import { GAME_TOPICS, slidesOf } from './help-topics';
 import type { HelpSection } from './help-types';
+import { FLOW_WORDS, KEY_WORDS, SCREEN_WORDS } from './help-words';
 
 export interface HelpHit {
   icon: string;
@@ -13,6 +15,7 @@ export interface HelpHit {
   topic?: string;
   flow?: string;
   key?: HotkeyId;
+  route?: string;
 }
 
 export interface HelpSearchContext {
@@ -25,6 +28,9 @@ export interface HelpSearchContext {
 
 // Shorter queries match almost everything.
 export const MIN_QUERY = 2;
+const REPORT_ROUTE = '/ajuda?v=fix';
+// Not this page, nor Castles: its menu entry is only there while the league has the war, and its subject is always found.
+const SCREENS = NAV_GROUPS.flatMap((g) => g.links).filter((l) => l.path !== '/ajuda' && l.path !== '/castelos');
 const foldText = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function searchHelp(query: string, { t, hotkeys, keyText, sections }: HelpSearchContext): HelpHit[] {
@@ -32,9 +38,12 @@ export function searchHelp(query: string, { t, hotkeys, keyText, sections }: Hel
   if (q.length < MIN_QUERY) return [];
   const find = (texts: readonly string[]) => texts.map((x) => plain(x, keyText)).find((x) => x && foldText(x).includes(q));
 
+  const has = (text: string | undefined) => !!text && foldText(text).includes(q);
+
   const keys = LISTED_HOTKEYS.map((id): HelpHit => ({ icon: 'keyboard', title: t('help.hk.' + id), snippet: hotkeys[id] || t('help.unset'), key: id })).filter(
-    (h) => foldText(h.title).includes(q) || foldText(hotkeys[h.key!] ?? '') === q,
+    (h) => has(h.title) || has(KEY_WORDS[h.key!]) || foldText(hotkeys[h.key!] ?? '') === q,
   );
+  const screens = SCREENS.map((l): HelpHit => ({ icon: l.icon, title: t(l.label), snippet: t('help.hit.open'), route: linkKey(l) })).filter((h) => has(h.title) || has(SCREEN_WORDS[h.route!]));
   const app = sections.flatMap((s): HelpHit[] => {
     const snippet = find([s.title, s.short, s.intro, ...s.blocks.map(blockText)]);
     return snippet ? [{ icon: s.icon, title: s.title, snippet, topic: s.id }] : [];
@@ -45,8 +54,10 @@ export function searchHelp(query: string, { t, hotkeys, keyText, sections }: Hel
     return snippet ? [{ icon: 'book', title: t('start2.topic.' + g.id), snippet, topic: g.id }] : [];
   });
   const problems = FIX_FLOWS.flatMap((f): HelpHit[] => {
-    const snippet = find(flowTextKeys(f).map(t));
+    const snippet = find(flowTextKeys(f).map(t)) ?? (has(FLOW_WORDS[f.id]) ? plain(t(flowTextKeys(f)[1]), keyText) : undefined);
     return snippet ? [{ icon: f.icon, title: t(f.title), snippet, flow: f.id }] : [];
   });
-  return [...keys, ...app, ...game, ...problems];
+  const reportText = find(['help.report', 'help.report.1', 'help.report.2'].map(t));
+  const report: HelpHit[] = reportText ? [{ icon: 'chat', title: t('help.report'), snippet: reportText, route: REPORT_ROUTE }] : [];
+  return [...keys, ...screens, ...app, ...game, ...problems, ...report];
 }

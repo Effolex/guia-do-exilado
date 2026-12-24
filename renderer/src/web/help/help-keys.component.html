@@ -29,6 +29,11 @@
                   @if (problem) {
                     <small class="warn">{{ problem | t }}</small>
                   }
+                  @if (keys.moved().ids === row.keys) {
+                    @for (m of keys.moved().texts; track m) {
+                      <small class="moved" role="status">{{ m }}</small>
+                    }
+                  }
                 </div>
                 @if (keys.changed(row.keys)) {
                   <button type="button" class="reset" (click)="keys.restore(row.keys)" [title]="'help.resetOne' | t" [attr.aria-label]="'help.resetOne' | t"><app-icon name="undo" [size]="15" /></button>

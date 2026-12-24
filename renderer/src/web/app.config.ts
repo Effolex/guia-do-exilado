@@ -1,6 +1,7 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withHashLocation, withViewTransitions } from '@angular/router';
 import { routes } from './app.routes';
+import { bridge } from './background/bridge';
 import { ConfigService } from './background/config.service';
 import { DataService } from './background/data.service';
 import { GuideEngine } from './leveling/guide-engine.service';
@@ -42,7 +43,7 @@ export const appConfig: ApplicationConfig = {
       const log = inject(LogWatcherService);
       const updates = inject(UpdateService);
       const obsView = inject(ObsAppViewService);
-      await Promise.all([data.load(), config.load()]);
+      await Promise.all([data.load(), config.load(!isHudWindow() || !bridge.isElectron)]);
       // Only the app has sensitive fields (Settings), so only it hides what is typed in OBS.
       obsView.start(!isHudWindow());
       if (isHudWindow()) return;

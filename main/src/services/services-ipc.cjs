@@ -32,19 +32,20 @@ let remindStore = null;
 function reminderState() {
   if (!remind) {
     remindStore = new JsonStore(app.getPath('userData'), 'vouch-reminders', (p) => dlog('serviços: problema nos lembretes', { kind: p.kind }));
-    remind = reminders.clean(remindStore.read(), Date.now());
+    remind = reminders.load(remindStore.read(), Date.now());
   }
   return remind;
 }
 
-// change: (state, now) => state. Saves and tells the main window only when something moved.
+// change: (state, server's now) => state. Saves and tells the main window only when something moved.
 function updateReminders(change) {
   const before = reminderState();
-  const next = change(before, Date.now());
+  const timed = reminders.withSkew(before, client.clockSkew());
+  const next = change(timed, Date.now() + timed.skew);
   if (next === before || JSON.stringify(next) === JSON.stringify(before)) return;
   remind = next;
   remindStore.write(next);
-  overlays.send(shared.mainWin, 'services:reminders-changed', reminders.open(next, Date.now()));
+  overlays.send(shared.mainWin, 'services:reminders-changed', reminders.forPc(next, Date.now()));
 }
 
 const loggedOut = () => ({ loggedIn: false, user: null, links: [], services: [], rep: null, verifyUrl: null });
@@ -53,8 +54,7 @@ async function listServices(league, kind, force) {
   const name = m.needLeague(league);
   const k = m.needKind(kind);
   const key = `${k}|${name}`;
-  if (force) listCache.delete(key);
-  const hit = listCache.get(key);
+  const hit = force ? null : listCache.get(key);
   if (hit && Date.now() - hit.at < LIST_TTL_MS) return hit.data;
   const reply = m.cleanServices(await client.call('GET', `/v1/services?league=${encodeURIComponent(name)}&kind=${k}`));
   const data = { ...reply, services: reply.services.filter((s) => s.kind === k) };
@@ -129,7 +129,8 @@ async function request(serviceId, mode, qty) {
 async function myRequests() {
   const requests = m.cleanRequests(await client.call('GET', '/v1/requests', { auth: true }));
   updateReminders((s, now) => reminders.sync(s, requests, now));
-  return requests;
+  const { skew } = reminderState();
+  return requests.map((r) => ({ ...r, createdAt: r.createdAt - skew }));
 }
 
 async function vouch(requestId, stars, text) {
@@ -201,7 +202,7 @@ function registerServicesIpc() {
     await vouch(requestId, stars, text);
     return myRequests();
   }));
-  ipcMain.handle('services:reminders', () => reminders.open(reminderState(), Date.now()));
+  ipcMain.handle('services:reminders', () => reminders.forPc(reminderState(), Date.now()));
   ipcMain.handle('services:reminder-dismiss', (_e, id) => updateReminders((s) => reminders.dismiss(s, m.cleanId(id))));
   // From the reminder card: the rating is the only call, the history is not read again.
   ipcMain.handle('services:reminder-rate', call(async (requestId, stars, text) => {

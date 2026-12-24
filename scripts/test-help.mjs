@@ -166,11 +166,50 @@ ok(search('divine').some((h) => h.topic === 'currency'), 'acha moeda');
 ok(search('ascendencia').some((h) => h.topic === 'classes'), 'acha sem acento');
 ok(search('client.txt').some((h) => h.flow === 'campaign'), 'acha a resposta de um problema');
 ok(search('aceleracao').some((h) => h.flow === 'freeze'), 'acha o problema de travamento');
+// Regression (24/12 tests): words players type that found nothing.
+const { EN } = await import(web + 'i18n/en.ts');
+const searchEn = (q) => searchHelp(q, { t: (k) => EN[k] ?? k, hotkeys: {}, keyText: (id) => id, sections: HELP_EN });
+for (const [q, want] of [
+  ['serviços', '/servicos?tab=services'],
+  ['stash', '/patrimonio'],
+  ['stash tracker', '/patrimonio'],
+  ['profit', '/patrimonio'],
+  ['flip', '/economia'],
+  ['gamble', '/economia'],
+  ['ritual', '/economia'],
+  ['comparador', '/upgrader'],
+  ['emoção', '/ferramentas?tab=anoints'],
+  ['whiteboard', 'whiteboard'],
+  ['lousa', 'whiteboard'],
+  ['debug.log', '/ajuda?v=fix'],
+  ['travou', 'freeze'],
+  ['smartscreen', 'windows'],
+]) {
+  for (const [lang, run] of [['pt', search], ['en', searchEn]]) {
+    const hits = run(q);
+    ok(hits.some((h) => [h.route, h.key, h.flow, h.topic].includes(want)), `${lang}: "${q}" acha ${want} (${hits.map((h) => h.title).join(', ')})`);
+    ok(hits.every((h) => h.title && h.snippet), `${lang}: "${q}" com título e frase`);
+  }
+}
+for (const list of [HELP_PT, HELP_EN]) {
+  const text = (id) => JSON.stringify(list.find((s) => s.id === id));
+  ok(!/colar o Regex|pasting the Regex/.test(text('regex')), 'Regex: a dica cita só opções que existem');
+  ok(!/Relíquias/.test(text('regex')), 'Regex: Relics com o mesmo nome no texto todo');
+  for (const tab of list === HELP_PT ? ['Cotações', 'Começo de liga', 'Flip', 'Pelo nome', 'Gamble'] : ['Rates', 'League start', 'Flip', 'By name', 'Gamble']) ok(text('economia').includes(`**${tab}**`), `Economia: falta ${tab}`);
+}
 
 // Screen fixes from the 21/12 tests.
 const articleHtml = fs.readFileSync(path.join(root, 'renderer/src/web/help/help-article.component.html'), 'utf8');
 ok(!/\{\{ (section\(\)|s)\.intro \}\}/.test(articleHtml), 'introdução das telas mostra **negrito** como texto');
 for (const s of [...HELP_PT, ...HELP_EN].filter((x) => x.id === 'castelos')) ok(!/Configurações|Settings/.test(s.intro), 'Castelos: botão não fica mais ao lado das Configurações');
+// Accessibility fixes from the 24/12 tests.
+const src = (f) => fs.readFileSync(path.join(root, 'renderer/src', f), 'utf8');
+const appearance = src('web/settings/settings-appearance.component.html');
+ok(/type="range"[^>]*\[attr\.aria-label\]="'set\.appScale' \| t"/.test(appearance), 'Escala da interface: controle com nome');
+ok(/icon-btn"[^>]*\[attr\.aria-label\]="'set\.reset' \| t"/.test(appearance), 'Escala da interface: botão com nome');
+ok(/type="number"[^>]*aria-label/.test(src('web/economy/economy-converter.component.html')), 'Conversor: campo com nome');
+ok(/input\[type='range'\]:focus-visible \{\s*outline: 2px/.test(src('assets/styles.scss')), 'controle deslizante mostra o foco');
+ok(/<button type="button" class="go"/.test(src('web/leveling/campaign-perf.component.html')), 'Desempenho: ato abre pelo teclado');
 const { isMacroCommand } = await import(web + 'macros/macro-icons.ts');
 same(['/', '/ ', 'exit', '/exit', ' /dnd '].map(isMacroCommand), [false, false, false, true, true], 'comando de macro precisa de algo depois da barra');
 const sideNav = fs.readFileSync(path.join(root, 'renderer/src/web/ui/side-nav.component.ts'), 'utf8');
@@ -182,6 +221,10 @@ for (const [lang, d] of [['pt', rawDict('pt-BR.ts')], ['en', rawDict('en.ts')]])
   ok(/Upgrader/.test(d['pob.up.fromItem.noBuild'] ?? ''), `${lang}: item sem personagem aponta para o Upgrader`);
   ok(/Comece aqui|Start here/.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
 }
+
+// Regression: with the game closed the Start here badge said "not found" and the footer said "following the game".
+const { shownLogStatus } = await import(web + 'background/log-status.ts');
+same([['ok', false], ['ok', true], ['ok', undefined], ['not-found', true], ['error', true], ['waiting', true]].map(([s, gone]) => shownLogStatus(s, gone)), ['ok', 'waiting', 'ok', 'not-found', 'error', 'waiting'], 'rodapé com o jogo fechado');
 
 console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `Ajuda OK (${checked} verificações)`);
 process.exit(errors ? 1 : 0);

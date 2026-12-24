@@ -38,7 +38,8 @@ export class CastlesCardComponent implements AfterViewInit, OnDestroy {
     const hit = this.attacked();
     if (!s?.account || s.status === 'no-war') return { key: 'castles.title', n: 0 };
     if (hit.all) return { key: hit.one ? 'castles.card.attacked' : 'castles.card.attackedN', n: hit.all };
-    return { key: s.mine.length ? 'castles.card.safe' : 'castles.mine.none', n: s.mine.length };
+    if (!s.mine.length) return { key: 'castles.mine.none', n: 0 };
+    return { key: s.mine.every((m) => m.safe) ? 'castles.card.safe' : 'castles.side.mine', n: s.mine.length };
   });
   protected readonly dragging = signal(false);
 

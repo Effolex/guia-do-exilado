@@ -7,6 +7,7 @@ require('./app/ipc-guard.cjs').install();
 const path = require('node:path');
 const fs = require('node:fs');
 const { JsonStore } = require('./host-files/store.cjs');
+const { openConfig } = require('./host-files/config-items.cjs');
 const storeProblem = require('./host-files/store-problem.cjs');
 const { foregroundInfo, watchForeground } = require('./app/win32.cjs');
 const { TradeClient } = require('./trade/trade.cjs');
@@ -15,6 +16,7 @@ const { ChannelWatcher } = require('./app/channel.cjs');
 const shared = require('./app/shared.cjs');
 const { dlog, logUrl } = require('./app/debug-log.cjs');
 const security = require('./app/security.cjs');
+const { installQuitGuard } = require('./app/quit-guard.cjs');
 const tradeCheck = require('./trade/trade-check-window.cjs');
 const { RENDERER_DIR } = require('./app/constants.cjs');
 const appIpc = require('./app/ipc.cjs');
@@ -197,6 +199,8 @@ app.on('web-contents-created', (_e, wc) => {
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
 });
 
+installQuitGuard(app, () => shared.quitting);
+
 app.on('before-quit', () => {
   shared.quitting = true;
   void pobIpc.shutdownPobWorker();
@@ -237,10 +241,10 @@ app.whenReady().then(() => {
   // Config, IPC and the main window are what every later step builds on: a failure there still stops the start.
   splashWindow.showSplash();
   const dataDir = app.getPath('userData');
-  shared.configStore = new JsonStore(dataDir, 'config', storeProblem.report);
+  shared.configStore = new JsonStore(dataDir, 'config', storeProblem.report, { objectOnly: true });
   shared.stateStore = new JsonStore(dataDir, 'state', storeProblem.report);
   widgets.loadWidgetPositions(dataDir);
-  shared.config = security.sanitizeStoredConfig(shared.configStore.read());
+  shared.config = security.sanitizeStoredConfig(openConfig(shared.configStore));
   trayMenu.applyLang();
   storeProblem.ready();
   dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available });

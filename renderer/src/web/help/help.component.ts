@@ -68,6 +68,7 @@ export class HelpComponent {
     if (h.key) this.nav.keys(h.key);
     else if (h.topic) this.nav.topic(h.topic);
     else if (h.flow) this.nav.fix(h.flow);
+    else if (h.route) this.nav.open(h.route);
   }
 
   protected closeWelcome(): void {

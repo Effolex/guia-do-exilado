@@ -1,8 +1,9 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { bridge } from './bridge';
 import { acceptLevel } from './character-pick';
 import { ConfigService } from './config.service';
+import { shownLogStatus, type LogStatus } from './log-status';
 import type { EnvInfo, LogAreaEvent, LogEvent, LogLevelEvent } from './models';
 
 const LEVEL_KEY = 'gde.lastLevel';
@@ -33,8 +34,9 @@ export class LogWatcherService {
   readonly className = signal<string>('');
   readonly level = signal<number | null>(null);
   readonly file = signal<string | null>(null);
-  readonly status = signal<'waiting' | 'ok' | 'not-found' | 'error'>('waiting');
+  readonly status = signal<LogStatus>('waiting');
   readonly env = signal<EnvInfo>({ focusDetection: false, poeFocused: true, appFocused: true, idleSec: 0 });
+  readonly shownStatus = computed(() => shownLogStatus(this.status(), this.env().gameMissing));
 
   // Live only (excludes the initial history read).
   readonly areaEntered$ = new Subject<LogAreaEvent>();

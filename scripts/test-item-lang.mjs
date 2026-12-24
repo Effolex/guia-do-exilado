@@ -175,6 +175,23 @@ if (g.names.get('Chaos Orb') !== 'Orbe do Caos') fail(`moeda Chaos Orb → ${g.n
   }
 }
 
+// The sign may come mid-sentence, and each ground keeps its own element.
+{
+  const line = (t) => lang.translateItemText(`Classe do Item: Pedras-guia\nRaridade: Raro\nTeste\n--------\n${t}`, dicts).split('\n').slice(4).join('\n');
+  const mods = [
+    ['Jogadores têm -36(40-36)% de recuperação de vida e de escudo de energia', '36(40-36)% less Recovery Rate of Life and Energy Shield'],
+    ['{ Rompido: Profanado: Modificador de Sufixo "de T"(Nível: 1) }', '{ Fractured Suffix Modifier "de T" (Tier: 1) }'],
+    ['{ Profanado: Modificador de Sufixo "de T"(Nível: 1) }', '{ Desecrated Suffix Modifier "de T" (Tier: 1) }'],
+    ['Habilidades de vento que podem ser potencializadas por superfícies de chão elemental têm 15% de chance\nde serem consideradas como sendo potencializadas por chão incendiado', /Ignited Ground/],
+    ['Habilidades de vento que podem ser potencializadas por superfícies de chão elemental têm 15% de chance\nde serem consideradas como sendo potencializadas por chão eletrificado', /Shocked Ground/],
+  ];
+  for (const [text, want] of mods) {
+    const got = line(text);
+    checked++;
+    if (want instanceof RegExp ? !want.test(got) : !got.includes(want)) fail(`"${text}" virou "${got}"`);
+  }
+}
+
 // A hostile clipboard text must not freeze the window.
 {
   checked++;

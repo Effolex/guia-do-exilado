@@ -1,5 +1,6 @@
 'use strict';
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const { app, ipcMain, clipboard, shell } = require('electron');
 const fs = require('node:fs');
 const shared = require('./shared.cjs');
@@ -58,16 +59,26 @@ function guarded(part, run) {
   }
 }
 
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
 function exportsDir() {
   return path.join(app.getPath('documents'), 'Guia do Exilado');
 }
 
+// Sections this window did not change keep what another window saved meanwhile.
+function keepOthersChanges(raw, base, current) {
+  if (!isObj(raw) || !isObj(base) || !isObj(current)) return raw;
+  const kept = Object.entries(current).filter(([k, v]) => isDeepStrictEqual(raw[k], base[k]) && !isDeepStrictEqual(raw[k], v));
+  return kept.length ? { ...raw, ...Object.fromEntries(kept) } : raw;
+}
+
 function registerAppIpc() {
   ipcMain.handle('config:get', () => shared.config);
-  ipcMain.handle('config:set', (e, raw) => {
+  ipcMain.handle('config:set', (e, raw, base) => {
     const prev = shared.config;
+    const merged = keepOthersChanges(raw, base, prev);
     // Fields the main process acts on (log file, OBS key, PoB folder) are checked before saving.
-    const next = sanitizeConfig(raw, prev);
+    const next = sanitizeConfig(merged, prev);
     if (!next) return false;
     // The HUD position is saved by the main process on drag end; the UI's copy must not restore the old one.
     if (prev?.hud?.pos && next.hud && typeof next.hud === 'object') {
@@ -100,6 +111,7 @@ function registerAppIpc() {
     // --- slot: whiteboard ---
     if (next.whiteboard && typeof next.whiteboard === 'object') next.whiteboard = keepToolbarFields(next.whiteboard, prev?.whiteboard);
 
+    const oldHud = hudSize();
     shared.config = next;
     shared.configStore.write(shared.config);
     if (prev?.ui?.lang !== shared.config?.ui?.lang) trayMenu.applyLang();
@@ -136,12 +148,12 @@ function registerAppIpc() {
       // --- slot: treq ---
       requestsWindow.resizeRequestsWindow();
 
-      if (shared.hudWin) {
+      const size = hudSize();
+      if (shared.hudWin && (layoutChanged || size.width !== oldHud.width || size.height !== oldHud.height)) {
         const b = shared.hudWin.getBounds();
-        const size = hudSize();
-        // Keep the HUD centered on a layout change and inside the screen.
-        const x = hudWindow.clampHudX(layoutChanged ? b.x + Math.round((b.width - size.width) / 2) : b.x, size.width, b);
-        shared.hudWin.setBounds({ x, y: b.y + b.height - size.height, ...size });
+        // Keep the HUD centered on a layout change and inside the screen. The size asked before, since scaled screens give 1 px more.
+        const x = hudWindow.clampHudX(layoutChanged ? b.x + Math.round((oldHud.width - size.width) / 2) : b.x, size.width, b);
+        shared.hudWin.setBounds({ x, y: b.y + oldHud.height - size.height, ...size });
         hudWindow.saveHudPosition();
       }
     }
@@ -157,7 +169,7 @@ function registerAppIpc() {
     hudWindow.applyHudLock();
     shared.lastEnvKey = '';
     gameFocus.pollEnv();
-    overlays.broadcastConfig(e.sender);
+    overlays.broadcastConfig(merged === raw ? e.sender : undefined);
     return true;
   });
   ipcMain.handle('state:get', () => shared.stateStore.read());

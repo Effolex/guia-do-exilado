@@ -37,7 +37,11 @@ export function assignHotkeys(hotkeys: HotkeyMap, wanted: readonly (readonly [st
 
 // The other actions a new key took over, for the "this key was used by…" note.
 export function swappedActions(hotkeys: HotkeyMap, name: string, key: string): { id: string; key: string }[] {
-  return Object.entries(assignHotkey(hotkeys, name, key))
-    .filter(([id, v]) => id !== name && v !== (hotkeys[id] ?? ''))
+  return movedActions(hotkeys, assignHotkey(hotkeys, name, key), [name]);
+}
+
+export function movedActions(before: HotkeyMap, after: HotkeyMap, own: readonly string[]): { id: string; key: string }[] {
+  return Object.entries(after)
+    .filter(([id, v]) => !own.includes(id) && v !== (before[id] ?? ''))
     .map(([id, v]) => ({ id, key: v }));
 }

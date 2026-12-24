@@ -120,7 +120,7 @@ export const HELP_PT: HelpSection[] = [
         text: 'Para utilizar uma busca, copie o Regex gerado, abra o vendedor ou o baú no jogo e pressione [[k:Ctrl+F]] seguido de [[k:Ctrl+V]]. O contador de caracteres ajuda a respeitar o limite de 250 caracteres do jogo.',
       },
       { t: 'h', text: 'Vendedor' },
-      { t: 'p', text: 'No alto ficam as categorias (Vendedor, Mapas, Tablets, Relíquias e Bases de itens) e, ao lado, duas telas:' },
+      { t: 'p', text: 'No alto ficam as categorias (Vendedor, Mapas, Tablets, Relics e Bases de itens) e, ao lado, duas telas:' },
       {
         t: 'list',
         items: [
@@ -150,7 +150,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'demo', demo: 'f6', caption: 'Buscas favoritas para uma campanha de Crossbow.' },
       {
         t: 'tip',
-        text: '**Dica:** você pode personalizar o comportamento do menu rápido em **Configurações → Regex e mapas**, incluindo quais buscas serão exibidas, o fechamento automático do menu e a opção de colar o Regex no jogo.',
+        text: '**Dica:** você pode personalizar o comportamento do menu rápido em **Configurações → Regex e mapas**, incluindo quais buscas serão exibidas, o fechamento automático do menu e a opção de lembrar a última escolha.',
       },
       { t: 'goto', label: 'Abrir a Regex', route: '/regex' },
     ],
@@ -387,6 +387,11 @@ export const HELP_PT: HelpSection[] = [
           '**Categorias**: no menu da esquerda ficam Moedas, Fragmentos, Runas, Essências, Gemas, Delírio e outras. A estrela guarda um item nos seus **Favoritos**.',
           '**Destaques**: no topo aparecem os itens em destaque no momento, junto com a escolha da liga.',
           '**Variação**: cada item mostra o valor atual, um gráfico pequeno e quanto o preço mudou nos últimos 7 dias.',
+          '**Cotações**: quanto cada moeda vale agora e quanto foi trocado por hora.',
+          '**Começo de liga**: o que mais subiu e o que mais caiu na primeira semana das últimas ligas.',
+          '**Flip**: o que dá para comprar e vender com ganho nas trocas do jogo.',
+          '**Pelo nome**: procure um único, gema, moeda ou base e veja o preço médio.',
+          '**Gamble**: bases que valem um Orb of Chance.',
           '**Conversor**: converte valores entre moedas, por exemplo quantos Exalted valem um Divine.',
         ],
       },

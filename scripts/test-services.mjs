@@ -1,8 +1,11 @@
 // Usage: npm run test:services
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
+import { requireMain } from './fixtures/test-harness.mjs';
 
+// The app imports TypeScript files without extension.
+registerHooks({ resolve: (spec, ctx, next) => next(/^\.\.?\/.*\/[^.]+$/.test(spec) && ctx.parentURL?.endsWith('.ts') ? spec + '.ts' : spec, ctx) });
 const require = createRequire(import.meta.url);
 const m = require('../main/src/services/services-model.cjs');
 const { setLang } = require('../main/src/app/lang.cjs');
@@ -97,10 +100,10 @@ await test('serviço: sem links, comandos ou menções', () => {
   badInput(() => m.validateService(svc({ details: 'http://golpe' })));
   badInput(() => m.validateService(svc({ needs: 'loja.net' })));
   badInput(() => m.validateService(bulk({ title: 'compra em site.com' })));
-  for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop']) {
+  for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop', 'meusite.pro', 'carry.ai barato', 'loja.de', 't . me/abc', 'T.me/abc', 'MEUSITE.ME', 'site.Me/abc']) {
     badInput(() => m.validateService(svc({ details: d })));
   }
-  for (const d of ['Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.']) {
+  for (const d of ['Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo']) {
     assert.equal(m.validateService(svc({ details: d })).details, d);
   }
 });
@@ -295,6 +298,33 @@ await test('lista: categoria, busca e só quem está no horário', async () => {
   assert.deepEqual(ids({ nowOnly: true }), [1]);
   assert.deepEqual(ids({ type: 'craft', nowOnly: true }), []);
   assert.equal(items.length, 3);
+  assert.deepEqual(filterItems([item(4, 'boss', 'Pedra-guia grátis', 'Ação', null)], { type: '', query: 'gratis', nowOnly: false }, now).map((s) => s.id), [4]);
+  assert.deepEqual(filterItems([item(4, 'boss', 'Pedra-guia', 'Acao', null)], { type: '', query: 'AÇÃO', nowOnly: false }, now).map((s) => s.id), [4]);
+});
+
+await test('histórico: as estrelas aparecem aos 15 minutos sem ler a lista de novo', async () => {
+  const { ratable, tooSoon } = await import('../renderer/src/web/services/services-view.ts');
+  const MIN = 60 * 1000;
+  const r = { createdAt: 1e12, canVouch: false, vouched: false };
+  const at = (min, o = {}) => ratable({ ...r, ...o }, r.createdAt + min * MIN);
+  assert.deepEqual([tooSoon(r, r.createdAt + 14 * MIN), at(14)], [true, false]);
+  assert.deepEqual([tooSoon(r, r.createdAt + 15 * MIN), at(15)], [false, true]);
+  assert.equal(at(15, { vouched: true }), false);
+  assert.equal(at(14 * 24 * 60 + 1), false);
+  assert.equal(at(1, { canVouch: true }), true);
+});
+
+await test('lista grande do servidor cabe, e resposta sem fim continua recusada', async () => {
+  let body = '';
+  const headers = { date: 'Thu, 24 Dec 2026 12:00:00 GMT' };
+  const client = requireMain('services/services-client.cjs', { electron: { net: { fetch: async () => new Response(body, { headers }) }, session: {} }, real: ['services/services-model.cjs'] });
+  // 100 listings with every field full, in letters that take 3 bytes.
+  const full = { id: 123456789, kind: 'service', type: 'ascendancy', title: '€'.repeat(60), needs: '€'.repeat(80), details: '€'.repeat(300), owner: { id: '1'.repeat(20), name: '€'.repeat(80) }, character: '€'.repeat(23), amount: 999999.99, currency: 'exalted', extra: 'x'.repeat(400) };
+  body = JSON.stringify({ services: Array(100).fill(full) });
+  assert.ok(body.length > 64 * 1024);
+  assert.equal((await client.call('GET', '/v1/services')).services.length, 100);
+  body = JSON.stringify({ x: 'x'.repeat(1024 * 1024) });
+  await assert.rejects(client.call('GET', '/v1/services'), (e) => e.code === 'server');
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);

@@ -76,8 +76,8 @@
 
 <footer class="statusbar">
   <div class="st-item" [title]="log.file() || ''">
-    <span class="dot" [class.on]="log.status() === 'ok'" [class.bad]="log.status() === 'not-found' || log.status() === 'error'"></span>
-    @switch (log.status()) {
+    <span class="dot" [class.on]="log.shownStatus() === 'ok'" [class.bad]="log.shownStatus() === 'not-found' || log.shownStatus() === 'error'"></span>
+    @switch (log.shownStatus()) {
       @case ('ok') { {{ 'log.watching' | t }} }
       @case ('not-found') { {{ 'log.notFound' | t }} }
       @case ('error') { {{ 'log.error' | t }} }

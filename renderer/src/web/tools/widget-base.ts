@@ -10,6 +10,7 @@ const DRAG_FROM_PX = 4;
   host: {
     '[class.right]': '!!snap()?.right',
     '[class.dragging]': 'dragging()',
+    '[style.max-height.px]': 'snap()?.maxHeight',
     '(pointerdown)': 'dragStart($event)',
   },
 })

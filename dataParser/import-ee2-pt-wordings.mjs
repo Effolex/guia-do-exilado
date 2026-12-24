@@ -36,6 +36,11 @@ const search = (line) => {
   return m ? JSON.stringify([m.hit.id, m.hit.twins ?? [], m.values]) : '';
 };
 
+// The three grounds of the wind skills come in another order in each language.
+const GROUND = { congelado: 'Chilled', eletrificado: 'Shocked', incendiado: 'Ignited' };
+const isGround = (pt) => /potencializadas por chão (congelado|eletrificado|incendiado)/.test(pt);
+const sameGround = (pt, en) => Object.entries(GROUND).every(([p, e]) => pt.includes(p) === en.includes(e));
+
 // The matchers of a stat come in the same order in both files; a few have one more in English.
 function pairs(en, pt) {
   const kind = (m) => [m.value, m.negate, m.advanced].join();
@@ -45,7 +50,8 @@ function pairs(en, pt) {
     const k = kind(p);
     const at = used.get(k) ?? 0;
     used.set(k, at + 1);
-    const e = en.matchers.filter((m) => kind(m) === k)[at];
+    const same = en.matchers.filter((m) => kind(m) === k);
+    const e = isGround(p.string) ? same.find((m) => sameGround(p.string, m.string)) : same[at];
     if (!e) continue;
     const pl = p.string.split('\n');
     const el = e.string.split('\n');

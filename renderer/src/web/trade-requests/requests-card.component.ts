@@ -3,6 +3,7 @@ import { bridge, type TradeRequest, type TradeRequestAction, type TradeRequestsC
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
+import { amountText } from '../live-search/live-view';
 import { I18n, TPipe } from '../i18n/i18n';
 import { FollowArtService } from '../builds/follow/follow-art.service';
 import { ClickGuard } from '../ui/click-guard';
@@ -130,6 +131,10 @@ export class RequestsCardComponent implements AfterViewInit, OnDestroy {
 
   protected icon(r: TradeRequest): string {
     return r.price ? currencyIcon(r.price.currency, (n) => this.icons.get(n)) : '';
+  }
+
+  protected amount(n: number): string {
+    return amountText(n, this.i18n.locale());
   }
 
   protected age(r: TradeRequest): string {

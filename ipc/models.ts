@@ -450,6 +450,8 @@ export type WidgetKind = 'alarm' | 'note';
 export interface WidgetSnapshot {
   // Set by the main process for each window: the capsule sits on the right side of the screen and opens to the left.
   right?: boolean;
+  // Same: css px that fit its screen.
+  maxHeight?: number;
   alarmOverlay: boolean;
   // `at`: set for a time of day (no pause or restart).
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];

@@ -10,10 +10,10 @@ type UiLang = 'pt-BR' | 'en';
 // Gender of the first word of a Portuguese name, so the article written for the English one follows it.
 const HEAD_GENDER: Record<string, 'm' | 'f'> = {
   Orbe: 'm', Presságio: 'm', Patuá: 'm', Frasco: 'm', Anel: 'm', Amuleto: 'm', Cinto: 'm', Fragmento: 'm', Núcleo: 'm', Livro: 'm', Coração: 'm', Crânio: 'm',
-  'Pedra-guia': 'f', Moeda: 'f', Gema: 'f', Runa: 'f', Essência: 'f', Tatuagem: 'f', Tábua: 'f', Relíquia: 'f', Barbatana: 'f', Carta: 'f', Adaga: 'f',
+  'Pedra-guia': 'f', Moeda: 'f', Gema: 'f', Runa: 'f', Essência: 'f', Tatuagem: 'f', Tábua: 'f', Relíquia: 'f', Barbatana: 'f', Carta: 'f', Adaga: 'f', Centelha: 'f', Fluxo: 'm',
 };
 // [masculine, feminine]; the plurals add an "s" (um/uma aside).
-const DETERMINERS: [string, string][] = [['o', 'a'], ['os', 'as'], ['um', 'uma'], ['do', 'da'], ['dos', 'das'], ['no', 'na'], ['nos', 'nas'], ['ao', 'à'], ['aos', 'às'], ['pelo', 'pela'], ['pelos', 'pelas']];
+const DETERMINERS: [string, string][] = [['o', 'a'], ['os', 'as'], ['um', 'uma'], ['do', 'da'], ['dos', 'das'], ['no', 'na'], ['nos', 'nas'], ['ao', 'à'], ['aos', 'às'], ['pelo', 'pela'], ['pelos', 'pelas'], ['novo', 'nova']];
 const CONTRACTIONS: Record<string, string> = { em: 'n', no: 'n', na: 'n', nos: 'n', nas: 'n', de: 'd', do: 'd', da: 'd', dos: 'd', das: 'd', por: 'pel', pelo: 'pel', pela: 'pel', ao: 'a', à: 'a', aos: 'a', às: 'a', o: '', a: '', os: '', as: '' };
 
 function variants(t: GameTerm, adjective: boolean): { en: string; pt: string }[] {
@@ -68,10 +68,11 @@ const sameCase = (word: string, like: string): string => (/^\p{Lu}/u.test(like) 
 // "um Waystone" → "uma Pedra-guia". Bold marks may sit between the two words.
 function agree(before: string, gender: 'm' | 'f' | undefined): string {
   if (!gender) return before;
-  return before.replace(/(?<![\p{L}])(\p{L}+)( \**)$/u, (all: string, word: string, gap: string) => {
-    const pair = DETERMINERS.find((d) => d.includes(word.toLowerCase()));
-    return pair ? sameCase(pair[gender === 'f' ? 1 : 0], word) + gap : all;
-  });
+  const m = before.match(/(?<![\p{L}])(\p{L}+)( \**)$/u);
+  const pair = m && DETERMINERS.find((d) => d.includes(m[1].toLowerCase()));
+  if (!m || !pair) return before;
+  const head = before.slice(0, m.index);
+  return (pair[0] === 'novo' ? agree(head, gender) : head) + sameCase(pair[gender === 'f' ? 1 : 0], m[1]) + m[2];
 }
 
 // "no Ziggurat Refuge" with "O Refúgio Zigurate" → "no Refúgio Zigurate": the name's own article joins the word before it.
@@ -115,6 +116,10 @@ export interface NamePair {
   pt: string;
   readonly re: RegExp;
 }
+
+// One-word maps ("Slash", "Spring", "Port") are plain words in a sentence; these two are only places.
+export const sentenceAreas = (areas: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(areas).filter(([en]) => en.includes(' ') || en === 'Fortress' || en === 'Wolvenhold'));
 
 export function namePairs(dicts: readonly Record<string, string>[]): NamePair[] {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

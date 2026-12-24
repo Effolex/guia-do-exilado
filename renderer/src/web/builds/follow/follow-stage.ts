@@ -102,6 +102,7 @@ function isOptional(stages: readonly FollowStage[], i: number, ranks: readonly (
 export function previousStageIndex(stages: readonly FollowStage[], idx: number, acts: ReadonlyMap<number, number>): number {
   const ranks = stages.map((_, i) => stageRank(stages, i, acts));
   const own = ranks[idx] ?? null;
+  const isFirst = (stageStart(stages[idx], acts) ?? Infinity) <= 1;
   const usable = (i: number) => i !== idx && !stages[i].skipped && !isOptional(stages, i, ranks);
   if (own != null) {
     let best = -1;
@@ -110,7 +111,7 @@ export function previousStageIndex(stages: readonly FollowStage[], idx: number, 
       if (rank == null || !usable(i) || rank > own || (rank === own && i > idx)) continue;
       if (best < 0 || rank >= (ranks[best] ?? -Infinity)) best = i;
     }
-    if (best >= 0 || own <= 1) return best;
+    if (best >= 0 || isFirst) return best;
   }
   for (let i = idx - 1; i >= 0; i--) if (usable(i)) return i;
   return -1;

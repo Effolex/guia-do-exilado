@@ -33,7 +33,7 @@
           </div>
           @if (x.r.price) {
             <span class="pr" [title]="x.r.priceText">
-              {{ x.r.price.amount }}
+              {{ amount(x.r.price.amount) }}
               @if (icon(x.r); as img) {
                 <img [src]="img" [alt]="x.r.price.currency" />
               } @else {

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const r = require('../main/src/services/vouch-reminders.cjs');
-const { REMIND_AFTER_MS, dueReminders } = await import('../renderer/src/web/services/vouch-due.ts');
+const { REMIND_AFTER_MS, cardFor, dueReminders } = await import('../renderer/src/web/services/vouch-due.ts');
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -99,6 +99,35 @@ test('avisa uma hora depois, o mais novo primeiro', () => {
   const list = [REMIND_AFTER_MS - 1, DAY, REMIND_AFTER_MS, 14 * DAY].map((ago, i) => ({ id: i + 1, askedAt: NOW - ago, until: NOW - ago + 14 * DAY }));
   assert.deepEqual(dueReminders(list, NOW).map((x) => x.id), [3, 2]);
   assert.deepEqual(dueReminders(list, NOW + 1).map((x) => x.id), [1, 3, 2]);
+});
+
+test('um cartão por vez, sem trocar o que o jogador está avaliando', () => {
+  const [a, b, c] = [1, 2, 3].map((id) => ({ id }));
+  assert.equal(cardFor([a, b, c], 0), a);
+  assert.equal(cardFor([c, a, b], 1), a);
+  assert.equal(cardFor([c, b], 1), c);
+  assert.equal(cardFor([], 1), undefined);
+});
+
+test('relógio do PC errado: vale o do servidor', () => {
+  const at = (ms) => new Date(ms).toUTCString();
+  assert.equal(r.skewOf(at(NOW), NOW + 3 * HOUR), -3 * HOUR);
+  assert.equal(r.skewOf(at(NOW), NOW - 2 * DAY), 2 * DAY);
+  assert.equal(r.skewOf(at(NOW), NOW + 3000), 0);
+  for (const bad of [null, '', 'ontem']) assert.equal(r.skewOf(bad, NOW), null);
+  // PC three hours ahead: asked ten minutes ago, so it is not time yet; and the page gets the time in its own clock.
+  const pc = NOW + 3 * HOUR;
+  const s = r.withSkew(r.add(r.EMPTY, ask(1, 'Brasa', HOUR / 6), 'boss', NOW), -3 * HOUR);
+  const [shown] = r.forPc(s, pc);
+  assert.equal(pc - shown.askedAt, HOUR / 6);
+  assert.equal(shown.until - pc, 14 * DAY - HOUR / 6);
+  assert.deepEqual(dueReminders([shown], pc), []);
+  assert.equal(r.withSkew(s, -3 * HOUR), s);
+  assert.equal(r.withSkew(s, null), s);
+  // Restart before any reply of the server: the file remembers it.
+  assert.deepEqual(r.forPc(r.load(JSON.parse(JSON.stringify(s)), pc), pc), [shown]);
+  // PC behind: a new request is not in the future.
+  assert.equal(r.forPc(r.withSkew(r.add(r.EMPTY, ask(1, 'Brasa', 0), '', NOW), 2 * DAY), NOW - 2 * DAY)[0].askedAt, NOW - 2 * DAY);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `lembretes de avaliação: ${checked} testes OK`);

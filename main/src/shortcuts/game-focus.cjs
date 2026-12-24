@@ -235,6 +235,7 @@ function notifyGameFocused() {
 }
 
 function pollEnv() {
+  if (shared.quitting) return;
   setExtraTitle(shared.config?.window?.gameTitle);
   const fg = stableForeground();
   const gained = fg.available && fg.poeFocused && !shared.lastFg?.poeFocused;

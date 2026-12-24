@@ -67,6 +67,7 @@ local function drop_bloodmarked(mods)
 	mark(sources.Bloodmarked, true)
 	mark(sources.Item, nil)
 	mark(sources.Desecrated, nil)
+	mark(sources.Jewel, nil)
 	for key, entry in pairs(mods or {}) do
 		local id = type(entry) == "table" and entry.tradeMod and tostring(entry.tradeMod.id)
 		local hash = id and id:match("stat_(%d+)")

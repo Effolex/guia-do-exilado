@@ -1,7 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { bridge, type VouchReminder } from '../background/bridge';
 import { I18n } from '../i18n/i18n';
-import { dueReminders } from './vouch-due';
+import { cardFor, dueReminders } from './vouch-due';
 
 const TICK_MS = 60_000;
 const NOTE_MS = 4000;
@@ -20,7 +20,11 @@ export class VouchRemindersService {
   private readonly put = signal<ReadonlySet<number>>(new Set());
   readonly now = signal(Date.now());
   readonly due = computed(() => dueReminders(this.all(), this.now()));
-  readonly shown = computed(() => this.due().filter((r) => !this.put().has(r.id)));
+  private readonly card = linkedSignal<readonly VouchReminder[], VouchReminder | undefined>({
+    source: () => this.due().filter((r) => !this.put().has(r.id)),
+    computation: (waiting, prev) => cardFor(waiting, prev?.value?.id ?? 0),
+  });
+  readonly shown = computed(() => [this.card()].filter((r) => !!r));
   // An open History screen marks these without reading the list again.
   readonly rated = signal<ReadonlySet<number>>(new Set());
   // Id being sent; 0 = none.
@@ -50,10 +54,9 @@ export class VouchRemindersService {
     this.put.update((s) => new Set([...s, id]));
   }
 
-  // Bar button: brings every card back, or puts them all away when they are already open.
+  // Bar button: opens the first card again, or puts them all away when one is open.
   toggle(): void {
-    const allOpen = this.shown().length === this.due().length;
-    this.put.set(allOpen ? new Set(this.due().map((r) => r.id)) : new Set());
+    this.put.set(this.shown().length ? new Set(this.due().map((r) => r.id)) : new Set());
   }
 
   async dismiss(id: number): Promise<void> {

@@ -59,6 +59,8 @@ export class ServicesCreateComponent {
   protected readonly to = signal('23:00');
   protected readonly details = signal('');
 
+  protected pressedOut = false;
+
   protected readonly bulk = computed(() => this.kind() !== 'service');
   protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
   protected readonly links = computed(() => this.state.verifiedLinks());
@@ -96,6 +98,11 @@ export class ServicesCreateComponent {
   @HostListener('document:keydown.escape')
   protected escape(): void {
     if (!this.state.busy()) this.close();
+  }
+
+  // Selecting a field's text and letting go out here is a click too: it must not throw the draft away.
+  protected outside(): void {
+    if (this.pressedOut) this.close();
   }
 
   protected close(): void {

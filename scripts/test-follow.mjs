@@ -258,6 +258,7 @@ same([3, 4, 6, 7, 8, 9].map((i) => base(giga, i)), [null, 3, 5, 6, 7, 8], '"Temp
 same([0, 1, 5, 6].map((i) => base(tactician, i)), [null, 0, null, 5], 'ato 1 depois das etapas de endgame não tem anterior');
 const gemling = titles(['Do 52 ao 58', '59+', '59+ Flameblast Swap (Opcional)', 'Early Endgame (Grenades)', 'Mid Endgame (Grenades)']);
 same(gemling.map((_, i) => base(gemling, i)), [null, 0, 1, 1, 3], 'etapa opcional não serve de base');
+same([['Leveling', 'Endgame'], ['Campaign', 'Maps'], ['Leveling', 'Early Endgame', 'Late Endgame']].map((l) => base(titles(l), l.length - 1)), [0, 0, 1], 'endgame sem nível compara com a etapa de antes');
 same(base(titles(['Level 10', 'Budget (Optional)', 'Rich']), 2), 0, 'sem posição: a de cima na lista que não é opcional');
 const typedEnd = gemling.map((x, i) => (i === 3 ? { ...x, userLevel: 68 } : x));
 same([66, 68].map((level) => stage.currentStageIndex(typedEnd, { level, act: 9 }, acts)), [1, 3], 'nível posto à mão no endgame não pula para a etapa seguinte');

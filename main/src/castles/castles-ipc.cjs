@@ -63,7 +63,7 @@ function state() {
 function cardState() {
   const v = watcher.view();
   const me = account();
-  const mine = me ? v.castles.filter((c) => isMine(c.account, me)).map((c) => ({ index: c.index, faction: c.faction, underAttack: c.underAttack })) : [];
+  const mine = me ? v.castles.filter((c) => isMine(c.account, me)).map((c) => ({ index: c.index, faction: c.faction, underAttack: c.underAttack, safe: !c.flags.length })) : [];
   return { status: v.status, counts: countFactions(v.castles), account: me, mine };
 }
 

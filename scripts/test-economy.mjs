@@ -713,6 +713,8 @@ test('nomes do câmbio: par pelo id, sem títulos da lista e sem trocar nome que
   assert.deepEqual(found, { 'Swift Alloy': 'Liga Veloz', 'Vaal Orb': 'Outro' });
   const r = names.addNames({ items: { 'Vaal Orb': 'Orbe Vaal' } }, found);
   assert.deepEqual(r.names.items, { 'Vaal Orb': 'Orbe Vaal', 'Swift Alloy': 'Liga Veloz' });
+  const levels = { items: { 'Thaumaturgic Flux (Level 8)': 'Fluxo Taumatúrgico (Nível 8)' } };
+  assert.deepEqual(names.otherLevels(levels, ['Thaumaturgic Flux (Level 5)', 'Vaal Orb', 'Other Flux (Level 2)']), { 'Thaumaturgic Flux (Level 5)': 'Fluxo Taumatúrgico (Nível 5)' });
 });
 
 console.log(process.exitCode ? 'economia: com erros' : `economia: ${checks} grupos ok`);

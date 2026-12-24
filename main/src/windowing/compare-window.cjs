@@ -338,6 +338,10 @@ function isCompareVisible() {
   return compareState.visible;
 }
 
+function isComparePinned() {
+  return compareState.pinned;
+}
+
 function hasPendingCompare() {
   return !!compareState.pending;
 }
@@ -357,7 +361,9 @@ function takePendingCompare() {
 }
 
 Object.assign(exports, {
+  hideCompare,
   isCompareVisible,
+  isComparePinned,
   hasPendingCompare,
   compareRequestAge,
   takePendingCompare,

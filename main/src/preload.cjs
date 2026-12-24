@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('exilado', {
   isElectron: true,
   config: {
     get: () => ipcRenderer.invoke('config:get'),
-    set: (cfg) => ipcRenderer.invoke('config:set', cfg),
+    set: (cfg, base) => ipcRenderer.invoke('config:set', cfg, base),
     onChanged: on('config:changed'),
   },
   state: {

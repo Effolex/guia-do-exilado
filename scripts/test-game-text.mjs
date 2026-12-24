@@ -10,10 +10,10 @@ registerHooks({
     return next(specifier.startsWith('.') && !/\.\w+$/.test(specifier) ? `${specifier}.ts` : specifier, context);
   },
 });
-const { inBothLanguages, namePairs, swapGameTerms, textToPt } = await import('../renderer/src/web/background/game-text.ts');
+const { inBothLanguages, namePairs, sentenceAreas, swapGameTerms, textToPt } = await import('../renderer/src/web/background/game-text.ts');
 
 const names = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../renderer/public/data/names-pt.json'), 'utf8'));
-const pairs = namePairs([names.areas, names.monsters, names.items, names.uniques, names.bases]);
+const pairs = namePairs([sentenceAreas(names.areas), names.monsters, names.items, names.uniques, names.bases]);
 let errors = 0;
 let checked = 0;
 const same = (got, want) => {
@@ -56,6 +56,9 @@ pt('Use um Waystone **T15', 'Use uma Pedra-guia **T15');
 pt('Use Waystones de 6 mods e poucas gems', 'Use Pedras-guia de 6 mods e poucas gemas');
 pt('os **Desecrated** não contam', 'os **Profanados** não contam');
 pt('um item corrupted, itens corrupted, as corrupted', 'um item corrompido, itens corrompidos, as corrompidas');
+
+for (const text of ['Whirling Slash e Twisters enchendo a tela', 'Spring Port, Forge e Decay']) pt(text, text);
+pt('ganha um novo Origin Spark, nem o Origin Spark', `ganha uma nova ${names.items['Origin Spark']}, nem a ${names.items['Origin Spark']}`);
 
 // English interface with the game in Portuguese.
 en('go to the **Ziggurat Refuge**, your base', 'go to the **Refúgio Zigurate**, your base');

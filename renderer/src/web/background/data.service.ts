@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ConfigService } from './config.service';
 import { GAME_TERMS } from './game-terms';
 import { MIN_TEXT_NAME, itemIconPath } from './item-icons';
-import { inBothLanguages, namePairs, swapGameTerms, textToPt } from './game-text';
+import { inBothLanguages, namePairs, sentenceAreas, swapGameTerms, textToPt } from './game-text';
 import type { AreaInfo, FlatStep, GuideFile, QuestVerb } from './models';
 import type { MapModDef } from '../../parser/map-parser';
 
@@ -186,7 +186,7 @@ export class DataService {
     const n = this.namesPt();
     // One-word bases ("Ring", "Blink") are plain words in a sentence, except the weapons ("Shortbow").
     const bases = Object.fromEntries(Object.entries(n.bases).filter(([en]) => en.includes(' ') || /(?:bow|sword|mace)$/.test(en)));
-    return namePairs([n.areas, n.monsters, n.items, n.uniques, bases]);
+    return namePairs([sentenceAreas(n.areas), n.monsters, n.items, n.uniques, bases]);
   });
 
   searchable(text: string): string {
