@@ -382,6 +382,15 @@ local function strip_pob_colors(line)
 	return tostring(line or ""):gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
 end
 
+-- What decides if the character can wear an item; "current" and "candidate" of the comparison's own checks.
+local WEAR_FIELDS = { "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt", "SpiritUnreserved" }
+
+local function wear_metrics(output)
+	local out = { CharacterLevel = build.characterLevel, QuestSpiritMissing = gde_quest_spirit_missing() }
+	for _, field in ipairs(WEAR_FIELDS) do out[field] = output[field] end
+	return out
+end
+
 local function build_item_summary(item)
 	if not item then
 		return nil
@@ -1779,11 +1788,14 @@ function M.evaluate_results(params)
 						trade_weight = raw_entry.weight,
 						stat_value = stat_value,
 						score_percent = score_percent,
+						base_dps = base_dps,
 						dps_delta = dps_delta,
 						dps_pct = dps_pct,
+						base_ehp = base_ehp,
 						ehp_delta = ehp_delta,
 						ehp_pct = ehp_pct,
-						spirit_free = new_output.SpiritUnreserved,
+						requirements = gde_item_requirements(item),
+						metrics = wear_metrics(new_output),
 						stat_details = stat_details,
 						compare_lines = compare_lines,
 						card = build_item_card(item, raw_entry.api_item),
@@ -1803,8 +1815,8 @@ function M.evaluate_results(params)
 			equipped_label = active_item and ((active_item.title or active_item.name or "") .. (active_item.baseName and active_item.baseName ~= "" and (", " .. active_item.baseName) or "")) or "",
 			evaluated_count = #evaluated,
 			filtered_out_count = filtered_out,
-			spirit_free = base_output.SpiritUnreserved,
-			quest_spirit_missing = gde_quest_spirit_missing(),
+			equipped_requirements = gde_item_requirements(active_item),
+			metrics = wear_metrics(base_output),
 			items = evaluated,
 		}
 	end)

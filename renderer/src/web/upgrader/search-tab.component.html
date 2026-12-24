@@ -58,6 +58,9 @@
               <span class="pills">
                 <span [class.pos]="it.dps_pct > 0.05" [class.neg]="it.dps_pct < -0.05">{{ 'pob.up.dps' | t }} {{ search.fmtPct(it.dps_pct) }}</span>
                 <span [class.pos]="it.ehp_pct > 0.05" [class.neg]="it.ehp_pct < -0.05">{{ 'pob.up.ehp' | t }} {{ search.fmtPct(it.ehp_pct) }}</span>
+                @if (cannotWear(it)) {
+                  <span class="neg">{{ 'compare.verdict.NOT_VIABLE' | t }}</span>
+                }
                 @if (it.spirit_short; as s) {
                   <span [class]="s.unverified ? 'maybe' : 'neg'">{{ (s.unverified ? 'upg.spirit.maybe' : 'upg.spirit.short') | t: { n: s.missing } }}</span>
                 }

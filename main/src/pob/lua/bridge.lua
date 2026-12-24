@@ -379,12 +379,15 @@ local EVALUABLE_SLOTS = {
 	["Amulet"] = true,
 	["Ring 1"] = true,
 	["Ring 2"] = true,
+	["Ring 3"] = true,
 	["Weapon 1"] = true,
 	["Weapon 2"] = true,
 }
 
 local function is_evaluable_slot(slot_name)
-	return EVALUABLE_SLOTS[slot_name] == true
+	if not EVALUABLE_SLOTS[slot_name] then return false end
+	-- PoB accepts a third ring in every build, but only counts it for a character that has the slot.
+	return slot_name ~= "Ring 3" or build.itemsTab.slots[slot_name].shown() == true
 end
 
 -- Jewel sockets are dynamic per-build slots named "Jewel <nodeId>" or "<slot> Jewel Socket <n>".
@@ -447,6 +450,12 @@ local function resolve_compatible_jewel_sockets_for_item(item)
 	}
 end
 
+local function item_requirements(item)
+	local req = item and item.requirements or {}
+	return { level_req = req.level, req_str = req.strMod, req_dex = req.dexMod, req_int = req.intMod }
+end
+gde_item_requirements = item_requirements
+
 local function item_summary(item)
 	if not item or not item.base then
 		return nil
@@ -460,6 +469,7 @@ local function item_summary(item)
 		end
 		table.sort(tags)
 	end
+	local req = item_requirements(item)
 	return {
 		name = item.name,
 		base_name = item.baseName,
@@ -470,10 +480,10 @@ local function item_summary(item)
 		corrupted = item.corrupted or false,
 		quality = item.quality,
 		ilvl = item.itemLevel,
-		level_req = item.requirements and item.requirements.level or nil,
-		req_str = item.requirements and item.requirements.strMod or nil,
-		req_dex = item.requirements and item.requirements.dexMod or nil,
-		req_int = item.requirements and item.requirements.intMod or nil,
+		level_req = req.level_req,
+		req_str = req.req_str,
+		req_dex = req.req_dex,
+		req_int = req.req_int,
 		primary_slot = item:GetPrimarySlot(),
 		tags = tags,
 		weapon = item.base.weapon and true or false,
@@ -556,10 +566,15 @@ local function slot_item_summary(slot_name)
 	if not item then
 		return { slot = slot_name, physical_slot = physical_slot, equipped = false }
 	end
+	local req = item_requirements(item)
 	return {
 		slot = slot_name,
 		physical_slot = physical_slot,
 		equipped = true,
+		level_req = req.level_req,
+		req_str = req.req_str,
+		req_dex = req.req_dex,
+		req_int = req.req_int,
 		item_id = item.id,
 		base_name = item.baseName,
 		name = item.name,
@@ -3127,8 +3142,10 @@ local function tx_begin(params)
 	}
 	-- Raw node references: jewels that replace node data or masteries need the actual prior value restored.
 	ctx.true_alloc_snapshot = {}
+	ctx.true_granted_snapshot = {}
 	for id, node in pairs(build.spec.allocNodes or {}) do
 		ctx.true_alloc_snapshot[id] = node
+		ctx.true_granted_snapshot[id] = node.isGrantedPassive
 	end
 	ctx.true_hash_overrides_snapshot = {}
 	for id, node in pairs(build.spec.hashOverrides or {}) do
@@ -3235,14 +3252,31 @@ local function repair_id_table(current, wanted_snapshot, on_add, on_remove)
 	return changed
 end
 
+-- PoB only takes back a passive given by an item when it carries both marks. Quest nodes are free without being granted.
+local function mark_granted(node, granted)
+	node.isGrantedPassive = granted
+	node.isFreeAllocate = granted
+end
+
 local function repair_tree_allocation(ctx)
 	local spec = build.spec
 	local changed = false
 	if repair_id_table(
 		spec.allocNodes or {},
 		ctx.true_alloc_snapshot or {},
-		function(id, node) if spec.nodes[id] then spec.nodes[id].alloc = true; spec.allocNodes[id] = spec.nodes[id] end end,
-		function(id) if spec.nodes[id] then spec.nodes[id].alloc = false end; spec.allocNodes[id] = nil end
+		function(id)
+			local node = spec.nodes[id]
+			if not node then return end
+			node.alloc = true
+			if ctx.true_granted_snapshot[id] then mark_granted(node, true) end
+			spec.allocNodes[id] = node
+		end,
+		function(id)
+			local node = spec.nodes[id]
+			if node then node.alloc = false end
+			if node and node.isGrantedPassive then mark_granted(node, nil) end
+			spec.allocNodes[id] = nil
+		end
 	) then changed = true end
 	-- Removing the jewel doesn't undo ReplaceNode; re-apply it as PoB's load path does.
 	if repair_id_table(

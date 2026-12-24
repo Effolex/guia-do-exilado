@@ -8,7 +8,7 @@ import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
 import { GearStripComponent } from './gear-strip.component';
 import { ListingPanelComponent } from './listing-panel.component';
-import { SORT_MODES, sortListings } from './listings';
+import { SORT_MODES, cannotWear, sortListings } from './listings';
 import { PobUpgradeStore } from './pob-upgrade.store';
 import { SearchFiltersComponent } from './search-filters.component';
 import { SearchOptionsComponent } from './search-options.component';
@@ -32,6 +32,7 @@ export class SearchTabComponent {
   private readonly i18n = inject(I18n);
   readonly testItem = output<string>();
 
+  protected readonly cannotWear = cannotWear;
   protected readonly options = signal(false);
   protected readonly weightsOpen = signal(false);
   protected readonly copied = linkedSignal({ source: this.search.result, computation: () => false });

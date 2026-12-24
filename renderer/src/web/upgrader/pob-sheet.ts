@@ -94,9 +94,3 @@ export function sheetResists(build: PobLoadBuildData | null, i18n: I18n): SheetR
 export function sheetNumber(n: number, locale: string): string {
   return fmtNum(n, locale);
 }
-
-export function mainNumbers(build: PobLoadBuildData | null): { dps: number | null; ehp: number | null } {
-  const { off, def } = buildGroups(build);
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  return { dps: num(mainDps(off)), ehp: num(def['ehp']) };
-}

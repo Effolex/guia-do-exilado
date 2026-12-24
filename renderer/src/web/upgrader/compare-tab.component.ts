@@ -76,7 +76,7 @@ export class CompareTabComponent {
         // Another character is loading: the old one's numbers leave the screen.
         this.store.runSeq++;
         this.result.set(loaded ? this.result() : null);
-        if (loaded && readItemText(this.raw())) void this.run();
+        if (loaded && readItemText(this.raw())) void this.runAgain();
       });
     });
   }
@@ -110,16 +110,25 @@ export class CompareTabComponent {
     if (readItemText(text)) void this.run(true);
   }
 
+  // The player already read why this item was refused: the same answer for another character is not said again.
+  private async runAgain(): Promise<void> {
+    const known = this.store.refusal;
+    await this.run();
+    if (known && this.pob.errorCode() === known) this.pob.clearError();
+  }
+
   // Only an item just sent picks its slot; working it out again leaves the player's choice alone.
   private async run(pickSlot = false): Promise<void> {
     const raw = this.raw().trim();
     if (!raw) return;
     const my = ++this.store.runSeq;
     this.store.resultFor = this.pob.loadedBuild();
+    this.store.refusal = '';
     const res = await this.pob.evaluateText(raw);
     // A newer item was sent meanwhile: this older answer must not cover it.
     if (my !== this.store.runSeq) return;
     this.result.set(res.ok ? res.data : null);
+    this.store.refusal = res.ok ? '' : (res.code ?? '');
     if (!res.ok) this.store.resultFor = null;
     if (!res.ok || !pickSlot) return;
     const picked = this.gear.selected()?.slotName ?? '';

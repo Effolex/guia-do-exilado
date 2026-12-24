@@ -1,7 +1,7 @@
 'use strict';
 /** Item evaluation over bridge.lua outputs (card rows, slot ranking); the verdict is in pob-verdict.cjs. */
 const { PobError } = require('./lua-host.cjs');
-const { PUBLIC_VERDICT_ORDER, judgeSlot } = require('./pob-verdict.cjs');
+const { PUBLIC_VERDICT_ORDER, judgeSlot, resolvePrimaryMetric } = require('./pob-verdict.cjs');
 
 const DIRECTION_EPS = 1e-9;
 const ELEMENT_TO_POB = {
@@ -20,6 +20,7 @@ const POB_TO_PRODUCT = {
   Amulet: 'AMULET',
   'Ring 1': 'RING_1',
   'Ring 2': 'RING_2',
+  'Ring 3': 'RING_3',
   'Weapon 1': 'WEAPON_1',
   'Weapon 2': 'WEAPON_2',
 };
@@ -163,9 +164,10 @@ function num(raw, field) {
   return Number.isFinite(n) ? n : null;
 }
 
-function normalizeMetrics(raw) {
+function normalizeMetrics(raw, buildInfo = null) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  let offensePrimary = num(r, 'CombinedDPS');
+  let offensePrimary = buildInfo ? num(r, resolvePrimaryMetric(buildInfo, r).field) : null;
+  if (offensePrimary === null) offensePrimary = num(r, 'CombinedDPS');
   // FullDPS and AverageDamage are not safe generic fallbacks.
   if (offensePrimary === null) offensePrimary = num(r, 'TotalDPS');
 
@@ -359,7 +361,7 @@ function guardrailPenalty(warnings) {
 }
 
 function evaluateSlotEntry({ parsedItem, pobSlot, productSlot, displayLabel, baselineRaw, candidateRaw, slotItem, buildInfo }) {
-  const judged = judgeSlot({ buildInfo, baselineRaw, candidateRaw, item: parsedItem });
+  const judged = judgeSlot({ buildInfo, baselineRaw, candidateRaw, item: parsedItem, equipped: slotItem });
   const head = headlineRows(baselineRaw, candidateRaw, judged.primaryField);
   const resists = judged.resists.filter((r) => r.cur !== null && r.cand !== null);
   const equippedTitle = slotItem?.title || slotItem?.name || '';

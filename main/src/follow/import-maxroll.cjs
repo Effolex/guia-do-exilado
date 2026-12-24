@@ -5,6 +5,7 @@ const common = require('./import-common.cjs');
 const { pairStages } = require('./pob-follow.cjs');
 const { HOSTS } = require('./import-input.cjs');
 const { fail } = require('./follow-errors.cjs');
+const { fillRanges } = require('../pob/roll-ranges.cjs');
 
 const PLANNER_API = 'https://planners.maxroll.gg/profiles/poe2/';
 const RE_GUIDE_PROFILE = /data-poe2-profile=["']([A-Za-z0-9_-]{1,80})["']/;
@@ -68,20 +69,18 @@ function treeOf(variant) {
   return list.length ? { version: '', nodes: list, ...model.treeSets({ set1: ids(1), set2: ids(2) }) } : null;
 }
 
-const RE_RANGE = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g;
-
 // "(65-74)% increased Spell Damage" + { spell_damage_+%: 70 } → "70% increased Spell Damage"; a range with no rolled value stays.
-function fillRanges(lines, rolled) {
+function fillRolled(lines, rolled) {
   const left = Object.values(rolled || {}).filter((v) => typeof v === 'number');
   return lines.map((line) =>
-    line.replace(RE_RANGE, (whole, lo, hi) => {
+    fillRanges(line, (lo, hi) => {
       const [a, b] = [Number(lo), Number(hi)].sort((x, y) => x - y);
       const i = left.findIndex((v) => (v >= a && v <= b) || (Math.abs(v) >= a && Math.abs(v) <= b));
-      if (i < 0) return whole;
+      if (i < 0) return null;
       const v = left.splice(i, 1)[0];
       // "reduced" stats are stored negative against a positive range; a range that allows negatives keeps the sign.
-      return String(a < 0 ? v : Math.abs(v));
-    }).replace(/\+-(?=\d)/g, '-'),
+      return a < 0 ? v : Math.abs(v);
+    }),
   );
 }
 
@@ -89,7 +88,7 @@ function modTexts(group) {
   const out = [];
   for (const [modId, rolled] of Object.entries(group || {})) {
     const lines = common.modLinesById(modId);
-    if (lines) out.push(...fillRanges(lines, rolled));
+    if (lines) out.push(...fillRolled(lines, rolled));
   }
   return out;
 }

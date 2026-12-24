@@ -144,6 +144,14 @@ export interface CompareMetricRow {
   // Resistance rows only: CAP_LOST, CAP_REACHED, BELOW_CAP_WORSENED, ...
   cap_state?: string | null;
 }
+export interface CompareWarning {
+  text?: string;
+  detail?: string;
+  severity?: string;
+  code?: string;
+  metric?: string;
+  values?: { cur?: number; cand?: number; cap?: number };
+}
 export interface ComparePresentation {
   item_name: string;
   base_type: string;
@@ -159,14 +167,7 @@ export interface ComparePresentation {
   score?: number;
   resists?: { key: string; cur: number; cand: number; cap: number | null }[];
   pob_lines?: { text: string; tone: 'positive' | 'negative' | 'neutral' }[];
-  warnings?: {
-    text?: string;
-    detail?: string;
-    severity?: string;
-    code?: string;
-    metric?: string;
-    values?: { cur?: number; cand?: number; cap?: number };
-  }[];
+  warnings?: CompareWarning[];
   verdict: string;
   verdict_label: string;
 }
@@ -453,11 +454,16 @@ export interface PobTraderResultItem {
   trade_weight: number;
   stat_value: number;
   score_percent: number;
+  // The numbers with the item worn now.
+  base_dps: number;
+  base_ehp: number;
   dps_delta: number;
   dps_pct: number;
   ehp_delta: number;
   ehp_pct: number;
   spirit_short?: { missing: number; unverified: boolean } | null;
+  // Level or attributes the character lacks for it; the same warnings as the comparison.
+  wear_warnings?: CompareWarning[];
   stat_details: { label: string; stat: string; percent_change: number; weight_mult: number }[];
   compare_lines: PobTraderCompareLine[];
   card: PobTraderItemCard;

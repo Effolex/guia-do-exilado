@@ -142,7 +142,8 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: var(--select-wrap, nowrap);
+      line-height: var(--select-lh, inherit);
     }
     .chev {
       flex: none;

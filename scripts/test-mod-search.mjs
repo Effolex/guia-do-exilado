@@ -205,15 +205,14 @@ test('modificador que saiu do jogo: fora da lista, mas a busca salva com ele con
 test('"increased Charges" salvo antes abre com o texto do jogo', () => {
   const s = selectionFromSaved(cleanSel({ cls: 'charms', mods: { '#% increased Charges': 28 }, avoid: [] }, 'base'));
   assert.deepEqual(s.mods, { '#% increased maximum Charges': 28 });
-
+  const charms = load('charms');
+  const text = selectionSearch({ kind: 'base', sel: s, data: charms, tokens: modTokens(charms, 'pt'), lang: 'pt' }).text;
+  assert.ok(stashMatches(text, 'Classe do Item: Patuás\nCargas máximas aumentadas em 28%'), text);
+});
 test('modificador que só mudou de letra maiúscula não sai da busca salva', () => {
   const s = selectionFromSaved(cleanSel({ cls: 'jewels', mods: { '#% increased Crossbow Reload Speed': 0 }, avoid: [] }, 'base'));
   const list = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/regex/jewels.json', import.meta.url), 'utf8')).mods.flatMap((m) => m.en);
   for (const key of Object.keys(s.mods)) assert.ok(list.includes(key), key);
-});
-  const charms = load('charms');
-  const text = selectionSearch({ kind: 'base', sel: s, data: charms, tokens: modTokens(charms, 'pt'), lang: 'pt' }).text;
-  assert.ok(stashMatches(text, 'Classe do Item: Patuás\nCargas máximas aumentadas em 28%'), text);
 });
 test('modificador de nome longo não é cortado ao salvar', () => {
   const long = statLines(jewels).map((l) => l.key).sort((a, b) => b.length - a.length)[0];

@@ -58,6 +58,21 @@ try {
   must(await worker.evaluateItem({ ...build, itemRaw: AMULET }));
   assert.deepEqual(must(await worker.loadBuild(build)).build.metrics, before);
 
+  // The equipped amulet gives a jewel socket: the second amulet tried must lose it just like the first one.
+  const amuletRows = async (on, itemRaw) => must(await worker.evaluateItem({ ...on, itemRaw })).slots[0].presentation.rows;
+  const granted = (name) => {
+    const file = path.join(dir, `${name}.xml`);
+    const withSocket = fs.readFileSync(buildPath, 'utf8').replace('Allocates Paragon', "Allocates Zarokh's Gift").replaceAll('nodeId="7960"', 'nodeId="11184"');
+    // That socket only takes jewels that are not unique.
+    fs.writeFileSync(file, withSocket.replace(/Rarity: UNIQUE(\s+Heart of the Well)/, 'Rarity: RARE$1'));
+    return { ...build, buildPath: file };
+  };
+  const second = AMULET.replace('+30 to', '+31 to');
+  const direct = await amuletRows(granted('granted-direct'), second);
+  const inSequence = granted('granted-sequence');
+  await amuletRows(inSequence, AMULET);
+  assert.deepEqual(await amuletRows(inSequence, second), direct, 'o segundo amuleto testado perde a passiva do amuleto equipado');
+
   // A campaign character meets enemies of its own level and the resistance penalty of its act, unless PoB says otherwise.
   const levelPath = path.join(dir, 'level.xml');
   const atLevel = async (level, penalty = '') => {
@@ -74,8 +89,21 @@ try {
   const belt = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', statWeights: [{ stat: 'FullDPS', weight: 1 }, { stat: 'TotalEHP', weight: 1 }] }));
   assert.ok(belt.mod_weights.length > 3 && !belt.mod_weights.some((m) => /^Legacy of/.test(m.text)), 'cinto não procura mods do Mageblood');
 
+  const warned = AMULET.replace('Test Thing', 'You cannot use this item. Its stats will be ignored\n--------\nTest Thing');
+  assert.equal(must(await worker.evaluateItem({ ...build, itemRaw: warned })).slots[0].presentation.item_name, 'Test Thing, Bloodstone Amulet', 'o aviso do jogo não vira o nome');
+
   const life = async (itemRaw) => percent(must(await worker.evaluateItem({ ...build, itemRaw })).slots[0], 'ehp');
   assert.equal(await life(QUALITY_COPIED), await life(QUALITY_FINAL), 'mod aumentado pela qualidade vale o número do jogo');
+
+  // The third ring only counts for a character that has the slot, from Unfurled Finger in the Ritualist tree.
+  const ring3 = path.join(dir, 'ring3.xml');
+  fs.writeFileSync(ring3, fs.readFileSync(buildPath, 'utf8').replace(/<Spec ascendClassId="1" ascendancyInternalId="Sorceress1" classId="7" classInternalId="7"([^>]*nodes=")/, '<Spec ascendClassId="3" ascendancyInternalId="Huntress3" classId="8" classInternalId="8"$136365,17058,34785,').replace('<Slot itemId="0" itemPbURL="" name="Ring 3"/>', '<Slot itemId="8" itemPbURL="" name="Ring 3"/>'));
+  const ringSlots = async (on) => must(await worker.evaluateItem({ ...on, itemRaw: text('Rings', 'Sapphire Ring', '+30 to maximum Life') })).slots.map((s) => [s.pob_slot, s.presentation.verdict !== 'NOT_EVALUATED']);
+  assert.deepEqual(await ringSlots(build), [['Ring 1', true], ['Ring 2', true]]);
+  assert.deepEqual(await ringSlots({ ...build, buildPath: ring3 }), [['Ring 1', true], ['Ring 2', true], ['Ring 3', true]]);
+  const third = must(await worker.evaluateItem({ ...build, buildPath: ring3, itemRaw: text('Rings', 'Sapphire Ring', '+300 to maximum Life') })).slots.find((x) => x.pob_slot === 'Ring 3');
+  assert.equal(third.presentation.rows.find((r) => r.key === 'life').absolute_delta, 300, 'o terceiro anel conta');
+  must(await worker.loadBuild(build));
 
   // The build holds a wand and a sceptre: the game allows one sceptre, so it only replaces the other one.
   const sceptreSlots = must(await worker.evaluateItem({ ...build, itemRaw: text('Sceptres', ...SCEPTRE) })).slots;
@@ -101,6 +129,15 @@ try {
   const all = await freeSpirit(onNewTree('quests-all', '7753,14354,46213,55625,'));
   assert.equal(none.QuestSpiritMissing, all.SpiritUnreserved - none.SpiritUnreserved, 'o que falta é o que as missões dão');
   assert.equal(all.QuestSpiritMissing, 0);
+
+  // A listing the character cannot wear says so, with the same warnings as the comparison.
+  const plate = { ...listing, item: { ...listing.item, typeLine: 'Soldier Cuirass', baseType: 'Soldier Cuirass', grantedSkills: [], explicitMods: [] } };
+  const heavy = must(await worker.traderEvaluateResults({ ...build, slotName: 'Body Armour', listings: [plate], league: 'Standard' })).items[0];
+  const worn = (slot) => slot.presentation.warnings.filter((w) => /REQUIREMENT/.test(w.code));
+  const [heavyCopied] = must(await worker.evaluateItem({ ...build, itemRaw: heavy.item_raw })).slots;
+  assert.equal(heavy.wear_warnings[0]?.metric, 'strength');
+  assert.deepEqual(heavy.wear_warnings, worn(heavyCopied), 'o anúncio avisa o mesmo que a comparação');
+  assert.deepEqual(sold.wear_warnings, worn(copied));
 
   // With quest rewards on the tree the number is certain, and the item is at most a sidegrade.
   const oneQuest = onNewTree('quests-one', '7753,');
@@ -134,6 +171,18 @@ try {
     if (lost) assert.equal(Math.round(percent(same, 'primary_offense')), -100, `${name}: a habilidade sai com o item`);
     assert.ok(Math.abs(ad.ehp_pct - percent(same, 'ehp')) < 0.1, `${name}: vida ${ad.ehp_pct} x ${percent(same, 'ehp')}`);
     assert.ok(Math.abs(ad.dps_pct - percent(same, 'primary_offense')) < 0.1, `${name}: dano ${ad.dps_pct} x ${percent(same, 'primary_offense')}`);
+  }
+  // The damage on the sheet is the one the comparison starts from, minions included.
+  const minions = path.join(dir, 'minions.xml');
+  fs.writeFileSync(minions, fs.readFileSync(buildPath, 'utf8').replace(/includeInFullDPS="nil"( label="") mainActiveSkill="2" mainActiveSkillCalcs="2"(>\s*<Gem [^>]*)count="1"([^>]*)gemId="[^"]*SkillGemSpellTotem"([^>]*)nameSpec="Spell Totem"([^>]*)skillId="[^"]*" variantId="[^"]*"/, 'includeInFullDPS="true"$1 mainActiveSkill="1" mainActiveSkillCalcs="1"$2count="5"$3$4nameSpec="Skeletal Warrior"$5skillId="SummonSkeletalWarriorsPlayer"'));
+  const army = { ...build, buildPath: minions };
+  assert.equal(must(await worker.loadBuild(army)).build.build.main_skill_identity.damage_owner, 'MINION');
+  const armyAd = must(await worker.traderEvaluateResults({ ...army, slotName: 'Amulet', listings: [{ ...listing, item: { ...listing.item, typeLine: 'Bloodstone Amulet', baseType: 'Bloodstone Amulet', grantedSkills: [] } }], league: 'Standard' })).items[0];
+  assert.ok(armyAd.base_dps > 0 && armyAd.base_ehp > 0, 'o anúncio diz o número de antes');
+  for (const on of [build, army]) {
+    const sheet = must(await worker.loadBuild(on)).build.normalized.offense.primary_dps;
+    assert.ok(sheet > 0);
+    assert.equal(sheet, (await amuletRows(on, AMULET)).find((r) => r.key === 'primary_offense').cur, 'dano da ficha e da comparação');
   }
   // The granted level of the equipped sceptre goes back after a listing with another level.
   const ring = { ...listing, item: { ...listing.item, typeLine: 'Sapphire Ring', baseType: 'Sapphire Ring', grantedSkills: [] } };

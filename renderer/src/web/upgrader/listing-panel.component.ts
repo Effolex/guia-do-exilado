@@ -2,16 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { tradeSiteUrl, travelSpent } from '../background/trade-site';
 import { bridge, type PobTraderResultItem } from '../background/bridge';
 import { DataService } from '../background/data.service';
-import { PobService } from '../background/pob.service';
 import { ChangeRowsComponent, type ChangeRow } from '../compare/change-rows.component';
+import { warningText } from '../compare/compare-text';
 import { groupPobLines, pobLines } from '../compare/compare-view';
 import { I18n, TPipe } from '../i18n/i18n';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
-import { beforeAfter } from './gear-slots';
 import { cardOfListing } from './item-card';
 import { ItemCardComponent } from './item-card.component';
-import { mainNumbers, sheetNumber } from './pob-sheet';
+import { sheetNumber } from './pob-sheet';
 import { PobUpgradeStore } from './pob-upgrade.store';
 import { UpgradeSearchService } from './upgrade-search.service';
 
@@ -27,7 +26,6 @@ const SAME_PCT = 0.05;
 })
 export class ListingPanelComponent {
   protected readonly search = inject(UpgradeSearchService);
-  private readonly pob = inject(PobService);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
 
@@ -55,10 +53,10 @@ export class ListingPanelComponent {
     return cardOfListing(c, props, flags);
   });
 
+  protected readonly wearWarnings = computed(() => (this.item().wear_warnings ?? []).map((w) => warningText(this.i18n, w)));
   protected readonly rows = computed<ChangeRow[]>(() => {
     const it = this.item();
-    const now = mainNumbers(this.pob.loadedBuild());
-    return [this.row('primary_offense', it.dps_delta, it.dps_pct, now.dps), this.row('ehp', it.ehp_delta, it.ehp_pct, now.ehp)];
+    return [this.row('primary_offense', it.base_dps, it.dps_delta, it.dps_pct), this.row('ehp', it.base_ehp, it.ehp_delta, it.ehp_pct)];
   });
   protected readonly groups = computed(() => groupPobLines(pobLines(this.item().compare_lines, this.i18n.locale())));
   protected readonly lineCount = computed(() => this.item().compare_lines.length);
@@ -68,15 +66,13 @@ export class ListingPanelComponent {
     return !!token && !this.usedTravel().has(token);
   });
 
-  private row(key: string, delta: number, pct: number, now: number | null): ChangeRow {
-    const v = beforeAfter(delta, pct, now);
-    const show = (n: number | undefined) => (n === undefined ? '—' : sheetNumber(n, this.i18n.locale()));
+  private row(key: string, base: number, delta: number, pct: number): ChangeRow {
     const same = Math.abs(pct) < SAME_PCT;
     return {
       key,
       label: this.i18n.t('compare.row.' + key),
-      cur: show(v?.before),
-      cand: show(v?.after),
+      cur: sheetNumber(base, this.i18n.locale()),
+      cand: sheetNumber(base + delta, this.i18n.locale()),
       delta: this.search.fmtPct(pct),
       tone: same ? 'neu' : pct > 0 ? 'pos' : 'neg',
     };

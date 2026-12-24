@@ -75,6 +75,28 @@ Implicits: 1
 Corrupted
 <ModRange id="1" range="0.5"/>`);
 same(item, { name: 'Rapture Spiral', base: 'Mnemonic Ring', rarity: 'rare', mods: ['8% increased maximum Mana', '24% increased Cast Speed'], implicitCount: 1 }, 'item raro do PoB');
+const warded = pobData.parseItem('Rarity: RARE\nRapture Spiral\nMnemonic Ring\nBase Type Id: Metadata/Items/Rings/Ring1\nRunic Ward: 292\nImplicits: 0\n24% increased Cast Speed\nLose 5 Runic Ward when you Block');
+same(warded.mods, ['24% increased Cast Speed', 'Lose 5 Runic Ward when you Block'], 'dados do item não são mods');
+// PoB keeps the range and how far into it the item rolled; the player sees the rolled number.
+const rolled = (line) => pobData.parseItem(`Rarity: RARE\nRapture Spiral\nMnemonic Ring\nImplicits: 0\n${line}`).mods[0];
+for (const [line, want] of [
+  ['{tags:mana}{range:1}(135-154)% increased Mana', '154% increased Mana'],
+  ['{range:0.111}{prefix}+(47-56) to maximum Life', '+48 to maximum Life'],
+  ['{range:0,1}Adds (10-14) to (20-25) Fire Damage', 'Adds 10 to 25 Fire Damage'],
+  ['{range:0.5}Adds (10-14) to (20-24) Fire Damage', 'Adds 12 to 22 Fire Damage'],
+  ['{range:0.625}Flasks gain (0.25-0.33) charges per Second', 'Flasks gain 0.3 charges per Second'],
+  ['{range:0}+(-15-10)% to Fire Resistance', '-15% to Fire Resistance'],
+  ['{range:0.25}(-20-20)% increased Rarity of Items found', '10% reduced Rarity of Items found'],
+  ['(10-20)% increased Mana', '(10-20)% increased Mana'],
+]) same(rolled(line), want, line);
+const versions = pobData.parseItem([
+  'Rarity: UNIQUE', 'Headhunter', 'Heavy Belt', 'Version: Pre 0.2', 'Version: Current', 'Selected Version: 2', 'Base Variant: Heavy Belt', 'Variant: Pre 0.4', 'Variant: Current',
+  'Selected Variant: 2', 'Has Alt Variant: true', 'Selected Alt Variant: 3', '{variant:2}Heavy Belt', 'Implicits: 2', '{variant:1}Has (1-3) Charm Slots', '{variant:2}Has 2 Charm Slots',
+  '{version:1}+10 to Strength', '{version:2}+20 to Strength', '{variant:3}+30 to maximum Life', '{variant:4}+40 to maximum Life', 'Twice Corrupted',
+].join('\n'));
+same([versions.mods, versions.implicitCount], [['Has 2 Charm Slots', '+20 to Strength', '+30 to maximum Life'], 1], 'só as linhas da versão escolhida');
+const grouped = pobData.parseItem('Rarity: UNIQUE\nMageblood\nUtility Belt\nSelected Variant Group: 1=2\nImplicits: 0\n{variant:1}{group:1}+1 to Strength\n{variant:2}{group:1}+2 to Strength');
+same(grouped.mods, ['+2 to Strength'], 'só a variante escolhida do grupo');
 const magic = pobData.parseItem('Rarity: MAGIC\nClinician&apos;s Silver Charm\nImplicits: 0\n35% increased Duration');
 same([magic.name, magic.base, magic.mods], ["Clinician's Silver Charm", "Clinician's Silver Charm", ['35% increased Duration']], 'item mágico: base = nome');
 same(pobData.parseNotes('<PathOfBuilding2><Notes>^xFF0000Fogo^7 acima de 30%\n\n\n\nfim</Notes></PathOfBuilding2>'), 'Fogo acima de 30%\n\nfim', 'notas sem cores do PoB');

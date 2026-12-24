@@ -263,19 +263,29 @@ function attributeWarnings(rawCur, rawCand) {
   return out;
 }
 
-function equipWarnings(item, rawCur, rawCand) {
+const shortBy = (need, have) => (need === null || have === null ? 0 : Math.max(0, need - have));
+
+// An item worn with the same shortage, or a worse one, shows that the numbers are off (a pasted character), not that the new item cannot be used.
+function equipWarnings(item, rawCur, rawCand, equipped) {
   const failed = [];
   const level = num(item, 'level_req');
   const charLevel = num(rawCur, 'CharacterLevel');
-  if (level !== null && charLevel !== null && level > charLevel) failed.push({ metric: 'level', need: level, have: charLevel });
+  if (shortBy(level, charLevel) > shortBy(num(equipped, 'level_req'), charLevel)) failed.push({ metric: 'level', need: level, have: charLevel });
   for (const [metric, key, field] of [['strength', 'req_str', 'Str'], ['dexterity', 'req_dex', 'Dex'], ['intelligence', 'req_int', 'Int']]) {
     const need = num(item, key);
     const have = num(rawCand, field);
-    if (need !== null && need > 0 && have !== null && need > have) failed.push({ metric, need, have });
+    if (shortBy(need, have) > shortBy(num(equipped, key), num(rawCur, field)) + ATTR_EPS) failed.push({ metric, need, have });
   }
   if (!failed.length) return [];
   const f = failed[0];
   return [{ code: 'EQUIP_REQUIREMENT_NOT_MET', severity: 'critical', metric: f.metric, values: { cand: f.have, cap: f.need }, explains: failed.map((x) => x.metric) }];
+}
+
+// An attribute the item itself lacks is its own warning, not "other items" too (ExileLens).
+function wearWarnings(item, rawCur, rawCand, equipped) {
+  const equip = equipWarnings(item, rawCur, rawCand, equipped);
+  const explained = new Set(equip.flatMap((w) => w.explains));
+  return [...attributeWarnings(rawCur, rawCand).filter((w) => !explained.has(w.metric)), ...equip.map(({ explains, ...w }) => w)];
 }
 
 function manaSustainLost(rawCur, rawCand) {
@@ -295,7 +305,7 @@ function spiritShortage(rawCur, rawCand) {
   return { missing: Math.ceil(-(after + quest) - SPIRIT_EPS), unverified: quest > 0 };
 }
 
-function buildWarnings(profile, resist, rawCur, rawCand, item) {
+function buildWarnings(profile, resist, rawCur, rawCand, item, equipped) {
   const warnings = [];
   const off = profile.primary_offense;
   if (off.current !== null && off.current > SKILL_COLLAPSE && (off.candidate ?? 0) <= SKILL_COLLAPSE) {
@@ -317,13 +327,7 @@ function buildWarnings(profile, resist, rawCur, rawCand, item) {
     const [code, severity] = spirit.unverified ? ['SPIRIT_SHORTAGE_UNVERIFIED', 'high'] : ['SPIRIT_SHORTAGE', 'critical'];
     warnings.push({ code, severity, metric: 'spirit', values: { cand: spirit.missing } });
   }
-  // An attribute the item itself lacks is its own warning, not "other items" too (ExileLens).
-  const equip = equipWarnings(item, rawCur, rawCand);
-  const explained = new Set(equip.flatMap((w) => w.explains));
-  warnings.push(
-    ...attributeWarnings(rawCur, rawCand).filter((w) => !explained.has(w.metric)),
-    ...equip.map(({ explains, ...w }) => w),
-  );
+  warnings.push(...wearWarnings(item, rawCur, rawCand, equipped));
   const floor = num(rawCur, 'RequiredEHP') ?? num(rawCand, 'RequiredEHP');
   const ehp = profile.ehp;
   if (floor !== null && ehp.current !== null && ehp.candidate !== null && ehp.candidate < floor - 0.5 && floor - 0.5 <= ehp.current) {
@@ -504,11 +508,11 @@ function decideVerdict(rawScore, guardrails, partial, conflict) {
 }
 
 /** 50 = same as equipped; guardrail-only warning codes stay internal. */
-function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item }) {
+function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item, equipped }) {
   const primary = resolvePrimaryMetric(buildInfo, baselineRaw);
   const profile = buildMetricProfile(baselineRaw, candidateRaw, primary.field);
   const resist = analyzeResistances(baselineRaw, candidateRaw);
-  const warnings = buildWarnings(profile, resist, baselineRaw, candidateRaw, item);
+  const warnings = buildWarnings(profile, resist, baselineRaw, candidateRaw, item, equipped);
   const guardrails = evaluateGuardrails(new Set(warnings.map((w) => w.code)), resist, profile);
   const rawScore = scoreProfile(profile, resist);
   const partial = isPartial(profile, primary, baselineRaw, candidateRaw);
@@ -526,4 +530,4 @@ function judgeSlot({ buildInfo, baselineRaw, candidateRaw, item }) {
   };
 }
 
-module.exports = { judgeSlot, spiritShortage, resolvePrimaryMetric, PUBLIC_VERDICT_ORDER };
+module.exports = { judgeSlot, spiritShortage, wearWarnings, resolvePrimaryMetric, PUBLIC_VERDICT_ORDER };

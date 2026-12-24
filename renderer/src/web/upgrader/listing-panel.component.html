@@ -1,5 +1,8 @@
 <app-item-card [image]="image()" [label]="'upg.listing' | t" [name]="name()" [base]="base()" [card]="card()" />
 <app-change-rows [rows]="rows()" />
+@for (w of wearWarnings(); track $index) {
+  <p class="spirit">{{ w }}</p>
+}
 @if (item().spirit_short; as s) {
   <p class="spirit" [class.maybe]="s.unverified">{{ (s.unverified ? 'compare.warn.SPIRIT_SHORTAGE_UNVERIFIED' : 'compare.warn.SPIRIT_SHORTAGE') | t: { n: s.missing } }}</p>
 }

@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { withoutWarning } = require('../app/item-text.cjs');
 const { LuaHost, PobError } = require('./lua-host.cjs');
 const {
   detectCommonPobInstallation,
@@ -119,7 +120,7 @@ class HostState {
   _decorateBuild(raw) {
     const out = raw && typeof raw === 'object' ? { ...raw } : {};
     if (out.metrics && !out.normalized) {
-      out.normalized = normalizeMetrics(out.metrics);
+      out.normalized = normalizeMetrics(out.metrics, out.build || out);
     }
     return out;
   }
@@ -199,6 +200,12 @@ class HostState {
       loadout: loadout !== undefined ? String(loadout) : this.loadout,
     });
   }
+}
+
+function withCleanItems(params) {
+  const out = { ...params };
+  for (const key of ['item_raw', 'baseline_item_raw']) if (out[key]) out[key] = withoutWarning(out[key]);
+  return out;
 }
 
 const HANDLERS = {
@@ -345,7 +352,7 @@ async function handleRequest(req) {
     }
     reqId = req.id ?? null;
     const method = String(req.method || '').trim();
-    const params = req.params && typeof req.params === 'object' ? req.params : {};
+    const params = withCleanItems(req.params && typeof req.params === 'object' ? req.params : {});
     const handler = HANDLERS[method];
     if (!handler) {
       sendReply({ id: reqId, ok: false, error: { code: 'UNKNOWN_METHOD', message: `Unknown method: ${method}` } });

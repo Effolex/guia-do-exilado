@@ -17,7 +17,7 @@ const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 
 const require = createRequire(import.meta.url);
-const { looksLikeItem, isPtItem } = require('../main/src/app/item-text.cjs');
+const { looksLikeItem, isPtItem, withoutWarning } = require('../main/src/app/item-text.cjs');
 const { normalizeMetrics, evaluateItem } = require('../main/src/pob/pob-evaluator.cjs');
 
 let errors = 0;
@@ -186,6 +186,53 @@ test('Portuguese headers: broken (Rompido), desecrated (Profanado) and crafted (
 test('Portuguese rarities become the English words the card uses', () => {
   assert.equal(readItemText(ptItem('TrilhaPerdição')).rarity, 'rare');
   assert.equal(readItemText(ptItem('Caça-cabeças')).rarity, 'unique');
+});
+
+test('an item with the "cannot use" warning shows its own name and base, in both languages', () => {
+  const trap = readItemText(EN_ITEMS['snare-trap-cannot-use']);
+  assert.deepEqual([trap.name, trap.base, trap.rarity], ['Dread Tool', 'Snare Trap', 'rare']);
+  const helm = ptItem('Chama Sagrada').replace(/^(Raridade: .*)$/m, '$1\nVocê não pode usar este item. Os efeitos serão ignorados\n--------');
+  assert.deepEqual(readItemText(helm), readItemText(ptItem('Chama Sagrada')));
+});
+
+test('PoB2 gets the item without the "cannot use" warning, which it takes for the name', () => {
+  const trap = EN_ITEMS['snare-trap-cannot-use'];
+  assert.match(withoutWarning(trap), /^Item Class: Traps\r?\nRarity: Rare\r?\nDread Tool\r?\nSnare Trap\r?\n-{8}/);
+  assert.match(withoutWarning('Rarity: Rare\nVocê não pode usar este item. Os efeitos serão ignorados\n--------\nDread Tool\nSapphire Ring'), /^Rarity: Rare\nDread Tool\nSapphire Ring$/);
+  assert.equal(withoutWarning(EN_ITEMS['breach-ring']), EN_ITEMS['breach-ring']);
+});
+
+test('PoB2 text (an item for sale) shows its mods, properties and flags', () => {
+  const sold = readItemText(`Rarity: RARE
+Test Thing
+Grand Regalia
+Armour: 218
+Energy Shield: 90
+Item Level: 82
+Quality: 20
+Sockets: S S
+Rune: None
+LevelReq: 65
+Implicits: 2
+{enchant}{rune}+12% to Cold Resistance
++10% to all Elemental Resistances
+{fractured}+100 to maximum Life
+{desecrated}+30% to Fire Resistance
+{crafted}Has 1 Charm Slot
+50% increased Energy Shield
+Corrupted`);
+  assert.deepEqual([sold.name, sold.base, sold.rarity, sold.flags], ['Test Thing', 'Grand Regalia', 'rare', ['Corrupted']]);
+  assert.deepEqual(sold.props.map((p) => `${p.label} ${p.value}`), ['Armour 218', 'Energy Shield 90', 'Item Level 82', 'Quality +20%']);
+  assert.deepEqual(sold.mods, [
+    { text: '+12% to Cold Resistance', kind: 'rune' },
+    { text: '+10% to all Elemental Resistances', kind: 'implicit' },
+    { text: '+100 to maximum Life', kind: 'fractured' },
+    { text: '+30% to Fire Resistance', kind: 'desecrated' },
+    { text: 'Has 1 Charm Slot', kind: 'crafted' },
+    { text: '50% increased Energy Shield', kind: 'explicit' },
+  ]);
+  const magic = readItemText('Rarity: MAGIC\nHealthy Rawhide Belt\nItem Level: 40\nImplicits: 0\n+20 to maximum Life');
+  assert.deepEqual([magic.name, magic.base, magic.mods.length], ['Healthy Rawhide Belt', '', 1]);
 });
 
 test('Windows line endings and extra blank lines read the same', () => {

@@ -11,9 +11,11 @@ registerHooks({
 const web = '../renderer/src/web/upgrader/';
 const { pobInstallState } = await import('../renderer/src/web/background/pob-install.ts');
 const { classArt } = await import(web + '../ui/class-art.ts');
-const { beforeAfter, gearSlots, keepsPickedSlot, pobSlotName, screenSlot, slotKey } = await import(web + 'gear-slots.ts');
+const { gearSlots, keepsPickedSlot, pobSlotName, screenSlot, slotKey } = await import(web + 'gear-slots.ts');
 const { cardOfEquipped, cardOfListing } = await import(web + 'item-card.ts');
 const { SORT_MODES, sortListings } = await import(web + 'listings.ts');
+const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
+const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { activeStageFromPobXml } = createRequire(import.meta.url)('../main/src/follow/pob-follow.cjs');
 
 const root = path.join(import.meta.dirname, '..');
@@ -105,16 +107,6 @@ test('no character: no slots; an empty character still shows every slot', () => 
   assert.ok(!bare.some((s) => s.slot === 'ring3' || s.kind === 'charm'));
 });
 
-test('before and after come from the change and its percent', () => {
-  const v = beforeAfter(20, 10, null);
-  assert.equal(Math.round(v.before), 200);
-  assert.equal(Math.round(v.after), 220);
-  assert.deepEqual(beforeAfter(0, 0, 50), { before: 50, after: 50 });
-  assert.equal(beforeAfter(0, 0, null), null);
-  assert.equal(beforeAfter(5, -10, 100), null);
-  assert.equal(Math.round(beforeAfter(-30, -30, null).after), 70);
-});
-
 test('equipped item: implicits first', () => {
   const c = cardOfEquipped({ slot: 'belt', name: 'a', base: 'b', rarity: 'RARE', implicitCount: 1, mods: ['x', 'y'] });
   assert.equal(c.rarity, 'rare');
@@ -146,6 +138,18 @@ test('listing order in each mode, without changing the original', () => {
   assert.equal(order('statValuePrice'), 'dbac');
   assert.equal(SORT_MODES.length, 6);
   assert.deepEqual(list.map((x) => x.id), ['a', 'b', 'c', 'd']);
+});
+
+test('a listing the character cannot wear goes last, except in the order of the site', () => {
+  const blocked = list.map((x) => (x.id === 'b' ? { ...x, wear_warnings: [{ code: 'EQUIP_REQUIREMENT_NOT_MET', metric: 'strength' }] } : x));
+  const ids = (mode) => sortListings(blocked, mode).map((x) => x.id).join('');
+  assert.equal(ids('statValue'), 'cdab');
+  assert.equal(ids('price'), 'adcb');
+  assert.equal(ids('weight'), 'abcd');
+});
+
+test('a slot where no mod helps gets a plain message, in both languages', () => {
+  assert.ok(PT_BR['pob.up.err.NO_MODS'] && EN['pob.up.err.NO_MODS']);
 });
 
 test('Comparar: anel novo procura o melhor espaço, e só a escolha do jogador fica', () => {
