@@ -7,6 +7,7 @@ import { CraftHistoryComponent } from './craft-history.component';
 import { CraftItemComponent } from './craft-item.component';
 import { CraftMaterialsComponent } from './craft-materials.component';
 import { CraftPoolComponent } from './craft-pool.component';
+import { CraftPriceComponent } from './craft-price.component';
 import { CraftSetupComponent } from './craft-setup.component';
 import { CraftSpendingComponent } from './craft-spending.component';
 import type { Material, Omen } from './craft-types';
@@ -14,7 +15,7 @@ import { CraftState, DEFAULT_SLUG } from './craft.state';
 
 @Component({
   selector: 'app-craft',
-  imports: [TPipe, IconComponent, CraftMaterialsComponent, CraftSetupComponent, CraftItemComponent, CraftPoolComponent, CraftSpendingComponent, CraftHistoryComponent],
+  imports: [TPipe, IconComponent, CraftMaterialsComponent, CraftSetupComponent, CraftItemComponent, CraftPoolComponent, CraftSpendingComponent, CraftHistoryComponent, CraftPriceComponent],
   providers: [CraftState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft.component.html',
@@ -98,10 +99,6 @@ export class CraftComponent implements OnInit {
 
   protected omenDesc(o: Omen): string {
     return this.state.omenDesc(o);
-  }
-
-  protected priceOf(name: string): string {
-    return this.state.priceOf(name);
   }
 
   protected firstUnrevealedUi(): boolean {

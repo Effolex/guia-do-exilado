@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { PatrimonyItem, PatrimonyProgress, PatrimonyResult, PatrimonyState } from '../../../../ipc/types';
-import { bridge } from '../background/bridge';
+import type { PatrimonyItem } from '../../../../ipc/types';
 import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chips, sparkPoints, tabRows, valueHistory, visibleItems } from './patrimony-view';
+import { PatrimonyService } from './patrimony.service';
 
 const MAX_ROWS = 400;
 const MINUTE_MS = 60_000;
@@ -27,14 +27,16 @@ export class PatrimonyComponent {
   private icons = inject(IconsService);
   private injector = inject(Injector);
 
-  protected readonly state = signal<PatrimonyState | null>(null);
-  protected readonly progress = signal<PatrimonyProgress | null>(null);
-  protected readonly reading = signal(false);
-  protected readonly error = signal('');
-  protected readonly query = signal('');
-  protected readonly showUnpriced = signal(false);
-  protected readonly kind = signal('');
-  private readonly tab = signal('');
+  private svc = inject(PatrimonyService);
+
+  protected readonly state = this.svc.state;
+  protected readonly progress = this.svc.progress;
+  protected readonly reading = this.svc.reading;
+  protected readonly error = this.svc.error;
+  protected readonly query = this.svc.query;
+  protected readonly showUnpriced = this.svc.showUnpriced;
+  protected readonly kind = this.svc.kind;
+  private readonly tab = this.svc.tab;
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   protected readonly UNPRICED = UNPRICED;
   protected readonly accountDraft = signal('');
@@ -43,7 +45,6 @@ export class PatrimonyComponent {
   protected readonly saving = signal(false);
   private readonly now = signal(Date.now());
   private clock: ReturnType<typeof setTimeout> | undefined;
-  private tabSeq = 0;
 
   // Minutes until Update unlocks (0 = free); the main process enforces it too.
   protected readonly waitMin = computed(() => {
@@ -102,26 +103,21 @@ export class PatrimonyComponent {
 
   constructor() {
     void this.icons.load();
-    const stop = bridge.patrimony.onProgress((p) => {
-      if (p.stage === 'done') {
-        this.reading.set(false);
-        this.progress.set(null);
-        void this.load();
-        return;
-      }
-      this.progress.set(p);
-      this.reading.set(true);
-    });
     // A tab that is gone must not open by itself if a later reading brings it back.
     effect(() => {
       if (this.saved() && this.tab() && !this.open()) this.tab.set('');
     });
-    effect(() => this.scheduleClock(this.state()?.readyAt ?? 0));
-    inject(DestroyRef).onDestroy(() => {
-      stop();
-      clearTimeout(this.clock);
+    effect(() => {
+      const readyAt = this.state()?.readyAt ?? 0;
+      this.now.set(Date.now());
+      this.scheduleClock(readyAt);
     });
-    void this.load();
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.clock);
+      // An old notice does not greet the next visit; one that comes while away does.
+      if (!this.reading()) this.svc.clearError();
+    });
+    void this.svc.load();
   }
 
   // Wakes exactly when the 'in N min' label changes and when the lock ends, so Update unlocks on time.
@@ -135,36 +131,8 @@ export class PatrimonyComponent {
     }, left % MINUTE_MS || MINUTE_MS);
   }
 
-  private async load(): Promise<void> {
-    try {
-      const s = await bridge.patrimony.state();
-      this.now.set(Date.now());
-      this.state.set(s);
-      this.reading.set(s.reading);
-      if (s.reading) this.progress.set(s.progress);
-    } catch {
-      this.error.set(this.i18n.t('pat.err.failed'));
-    }
-  }
-
-  protected async update(): Promise<void> {
-    if (this.reading()) {
-      bridge.patrimony.cancel();
-      return;
-    }
-    this.error.set('');
-    this.reading.set(true);
-    try {
-      const r = await bridge.patrimony.refresh();
-      this.now.set(Date.now());
-      this.state.set(r.data);
-      if (!r.ok) this.error.set(this.errorText(r));
-    } catch {
-      this.error.set(this.i18n.t('pat.err.failed'));
-    } finally {
-      this.reading.set(false);
-      this.progress.set(null);
-    }
+  protected update(): void {
+    void this.svc.update();
   }
 
   // Short notice when the last reading stopped early on a site error.
@@ -175,36 +143,12 @@ export class PatrimonyComponent {
     return this.i18n.t('pat.partial.' + p.code);
   });
 
-  private errorText(r: Extract<PatrimonyResult, { ok: false }>): string {
-    if (r.code === 'wait') return this.i18n.t('pat.err.wait', { s: r.retry ?? 0 });
-    if (r.code === 'cancelled') return this.i18n.t('pat.err.cancelled');
-    if (r.code === 'account') return this.i18n.t('pat.err.account');
-    if (r.code === 'busy') return this.i18n.t('pat.err.busy');
-    if (r.code === 'cooldown') return this.i18n.t('pat.err.cooldown', { n: Math.max(1, Math.ceil((r.retry ?? 0) / 60)) });
-    if (r.code === 'prices') return this.i18n.t('pat.err.prices');
-    return r.error;
-  }
-
   protected async toggleTab(name: string, eye: HTMLElement): Promise<void> {
-    const s = this.state();
-    if (!s?.saved) return;
+    if (!this.saved()) return;
     // The row moves to the other group and drops the focus. Only the keyboard follows it: with the mouse the list would jump.
     const byKeyboard = eye.matches(':focus-visible');
     if (document.activeElement === eye) afterNextRender(() => eye.focus({ preventScroll: !byKeyboard }), { injector: this.injector });
-    const off = new Set(s.saved.off);
-    if (off.has(name)) off.delete(name);
-    else off.add(name);
-    const list = [...off];
-    // Shown at once, so a quick second click starts from this list and not from the reply still on its way.
-    this.state.set({ ...s, saved: { ...s.saved, off: list } });
-    const seq = ++this.tabSeq;
-    try {
-      const next = await bridge.patrimony.setTabs(list);
-      if (seq === this.tabSeq) this.state.set(next);
-    } catch {
-      this.error.set(this.i18n.t('pat.err.failed'));
-      if (seq === this.tabSeq) await this.load();
-    }
+    await this.svc.toggleTab(name);
   }
 
   protected startEdit(): void {
@@ -225,9 +169,9 @@ export class PatrimonyComponent {
       // The main process must have the new name before Update can be clicked; its state also hides another account's items.
       if (!(await this.cfg.patch('price', { accountName: name }))) throw new Error('save');
       this.editAccount.set(false);
-      await this.load();
+      await this.svc.load();
     } catch {
-      this.error.set(this.i18n.t('pat.err.failed'));
+      this.svc.fail();
     } finally {
       this.saving.set(false);
     }

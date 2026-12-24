@@ -77,7 +77,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       padding: 0 14px 0 16px;
       font-size: var(--fs-md);
       border: 1px solid var(--line);
-      border-radius: 999px;
+      border-radius: var(--select-r, 999px);
       background: var(--bg-2);
       color: var(--text);
       font-family: inherit;

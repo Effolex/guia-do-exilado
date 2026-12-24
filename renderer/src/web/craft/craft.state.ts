@@ -353,12 +353,6 @@ export class CraftState {
     return this.i18n.t('craft.desc.omen', { effect: this.i18n.t('craft.omenFx.' + o.effect) });
   }
 
-  priceOf(name: string): string {
-    const ex = this.cd.info1(name)?.ex;
-    if (ex != null) return this.fmt(ex) + ' ex';
-    return this.i18n.t(this.cd.pricesLoading() ? 'busy.price' : 'craft.noPrice');
-  }
-
   rowText(row: CraftMod['row']): string {
     return (this.lang() === 'pt' && row.pt ? row.pt : row.en).replace(/\(([^)—]*)—([^)]*)\)/g, '$1–$2');
   }

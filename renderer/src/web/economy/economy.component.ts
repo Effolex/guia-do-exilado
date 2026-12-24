@@ -44,7 +44,6 @@ const RESULT_MS = 8 * 1000;
     EconomyBynameComponent,
     EconomyGambleComponent,
   ],
-  providers: [EconomyState, EconomyHistoryState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './economy.component.html',
   styleUrls: ['./shared.scss', './economy.component.scss'],
@@ -89,7 +88,11 @@ export class EconomyComponent implements OnInit {
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      // A failure already seen does not greet the next visit; one that comes while away does.
+      if (!this.hist.busy()) this.hist.clearResult();
+    });
     // "Already up to date" stops being true after a while: only the age stays.
     effect((onCleanup) => {
       this.clicks();
@@ -178,7 +181,9 @@ export class EconomyComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const tab = this.route.snapshot.queryParamMap.get('tab') as EconomyMode | null;
     if (tab && ECONOMY_MODES.includes(tab)) this.state.mode.set(tab);
+    const league = this.state.league();
     await this.state.start();
+    if (league && league !== this.state.league()) this.hist.forget();
     if (this.usesHistory()) void this.hist.load();
   }
 

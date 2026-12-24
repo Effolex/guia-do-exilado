@@ -77,7 +77,8 @@ export const JUST_LOADED_MS = 60 * 1000;
 
 export const ECONOMY_MODES: readonly EconomyMode[] = ['currency', 'rates', 'league', 'flip', 'byname', 'gamble', 'converter'];
 
-@Injectable()
+// Lives while the app is open: leaving the screen keeps an update running and what was on it.
+@Injectable({ providedIn: 'root' })
 export class EconomyState {
   private cfg = inject(ConfigService);
   private game = inject(DataService);
@@ -105,6 +106,8 @@ export class EconomyState {
   readonly data = signal<Record<string, Row[]>>({});
 
   private rates: Record<string, number> = {};
+  // League the screen opens with; the one picked here stays until this changes.
+  private defaultLeague = '';
 
   readonly times = signal<Record<string, number>>({});
   readonly unpriced = signal<Record<string, Record<string, { name: string; image: string }>>>({});
@@ -146,8 +149,13 @@ export class EconomyState {
       if (!l.ok) throw new Error(l.error);
       this.leagues.set(l.data.list);
       const wanted = this.cfg.config().price.league;
-      this.league.set(wanted && l.data.list.some((x) => x.id === wanted) ? wanted : l.data.suggested);
+      const has = (id: string) => l.data.list.some((x) => x.id === id);
+      const fallback = wanted && has(wanted) ? wanted : l.data.suggested;
+      const keep = fallback === this.defaultLeague && has(this.league());
+      this.defaultLeague = fallback;
+      if (!keep && fallback !== this.league()) this.useLeague(fallback);
       await this.loadView();
+      if (this.mode() === 'currency') await this.loadAllForSearch();
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : String(e));
       this.refreshed.set('fail');
@@ -283,13 +291,17 @@ export class EconomyState {
     }
   }
 
-  async setLeague(id: string): Promise<void> {
+  private useLeague(id: string): void {
     this.league.set(id);
     this.data.set({});
     this.times.set({});
     this.selected.set(null);
     this.refreshed.set('');
     this.loadingAll = '';
+  }
+
+  async setLeague(id: string): Promise<void> {
+    this.useLeague(id);
     await this.loadView();
     await this.loadAllForSearch();
   }

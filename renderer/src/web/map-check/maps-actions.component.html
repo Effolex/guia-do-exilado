@@ -2,7 +2,7 @@
   <app-icon [name]="done() === 'copy' ? 'check' : 'copy'" [size]="16" /> {{ (done() === 'copy' ? 'regex.copiedBtn' : 'rxb.copy') | t }}
 </button>
 <button class="btn visit grow" (click)="openTrade()" [disabled]="busy()" [appBusy]="busy()" [title]="'rxb.tradeHint' | t">
-  <app-icon name="house" [size]="16" /> {{ 'rxb.trade' | t }}
+  <app-icon name="cart" [size]="16" /> {{ 'rxb.trade' | t }}
 </button>
 @if (lens()) {
   <button class="btn sq" [class.on]="state.regexOpen()" (click)="state.regexOpen.set(!state.regexOpen())" [attr.aria-expanded]="state.regexOpen()" [title]="'mp.q.details' | t" [attr.aria-label]="'mp.q.details' | t">

@@ -12,7 +12,7 @@ import { EconomyState, RefreshResult } from './economy.state';
 const KEEP_MS = 10 * 60 * 1000;
 
 // History and league start data: downloaded only when one of those tabs opens or the player clicks Refresh.
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class EconomyHistoryState {
   private eco = inject(EconomyState);
   private game = inject(DataService);
@@ -81,6 +81,11 @@ export class EconomyHistoryState {
       this.again = false;
       await this.load();
     }
+  }
+
+  clearResult(): void {
+    this.refreshed.set('');
+    if (this.loaded()) this.failed.set(false);
   }
 
   forget(): void {

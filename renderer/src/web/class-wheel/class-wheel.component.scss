@@ -75,6 +75,8 @@
   display: grid;
   place-items: center;
   padding: 22px;
+  // The turning drawing is a square: its empty corners would bring a scrollbar in and out.
+  overflow: clip;
 }
 
 // Never taller than the window.
