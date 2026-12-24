@@ -301,7 +301,7 @@ for (const round of [false, true])
     };
     const only = { '000': 0, ...Object.fromEntries(current.map((d) => [d.id, 0])) };
     const is = (got, want, what) => check(got === want, `${what}: devia ser "${want}" e é "${got}"`);
-    is(see(profile({ ranks: { ...only, '048': 4 } })), 'high 1 0', 'mod evitado à vista');
+    is(see(profile({ ranks: { ...only, '048': 4 } })), 'low 1 0', 'mod evitado à vista');
     is(see(profile({ ranks: { ...only, '048': 4 }, hidden: { '048': true } })), 'hid 0 1', 'mod evitado e escondido');
     is(see(profile({ ranks: only, hidden: { '048': true } })), 'good 0 0', 'mod escondido que não é evitado');
     is(see(profile({ ranks: { ...only, '048': 1 }, hidden: { '048': true } })), 'good 0 0', 'mod fácil e escondido');
@@ -309,6 +309,19 @@ for (const round of [false, true])
     const other = card(chains, none, D).mp.ids.find((id) => id !== '048');
     check(!!other, 'a pedra devia ter um segundo mod');
     is(see(profile({ ranks: { ...only, '048': 4, [other]: 2 }, hidden: { '048': true } })), 'low 1 1', 'outro perigo à vista mantém o risco e conta o escondido');
+    // The risk is how many mods to avoid it has, whatever rating an older version stored: 1 low, 2 medium, 3 or more high.
+    const many = copied.find((b) => new Set(card(b, none, D).mp.ids).size >= 4);
+    check(!!many, 'falta pedra com quatro mods nas cópias');
+    const ids = [...new Set(card(many, none, D).mp.ids)];
+    ['good', 'low', 'mid', 'high', 'high'].forEach((kind, n) => {
+      for (const rank of [2, 3, 4]) {
+        const ranks = { ...only, ...Object.fromEntries(ids.slice(0, n).map((id) => [id, rank])) };
+        is(see(profile({ ranks }), many), `${kind} ${n} 0`, `${n} mods evitados com nota ${rank}`);
+      }
+    });
+    const odd = chains.replace(/Players are periodically Cursed with Temporal Chains/, 'Players juggle while running');
+    is(see(profile({ ranks: { ...only, '000': 3 } }), odd), 'low 1 0', 'modificador desconhecido conta como um');
+    is(see(profile({ ranks: { ...only, '000': 3 }, hidden: { '000': true } }), odd), 'hid 0 1', 'modificador desconhecido e escondido');
     const unid = ['Item Class: Waystones', 'Rarity: Rare', 'Waystone (Tier 15)', '--------', 'Item Level: 81', '--------', 'Unidentified'].join('\n');
     is(see(none, unid), 'unid 0 0', 'não identificada');
     is(see(profile({ interest: { '058': 3, 'p-pack': 2 } }), unid), 'unid 0 0', 'não identificada não diz que falta algo');

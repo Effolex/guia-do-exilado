@@ -323,15 +323,6 @@ test('parseMap: item sem mods de mapa não quebra (anel)', () => {
   assert.equal(info.tier, undefined);
   assert.deepEqual(info.summary, []);
   assert.ok(info.unknown.length > 0);
-  assert.equal(info.danger, 0);
-});
-
-test('parseMap: mods escondidos não aparecem; "000" escondido não conta perigo', () => {
-  const ring = parseItem(byName('items/breach-ring.txt'));
-  const info = parseMap(ring, defs, (id) => (id === '000' ? 4 : 0), (id) => id === '000');
-  assert.equal(info.danger, 0);
-  const shown = parseMap(ring, defs, (id) => (id === '000' ? 4 : 0), () => false);
-  assert.equal(shown.danger, 4);
 });
 
 // ---------- Portuguese client ----------
@@ -370,7 +361,6 @@ if (!translate) {
     assert.deepEqual(info.unknown, []);
     assert.deepEqual(info.mods.map((m) => m.id).sort(), ['031', '034', '039', '041', '042', '058']);
     assert.equal(info.mods.find((m) => m.id === '031').value, '221%/+25%');
-    assert.equal(info.danger, 1);
   });
 
   test('pedra-guia: mod escondido some da lista e a ordem segue o perigo', () => {
@@ -378,7 +368,6 @@ if (!translate) {
     const info = parseMap(it, defs, (id) => (id === '042' ? 3 : 1), (id) => id === '031');
     assert.ok(!info.mods.some((m) => m.id === '031'));
     assert.equal(info.mods[0].id, '042');
-    assert.equal(info.danger, 3);
   });
 
   // itens-pt-21-12: two bows, a waystone and a unique mace copied on the Portuguese client (21/12/2026).

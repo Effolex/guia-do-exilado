@@ -53,7 +53,7 @@ export const TYPE_IMAGES: Readonly<Record<string, string>> = {
   ascendancy: 'builds/titan.webp',
   boss: 'icons/ninja/fragments-ancient-crisis-fragment.png',
   atlas: 'icons/misc/Overseer_Tablet.webp',
-  maps: 'icons/misc/Waystone_Tier_16.webp',
+  maps: 'icons/misc/Waystone_Tier_16.png',
   campaign: 'icons/game/waypoint.png',
   craft: 'icons/quest/Smithing_Tools.webp',
   abyss: 'icons/ninja/abyss-ancient-collarbone.png',
@@ -63,8 +63,8 @@ export const TYPE_IMAGES: Readonly<Record<string, string>> = {
   relic: 'icons/quest/Sun_Clan_Relic.webp',
   fragment: 'icons/ninja/fragments-simulacrum.png',
   gem: 'icons/ninja/uncutgems-uncut-skill-gem-19.png',
-  tablet: 'icons/misc/Breach_Tablet.webp',
-  waystone: 'icons/misc/Waystone_Tier_15.webp',
+  tablet: 'icons/misc/Breach_Tablet.png',
+  waystone: 'icons/misc/Waystone_Tier_15.png',
 };
 
 export const typesOf = (kind: ServiceKind): readonly string[] => (kind === 'service' ? SERVICE_TYPES : BULK_TYPES);

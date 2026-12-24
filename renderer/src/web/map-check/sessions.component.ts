@@ -7,7 +7,7 @@ import { MapSession, SessionMap, TimeKind, formatDuration, timeShares } from './
 import { SessionTrackerService } from './session-tracker.service';
 
 const TIME_PICS: readonly { kind: TimeKind; img: string }[] = [
-  { kind: 'map', img: 'icons/misc/Waystone_Tier_15.webp' },
+  { kind: 'map', img: 'icons/misc/Waystone_Tier_15.png' },
   { kind: 'hideout', img: 'icons/game/hideout.png' },
   { kind: 'town', img: 'icons/game/town2.png' },
   { kind: 'loading', img: 'icons/game/portal.png' },

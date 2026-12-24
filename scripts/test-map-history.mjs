@@ -38,10 +38,10 @@ test('tempo em minutos e segundos', () => {
 });
 
 test('imagem do Waystone pelo nível da área, sempre com um arquivo que existe', () => {
-  assert.equal(h.waystoneIcon(65), 'icons/misc/Waystone_Tier_1.webp');
-  assert.equal(h.waystoneIcon(79), 'icons/misc/Waystone_Tier_15.webp');
-  assert.equal(h.waystoneIcon(84), 'icons/misc/Waystone_Tier_16.webp', 'acima do último');
-  assert.equal(h.waystoneIcon(0), 'icons/misc/Waystone_Tier_1.webp', 'nível desconhecido');
+  assert.equal(h.waystoneIcon(65), 'icons/misc/Waystone_Tier_1.png');
+  assert.equal(h.waystoneIcon(79), 'icons/misc/Waystone_Tier_15.png');
+  assert.equal(h.waystoneIcon(84), 'icons/misc/Waystone_Tier_16.png', 'acima do último');
+  assert.equal(h.waystoneIcon(0), 'icons/misc/Waystone_Tier_1.png', 'nível desconhecido');
   for (let lv = 60; lv <= 85; lv++) assert.ok(fs.existsSync(path.join('renderer/public', h.waystoneIcon(lv))), `nível ${lv}`);
 });
 
