@@ -368,6 +368,22 @@ for (const [label, guide, want] of [
   same(again.cfg.guide.style, 'rush', 'v22: config já migrada não é migrada de novo');
 }
 
+// v23: the Ritual / Well / Remnant reading is open to everyone and starts off; every old config was saved with it on.
+for (const [label, key, enabled, want] of [
+  ['sem tecla', '', true, false],
+  ['com tecla escolhida', 'Alt+R', true, true],
+  ['com tecla e desligada', 'Alt+R', false, false],
+]) {
+  const { cfg, error } = await load({ version: 22, ui: { lang: 'en' }, hotkeys: { rewardsScan: key }, rewardsScan: { enabled, minExalted: 80 }, regex: { seeded: true, saved: [] } });
+  ok(!error, `v23 ${label}: não quebra`);
+  same([cfg.rewardsScan, cfg.hotkeys.rewardsScan], [{ enabled: want, minExalted: 80 }, key], `v23 ${label}`);
+}
+{
+  const { cfg } = await load({ version: 23, ui: { lang: 'en' }, rewardsScan: { enabled: true, minExalted: 50 }, regex: { seeded: true, saved: [] } });
+  same(cfg.rewardsScan.enabled, true, 'v23: ligada antes de escolher a tecla continua ligada');
+  same([DEFAULTS.rewardsScan.enabled, DEFAULTS.hotkeys.rewardsScan], [false, ''], 'defaults: leitura desligada e sem tecla');
+}
+
 // Missing sections / missing hotkeys.
 {
   const { cfg, error } = await load({ version: 18, ui: { lang: 'en' }, regex: { seeded: true, saved: [] } });
