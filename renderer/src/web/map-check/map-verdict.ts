@@ -30,7 +30,8 @@ export interface MapProfile {
   label(id: string): string;
 }
 
-export type MapVerdictKind = 'good' | 'low' | 'mid' | 'high' | 'miss';
+// unid: its mods cannot be read yet; hid: the only danger is behind the eye.
+export type MapVerdictKind = 'good' | 'low' | 'mid' | 'high' | 'miss' | 'unid' | 'hid';
 
 export interface MissingWant {
   id: string;
@@ -45,6 +46,8 @@ export interface MapVerdict {
   wanted: MapModHit[];
   rest: MapModHit[];
   missing: MissingWant[];
+  // Mods to avoid that the eye keeps off the card.
+  hiddenAvoid: number;
   kind: MapVerdictKind;
 }
 
@@ -138,9 +141,12 @@ export function mapVerdict(mp: MapInfo, p: MapProfile, o: MapSearchPrefs, search
   key.sort((a, b) => b.rank - a.rank);
   const wanted = mp.mods.filter((m) => (m.interest ?? 0) > 0 && m.rank < DANGER_RANK).sort((x, y) => (y.interest ?? 0) - (x.interest ?? 0));
   const rest = mp.mods.filter((m) => m.rank > 0 && m.rank < DANGER_RANK && !(m.interest ?? 0));
-  const missing = missingWants(mp, p, o, search.wantUsed);
+  const missing = mp.unidentified ? [] : missingWants(mp, p, o, search.wantUsed);
+  const found = mp.unknown.length ? [...mp.ids, UNKNOWN_ID] : mp.ids;
+  const hiddenAvoid = found.filter((id) => p.hidden(id) && p.rank(id) >= DANGER_RANK).length;
   const danger: MapVerdictKind = mp.danger >= 4 ? 'high' : mp.danger === 3 ? 'mid' : mp.danger === 2 ? 'low' : 'good';
-  return { key, wanted, rest, missing, kind: danger === 'good' && missing.length ? 'miss' : danger };
+  const calm: MapVerdictKind = mp.unidentified ? 'unid' : hiddenAvoid ? 'hid' : missing.length ? 'miss' : 'good';
+  return { key, wanted, rest, missing, hiddenAvoid, kind: danger === 'good' ? calm : danger };
 }
 
 const TILES: { key: string; props: string[]; term: string }[] = [

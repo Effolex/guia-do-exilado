@@ -8,7 +8,9 @@
     --glow: 150, 180, 90;
   }
   &.st-mid,
-  &.st-miss {
+  &.st-miss,
+  &.st-unid,
+  &.st-hid {
     --vc: #f3c777;
     --glow: 232, 178, 90;
   }
@@ -28,6 +30,9 @@
   margin-top: 1px;
   color: #a99c8a;
   font-size: 15px;
+  &.warn {
+    color: #f3c777;
+  }
 }
 
 .stats {

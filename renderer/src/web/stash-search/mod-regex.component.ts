@@ -99,8 +99,8 @@ export class ModRegexComponent {
   // --- left zone ---
 
   protected readonly baseQuery = signal('');
-  protected readonly hasAttrs = computed(() => this.kind() === 'base' && !!this.data()?.bases.some((b) => b.sub));
-  protected readonly usedAttrs = computed(() => ATTRS.filter((a) => this.data()?.bases.some((b) => b.sub === a)));
+  // Jewels have types too, but not by attribute: their bases are the types.
+  protected readonly usedAttrs = computed(() => (this.kind() === 'base' ? ATTRS.filter((a) => this.data()?.bases.some((b) => b.sub === a)) : []));
   protected readonly baseList = computed(() => {
     const q = plainText(this.baseQuery().trim());
     const attr = this.sel().attr;

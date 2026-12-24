@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { PobWorker } = require('../main/src/pob/pob-worker.cjs');
@@ -87,6 +89,67 @@ await test('Deflate(str, true) makes gzip like the site; without the flag build 
   assert.ok(deflateFor(raw).toString('base64url').startsWith('eJ'));
   assert.deepEqual(inflateAny(deflateFor(raw, true)), raw);
   assert.deepEqual(inflateAny(deflateFor(raw)), raw);
+});
+
+const { HostState } = require('../main/src/pob/pob-host-process.cjs');
+
+function fakeEngine(setMainSkill) {
+  const calls = [];
+  let loaded = false;
+  const info = (reloaded) => ({ reloaded, metrics: { CombinedDPS: 0, FullDPS: 0 }, build: { main_skill_identity: { skill_id: 'Own' }, full_dps_skills: [] } });
+  const answers = {
+    unload_build: () => ((loaded = false), {}),
+    load_build: () => {
+      const reloaded = !loaded;
+      loaded = true;
+      return info(reloaded);
+    },
+    get_build_info: () => info(false),
+    set_main_skill: setMainSkill,
+    measure_skills: () => ({ skills: [] }),
+  };
+  const state = new HostState();
+  state.pobPath = path.resolve('pob');
+  state.host = {
+    _booted: true,
+    close() {},
+    dispatchBridge(method, params) {
+      calls.push(method);
+      return answers[method]?.(params) ?? {};
+    },
+  };
+  return { state, count: (method) => calls.filter((c) => c === method).length };
+}
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-worker-'));
+const buildFile = path.join(dir, 'build.xml');
+fs.writeFileSync(buildFile, '<PathOfBuilding2/>');
+const muteBuild = { build_path: buildFile, item_set: '2', skill: 'Spark|gem||Spark' };
+
+await test('a chosen skill PoB cannot calculate gives way to the own skill, without a new try at each load', async () => {
+  const { state, count } = fakeEngine(() => {
+    throw Object.assign(new Error('no'), { code: 'CALC_FAILED' });
+  });
+  assert.equal(state.loadBuild(muteBuild).build.chosen_skill, '');
+  assert.deepEqual([count('load_build'), count('set_active_item_set')], [2, 2], 'read again, with the same set');
+  assert.equal(state.loadBuild(muteBuild).build.chosen_skill, '');
+  assert.equal(count('set_main_skill'), 1);
+});
+
+await test('another failure while choosing the skill is not hidden', async () => {
+  const { state } = fakeEngine(() => {
+    throw Object.assign(new Error('no'), { code: 'LUA_RUNTIME_ERROR' });
+  });
+  assert.throws(() => state.loadBuild(muteBuild), { code: 'LUA_RUNTIME_ERROR' });
+});
+
+await test('closing the engine drops the measured skills', async () => {
+  const { state } = fakeEngine(({ id }) => ({ id }));
+  assert.equal(state.loadBuild(muteBuild).build.chosen_skill, muteBuild.skill);
+  state.listDamageSkills();
+  assert.ok(state.damageSkills);
+  state.closeHost();
+  assert.equal(state.damageSkills, null);
 });
 
 console.log(errors ? `\n${errors} de ${checked} testes falharam.` : `motor do PoB2: ${checked} testes OK`);

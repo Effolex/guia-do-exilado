@@ -170,6 +170,7 @@ test('damage metric: a minion army with several skills in Full DPS uses the tota
   assert.equal(resolvePrimaryMetric(army(['a', 'b']), metrics).field, 'FullDPS');
   assert.equal(resolvePrimaryMetric(army(['a']), metrics).field, 'Minion.CombinedDPS');
   assert.equal(resolvePrimaryMetric(army(['a', 'b']), { ...metrics, FullDPS: 0 }).field, 'Minion.CombinedDPS');
+  assert.equal(resolvePrimaryMetric(army(['a']), { ...metrics, 'Minion.CombinedDPS': 0 }).field, 'FullDPS', 'a minion that deals nothing');
 });
 
 // Viper Strike (per-use, showAverage): the scored hit barely moves while the poison drops 11% (real PoB2 numbers).

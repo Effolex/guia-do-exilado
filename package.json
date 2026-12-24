@@ -76,6 +76,7 @@
     "test:log-session": "node --no-warnings scripts/test-log-session.mjs",
     "test:guide": "node --no-warnings scripts/test-guide-engine.mjs",
     "test:timer-flow": "node --no-warnings scripts/test-timer-flow.mjs",
+    "test:campaign-characters": "node --no-warnings scripts/test-campaign-characters.mjs",
     "test:config": "node --no-warnings scripts/test-config.mjs",
     "test:regex-library": "node --no-warnings scripts/test-regex-library.mjs",
     "test:hotkeys-config": "node --no-warnings scripts/test-hotkeys-config.mjs",

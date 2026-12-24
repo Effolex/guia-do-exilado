@@ -470,6 +470,28 @@ export function withCraftLines(id, data) {
   return { ...data, extra: { en: [...extra.en], pt: [...extra.pt] } };
 }
 
+// Which jewels roll each modifier, from their Craft pages (Diamonds roll every colour's); one that left the game has none.
+export function withJewelTypes(data) {
+  const bases = data.bases.map((b) => ({ ...b, sub: b.en.toLowerCase().replace(/[^a-z]+/g, '-') }));
+  const byMod = new Map();
+  for (const b of bases) {
+    const d = JSON.parse(fs.readFileSync(path.join(craftDir, `${b.en.replace(/ /g, '_')}.json`), 'utf8'));
+    for (const row of [...d.mods, ...d.desecrated, ...d.sources.flatMap((s) => s.rows)]) {
+      const raw = gameLines(row.en);
+      if (!raw.length) continue;
+      const key = raw.map(template).join('|').toLowerCase();
+      const top = byMod.get(key) ?? {};
+      byMod.set(key, { ...top, [b.sub]: Math.max(top[b.sub] ?? 0, maxOf(raw[0])) });
+    }
+  }
+  const mods = data.mods.map(({ caps, ...m }) => {
+    const top = m.old ? {} : byMod.get(m.en.join('|').toLowerCase());
+    if (!top) throw new Error(`jewels: no jewel rolls ${m.en.join(' / ')}`);
+    return { ...m, subs: Object.keys(top), ...lowerTypes(m.max, top) };
+  });
+  return { ...data, bases, mods };
+}
+
 export function checkRegexData(id, data, { noBases = false } = {}) {
   if (!data?.mods?.length) throw new Error(`${id}: no mods read, ${id}.json kept as it was`);
   if (!data.bases?.length && !noBases) throw new Error(`${id}: no bases read, ${id}.json kept as it was`);
@@ -478,7 +500,8 @@ export function checkRegexData(id, data, { noBases = false } = {}) {
 function save(id, data, opts) {
   checkRegexData(id, data, opts);
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(withCraftLines(id, data)));
+  const typed = id === 'jewels' ? withJewelTypes(data) : data;
+  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(withCraftLines(id, typed)));
   console.log(`${id}: ${data.bases.length} bases, ${data.mods.length} mods`);
 }
 

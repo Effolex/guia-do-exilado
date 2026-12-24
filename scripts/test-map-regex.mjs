@@ -291,6 +291,30 @@ for (const round of [false, true])
   for (const [id, mark] of Object.entries(markIs)) check(markOf(marks, id) === mark, `marca de ${id}: devia ser "${mark}" e é "${markOf(marks, id)}"`);
   check(!searchFor(appDefs, profile({ ranks: { '000': 4, '048': 0 } }), D, tokens, 'en').text, 'modificador desconhecido não entra na busca');
 
+  // Never "Good" when the danger cannot be seen: unidentified, or an avoided mod behind the closed eye.
+  {
+    const chains = copied.find((b) => /Temporal Chains/.test(b));
+    check(!!chains, 'falta pedra com Temporal Chains nas cópias');
+    const see = (p, raw = chains) => {
+      const { v } = card(raw, p, D);
+      return `${v.kind} ${v.key.length} ${v.hiddenAvoid}`;
+    };
+    const only = { '000': 0, ...Object.fromEntries(current.map((d) => [d.id, 0])) };
+    const is = (got, want, what) => check(got === want, `${what}: devia ser "${want}" e é "${got}"`);
+    is(see(profile({ ranks: { ...only, '048': 4 } })), 'high 1 0', 'mod evitado à vista');
+    is(see(profile({ ranks: { ...only, '048': 4 }, hidden: { '048': true } })), 'hid 0 1', 'mod evitado e escondido');
+    is(see(profile({ ranks: only, hidden: { '048': true } })), 'good 0 0', 'mod escondido que não é evitado');
+    is(see(profile({ ranks: { ...only, '048': 1 }, hidden: { '048': true } })), 'good 0 0', 'mod fácil e escondido');
+    is(see(profile({ ranks: { ...only, '048': 4 }, hidden: { '048': true }, interest: { '058': 3 } })), 'hid 0 1', 'escondido vence "falta o que você procura"');
+    const other = card(chains, none, D).mp.ids.find((id) => id !== '048');
+    check(!!other, 'a pedra devia ter um segundo mod');
+    is(see(profile({ ranks: { ...only, '048': 4, [other]: 2 }, hidden: { '048': true } })), 'low 1 1', 'outro perigo à vista mantém o risco e conta o escondido');
+    const unid = ['Item Class: Waystones', 'Rarity: Rare', 'Waystone (Tier 15)', '--------', 'Item Level: 81', '--------', 'Unidentified'].join('\n');
+    is(see(none, unid), 'unid 0 0', 'não identificada');
+    is(see(profile({ interest: { '058': 3, 'p-pack': 2 } }), unid), 'unid 0 0', 'não identificada não diz que falta algo');
+    is(see(none, unid.replace('Rarity: Rare', 'Rarity: Normal').replace('\n--------\nUnidentified', '')), 'good 0 0', 'pedra normal continua boa');
+  }
+
   // Starred properties always get a tile, first, even when the waystone has all five.
   const five = copied.find((b) => ['Item Rarity', 'Pack Size', 'Monster Rarity', 'Monster Effectiveness', 'Waystone Drop Chance'].every((l) => b.includes(l + ':')));
   const packStar = profile({ interest: { 'p-pack': 3, 'p-quantity': 3 }, mins: { pack: 20 } });

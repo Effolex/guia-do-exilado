@@ -75,6 +75,8 @@ export interface PobBuildProfile {
   itemSetId?: string;
   treeSetId?: string;
   loadoutId?: string;
+  // Used instead of the build's main skill (PobDamageSkill.id).
+  skillId?: string;
   meta?: PobBuildMeta;
   updatedAt?: number;
 }
@@ -476,14 +478,36 @@ export interface TimerRun {
   lastAct?: number;
 }
 
+export interface GuideProgress {
+  stepId: string | null;
+  finished?: boolean;
+}
+
+export interface TimerProgress {
+  run: TimerRun | null;
+  currentAct: number;
+  manualPause: boolean;
+}
+
+export interface SavedCampaign {
+  guide: GuideProgress;
+  timer: TimerProgress;
+  className: string;
+  level: number | null;
+  // Level-ups seen with it.
+  seen: number;
+  at: number;
+}
+
 export interface PersistedState {
-  guide: { stepId: string | null; finished?: boolean };
-  timer: {
-    run: TimerRun | null;
-    currentAct: number;
-    manualPause: boolean;
-  };
+  // The campaign on screen, of `owner`.
+  guide: GuideProgress;
+  timer: TimerProgress;
   history: TimerRun[];
+  owner: string;
+  // Nobody leveled up since the last login: `characters[owner]` is still the safe copy.
+  unsure: boolean;
+  characters: Record<string, SavedCampaign>;
 }
 
 export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live' | 'castles' | 'treq';

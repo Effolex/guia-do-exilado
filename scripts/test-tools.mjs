@@ -30,6 +30,7 @@ if (DestroyRef) provide(DestroyRef, { onDestroy: () => undefined });
 const web = '../renderer/src/web/';
 const { ToolsService } = await import(web + 'tools/tools.service.ts');
 const { MacrosComponent } = await import(web + 'macros/macros.component.ts');
+const { staysOnMacros, tabOf } = await import(web + 'tools/tool-tabs.ts');
 const { NotesComponent } = await import(web + 'notes/notes.component.ts');
 const { AlarmsComponent } = await import(web + 'alarms/alarms.component.ts');
 const { amountText } = await import(web + 'live-search/live-view.ts');
@@ -56,6 +57,14 @@ const { amountText } = await import(web + 'live-search/live-view.ts');
   m.commit();
   m.pick(items[1]);
   t.same([asked.length, cfg.macros.items[0].label], [0, 'Casa'], 'depois de salvar não pergunta');
+}
+
+// --- Tools: which changes of screen leave the Macros tab
+{
+  const stays = (tab, url = '/ferramentas' + (tab ? '?tab=' + tab : '')) => staysOnMacros(url, tab);
+  t.same([stays(null), stays('macros'), stays('nada')], [true, true, true], 'ficar em Macros não pergunta');
+  t.same([stays('craft'), stays(null, '/campanha'), stays('macros', '/regex?tab=macros')], [false, false, false], 'outra aba ou outra tela pergunta');
+  t.same([tabOf('notes'), tabOf('pob')], ['notes', 'macros'], 'aba desconhecida abre Macros');
 }
 
 // --- Notes

@@ -124,6 +124,8 @@ export interface PobLoadBuildData {
     active_loadout?: string;
     active_item_set_id?: string;
     active_item_set_name?: string;
+    // Chosen skill in use; '' with the build's own main skill.
+    chosen_skill?: string;
     normalized?: Record<string, unknown>;
     metrics?: Record<string, unknown>;
     [key: string]: unknown;
@@ -131,6 +133,13 @@ export interface PobLoadBuildData {
   presets: PobPresetsData;
   context: PobContext;
   reloaded: boolean;
+}
+
+export interface PobDamageSkill {
+  id: string;
+  // English name.
+  name: string;
+  dps: number;
 }
 
 export interface CompareMetricRow {
@@ -215,9 +224,11 @@ export interface ExiladoPobApi {
   validate(pobPath: string): Promise<PobReply<PobValidationData>>;
   pickFolder(): Promise<string | null>;
   pickXml(): Promise<string | null>;
-  loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string }): Promise<PobReply<PobLoadBuildData>>;
-  setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string }): Promise<PobReply<PobLoadBuildData>>;
-  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
+  loadBuild(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
+  setPreset(opts: { context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobLoadBuildData>>;
+  evaluate(opts: { itemRaw: string; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; valueProfile?: string }): Promise<PobReply<PobEvaluateData>>;
+  // Skills of the build that deal damage, best first.
+  damageSkills(opts: { pobPath?: string; buildPath: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobDamageSkill[]>>;
   deleteXml(filePath: string): Promise<boolean>;
   // Missing id = active build. Codes: NO_BUILD, INVALID_XML, READ_FAILED.
   buildData(profileId?: string): Promise<PobReply<PobBuildData>>;
@@ -515,6 +526,7 @@ export interface PobTraderSearchOpts {
   itemSet?: string;
   treeSet?: string;
   loadout?: string;
+  skill?: string;
   slotName: string;
   nodeId?: number | null;
   jewelType?: 'Base' | 'Radius';
@@ -696,11 +708,11 @@ export interface ExiladoLootfilterApi {
 }
 
 export interface ExiladoPobTraderApi {
-  getMeta(opts?: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string }): Promise<PobReply<PobTraderMetaData>>;
-  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; itemRaw: string }): Promise<PobReply<PobTraderDetectSlotData>>;
-  listSlotMods(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; slotName: string; nodeId?: number | null; jewelType?: 'Base' | 'Radius'; baselineItemRaw?: string }): Promise<PobReply<{ mods: PobTraderSlotMod[]; item_category?: string }>>;
+  getMeta(opts?: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string }): Promise<PobReply<PobTraderMetaData>>;
+  detectSlot(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; itemRaw: string }): Promise<PobReply<PobTraderDetectSlotData>>;
+  listSlotMods(opts: { buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; jewelType?: 'Base' | 'Radius'; baselineItemRaw?: string }): Promise<PobReply<{ mods: PobTraderSlotMod[]; item_category?: string }>>;
   searchUpgrades(opts: PobTraderSearchOpts): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
-  evaluateUrl(opts: { url: string; league?: string; fetchPages?: number; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; slotName: string; nodeId?: number | null; statWeights?: PobTraderStatWeight[]; augmentBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; anointBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; baselineItemRaw?: string }): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
+  evaluateUrl(opts: { url: string; league?: string; fetchPages?: number; buildPath?: string; pobPath?: string; context?: PobContext; itemSet?: string; treeSet?: string; loadout?: string; skill?: string; slotName: string; nodeId?: number | null; statWeights?: PobTraderStatWeight[]; augmentBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; anointBehaviour?: 'Copy Current' | 'Keep' | 'Remove'; baselineItemRaw?: string }): Promise<PobReply<PobTraderSearchResult> & { retry?: number }>;
   onProgress(cb: (p: PobTraderProgress) => void): Unsub;
   openFromItem(text: string): void;
   onOpenFromItem(cb: (payload: { raw: string; at: number }) => void): Unsub;

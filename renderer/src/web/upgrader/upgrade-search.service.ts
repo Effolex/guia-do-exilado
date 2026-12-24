@@ -239,7 +239,7 @@ export class UpgradeSearchService {
   private profileKey(): string {
     const p = this.pob.activeProfile();
     // The character keeps the same id and file when pasted again; only the date tells.
-    return p ? `${p.id}:${this.store.pastedAt()}|${p.xmlPath}|${p.context}|${p.itemSetId ?? ''}|${p.treeSetId ?? ''}|${p.loadoutId ?? ''}` : '';
+    return p ? `${p.id}:${this.store.pastedAt()}|${p.xmlPath}|${p.context}|${p.itemSetId ?? ''}|${p.treeSetId ?? ''}|${p.loadoutId ?? ''}|${p.skillId ?? ''}` : '';
   }
 
   private buildOpts() {
@@ -251,6 +251,7 @@ export class UpgradeSearchService {
       itemSet: prof?.itemSetId || '',
       treeSet: prof?.treeSetId || '',
       loadout: prof?.loadoutId || '',
+      skill: prof?.skillId || '',
     };
   }
 
@@ -269,7 +270,7 @@ export class UpgradeSearchService {
         return;
       }
       this.meta.set(res.data);
-      // Per build, not per item set/tree/loadout: switching those keeps what the player typed.
+      // Per build, not per item set/tree/loadout/skill: switching those keeps what the player typed.
       const buildKey = forKey.split('|').slice(0, 2).join('|');
       if (this.store.maxLevelFor !== buildKey) {
         this.store.maxLevelFor = buildKey;

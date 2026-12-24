@@ -60,7 +60,7 @@ export class ItemInfoState {
 
   readonly verdict = computed(() => {
     const mp = this.mapInfo();
-    if (!mp) return { key: [], wanted: [], rest: [], missing: [], kind: 'good' as const };
+    if (!mp) return { key: [], wanted: [], rest: [], missing: [], hiddenAvoid: 0, kind: 'good' as const };
     return mapVerdict(mp, this.maps.profileNow(), this.prefs(), this.mapSearch());
   });
 
@@ -71,7 +71,6 @@ export class ItemInfoState {
     return mp ? statTiles(mp, this.maps.profileNow()) : [];
   });
 
-  // good / low / mid / high risk, or "miss": no danger but the search would hide it for lacking what the player wants.
   readonly status = computed(() => {
     const kind = this.verdict().kind;
     return { kind, title: this.mapInfo() ? this.i18n.t('map.st.' + kind + 't') : '' };

@@ -5,6 +5,7 @@ import {
   type Pob2GemInfo,
   type Pob2Tree,
   type PobBuildData,
+  type PobDamageSkill,
   type PobDiscoveryData,
   type PobEvaluateData,
   type PobLoadBuildData,
@@ -239,6 +240,7 @@ export class PobService implements OnDestroy {
         sourceKind: 'code',
         xmlPath: res.xmlPath,
         context: this.characterProfile()?.context ?? 'MAP',
+        skillId: this.characterProfile()?.skillId,
         meta: { className, ascendClassName: ascendancy, level: level ? String(level) : '' },
         updatedAt: Date.now(),
       };
@@ -353,6 +355,7 @@ export class PobService implements OnDestroy {
         itemSet: prof.itemSetId || '',
         treeSet: prof.treeSetId || '',
         loadout: prof.loadoutId || '',
+        skill: prof.skillId || '',
       });
       // A build chosen meanwhile has its own load: this older answer is dropped.
       if (seq !== this.loadSeq) return false;
@@ -373,6 +376,7 @@ export class PobService implements OnDestroy {
     itemSetId?: string;
     treeSetId?: string;
     loadoutId?: string;
+    skillId?: string;
   }): Promise<boolean> {
     const prof = this.activeProfile();
     if (!prof) return false;
@@ -387,7 +391,7 @@ export class PobService implements OnDestroy {
         ),
       },
     }));
-    if (!bridge.isElectron) return true;
+    if (!bridge.isElectron) return this.loadActiveProfile();
     this.busy.set(true);
     this.clearError();
     try {
@@ -401,6 +405,7 @@ export class PobService implements OnDestroy {
         itemSet: now.itemSetId || '',
         treeSet: now.treeSetId || '',
         loadout: now.loadoutId || '',
+        skill: now.skillId || '',
       });
       if (!res.ok) {
         if (res.code === 'NO_BUILD_LOADED') {
@@ -440,6 +445,7 @@ export class PobService implements OnDestroy {
         itemSet: prof.itemSetId || '',
         treeSet: prof.treeSetId || '',
         loadout: prof.loadoutId || '',
+        skill: prof.skillId || '',
       });
       if (!res.ok) this.setErr(res, 'item');
       return res;
@@ -449,6 +455,19 @@ export class PobService implements OnDestroy {
   }
 
   // These calls do not touch the Upgrader's busy/error signals: each feature shows its own message.
+
+  damageSkills(): Promise<PobReply<PobDamageSkill[]>> {
+    const prof = this.activeProfile();
+    return bridge.pob.damageSkills({
+      pobPath: this.pobConfig().pobPath || undefined,
+      buildPath: prof?.xmlPath || '',
+      context: prof?.context || 'MAP',
+      itemSet: prof?.itemSetId || '',
+      treeSet: prof?.treeSetId || '',
+      loadout: prof?.loadoutId || '',
+      skill: prof?.skillId || '',
+    });
+  }
 
   // Missing id = active build.
   buildData(profileId?: string): Promise<PobReply<PobBuildData>> {

@@ -3,6 +3,7 @@ import { provideRouter, withHashLocation, withViewTransitions } from '@angular/r
 import { routes } from './app.routes';
 import { bridge } from './background/bridge';
 import { ConfigService } from './background/config.service';
+import { CampaignCharactersService } from './leveling/campaign-characters.service';
 import { DataService } from './background/data.service';
 import { GuideEngine } from './leveling/guide-engine.service';
 import { LogWatcherService } from './background/log-watcher.service';
@@ -40,6 +41,7 @@ export const appConfig: ApplicationConfig = {
       const state = inject(PersistedStateService);
       const guide = inject(GuideEngine);
       const timer = inject(TimerService);
+      const characters = inject(CampaignCharactersService);
       const log = inject(LogWatcherService);
       const updates = inject(UpdateService);
       const obsView = inject(ObsAppViewService);
@@ -51,6 +53,7 @@ export const appConfig: ApplicationConfig = {
       guide.init();
       timer.init();
       log.start();
+      characters.init();
       updates.start();
     }),
   ],

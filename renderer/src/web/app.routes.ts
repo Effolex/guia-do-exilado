@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, Router, Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, Routes } from '@angular/router';
+import type { ToolsComponent } from './tools/tools.component';
 
 export const routes: Routes = [
   { path: 'macros', loadComponent: () => import('./macros/macro-menu.component').then((m) => m.MacroMenuComponent) },
@@ -72,7 +73,13 @@ export const routes: Routes = [
       { path: 'castelos', loadComponent: () => import('./castles/castles.component').then((m) => m.CastlesComponent) },
       // --- slot: services ---
       { path: 'servicos', loadComponent: () => import('./services/services.component').then((m) => m.ServicesComponent) },
-      { path: 'ferramentas', loadComponent: () => import('./tools/tools.component').then((m) => m.ToolsComponent) },
+      {
+        path: 'ferramentas',
+        // The tabs are ?tab=, so the guard has to run on those changes too.
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        canDeactivate: [(c: ToolsComponent | null, _r: ActivatedRouteSnapshot, _s: RouterStateSnapshot, next: RouterStateSnapshot) => c?.mayLeave(next) ?? true],
+        loadComponent: () => import('./tools/tools.component').then((m) => m.ToolsComponent),
+      },
       { path: 'ajuda', loadComponent: () => import('./help/help.component').then((m) => m.HelpComponent) },
       { path: 'regex', loadComponent: () => import('./stash-search/regex.component').then((m) => m.RegexComponent) },
       { path: 'configuracoes', loadComponent: () => import('./settings/settings.component').then((m) => m.SettingsComponent) },

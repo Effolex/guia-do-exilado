@@ -120,6 +120,7 @@ function ensureBuildFromParams(state, params = {}) {
   const itemSet = params.item_set !== undefined && params.item_set !== null ? String(params.item_set) : state.itemSet;
   const treeSet = params.tree_set !== undefined && params.tree_set !== null ? String(params.tree_set) : state.treeSet;
   const loadout = params.loadout !== undefined && params.loadout !== null ? String(params.loadout) : state.loadout;
+  const skill = params.skill !== undefined && params.skill !== null ? String(params.skill) : state.skill;
   state.loadBuild({
     pob_path: pobPath,
     build_path: buildPath,
@@ -127,6 +128,7 @@ function ensureBuildFromParams(state, params = {}) {
     item_set: itemSet,
     tree_set: treeSet,
     loadout,
+    skill,
   });
 }
 

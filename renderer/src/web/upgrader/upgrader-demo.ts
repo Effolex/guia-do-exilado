@@ -1,5 +1,5 @@
-// Browser test only: #/upgrader?demo=1. Pasting any text saves the sample character; the numbers are made up.
-import type { CharacterImportResult, ComparePresentation, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
+// Browser test only: #/upgrader?demo=1 (&mute=1: main skill without damage). Pasting any text saves the sample character; the numbers are made up.
+import type { CharacterImportResult, ComparePresentation, PobDamageSkill, PobEvaluateData, PobLoadBuildData, PobTraderMetaData, PobTraderResultItem, PobTraderSearchResult } from '../background/bridge';
 import { DEMO_CHARACTER, demoCharacterStage } from '../my-character/character-demo';
 import { gearSlots } from './gear-slots';
 
@@ -10,11 +10,24 @@ export function demoImport(): CharacterImportResult {
   return { ok: true, xmlPath: 'demo.xml', meta: { level: DEMO_CHARACTER.level, className: DEMO_CHARACTER.className, ascendancy: DEMO_CHARACTER.ascendancy } };
 }
 
-export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP'): PobLoadBuildData {
+export function demoSkills(context: 'MAP' | 'BOSS' = 'MAP'): PobDamageSkill[] {
+  const dps = context === 'BOSS' ? DPS * 0.6 : DPS;
+  return [
+    { id: 'spark', name: 'Spark', dps },
+    { id: 'arc', name: 'Arc', dps: dps * 0.4 },
+  ];
+}
+
+export function demoLoad(context: 'MAP' | 'BOSS' = 'MAP', skill = ''): PobLoadBuildData {
+  const skills = demoSkills(context);
+  const mute = /[?&]mute=1/.test(location.hash);
+  const picked = mute ? skills.find((s) => s.id === skill) : undefined;
+  const dps = picked?.dps ?? (mute ? 0 : skills[0].dps);
   return {
     build: {
+      chosen_skill: picked?.id ?? '',
       normalized: {
-        offense: { primary_dps: context === 'BOSS' ? DPS * 0.6 : DPS, crit_chance: 41.2, speed: 2.24 },
+        offense: { primary_dps: dps, crit_chance: 41.2, speed: 2.24 },
         defense: { ehp: EHP, life: 1319, energy_shield: 2159, armour: 1476, evasion: 5626, physical_max_hit: 3751, resists: { fire: 75, cold: 72, lightning: 65, chaos: 70 } },
         resources: { mana: 833 },
       },

@@ -17,10 +17,12 @@ import { PobHelpComponent } from './pob-help.component';
 import { PobStatusComponent } from './pob-status.component';
 import { PobUpgradeStore, UPGRADER_TABS, type UpgraderTab } from './pob-upgrade.store';
 import { SearchTabComponent } from './search-tab.component';
+import { SkillChoiceComponent } from './skill-choice.component';
 import { UpgradeSearchService } from './upgrade-search.service';
 import { UpgraderGearService } from './upgrader-gear.service';
 import { UpgraderHeroComponent } from './upgrader-hero.component';
 import { UpgraderSheetComponent } from './upgrader-sheet.component';
+import { UpgraderSkillService } from './upgrader-skill.service';
 
 @Component({
   selector: 'app-upgrader',
@@ -38,6 +40,7 @@ import { UpgraderSheetComponent } from './upgrader-sheet.component';
     PobHelpComponent,
     PobStatusComponent,
     SearchTabComponent,
+    SkillChoiceComponent,
     UpgraderHeroComponent,
     UpgraderSheetComponent,
   ],
@@ -49,6 +52,7 @@ export class UpgraderComponent implements OnInit {
   protected readonly pob = inject(PobService);
   protected readonly gear = inject(UpgraderGearService);
   protected readonly search = inject(UpgradeSearchService);
+  protected readonly skill = inject(UpgraderSkillService);
   private readonly trade = inject(WaystoneTradeService);
   private readonly compare = viewChild(CompareTabComponent);
 

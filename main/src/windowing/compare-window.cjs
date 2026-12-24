@@ -139,6 +139,7 @@ function evaluateWithProfile(text, prof) {
     itemSet: prof.itemSetId || '',
     treeSet: prof.treeSetId || '',
     loadout: prof.loadoutId || '',
+    skill: prof.skillId || '',
   });
 }
 

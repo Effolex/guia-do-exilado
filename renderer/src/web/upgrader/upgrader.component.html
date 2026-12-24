@@ -35,6 +35,10 @@
     </div>
   </div>
 
+  @if (tab() !== 'gear' && skill.mute()) {
+    <app-skill-choice />
+  }
+
   @if (tab() === 'gear') {
     <div class="tri">
       <app-upgrader-sheet class="card" />

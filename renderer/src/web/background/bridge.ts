@@ -13,7 +13,7 @@ import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimon
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
 import { demoCharacterData, demoCharacterStage } from '../my-character/character-demo';
-import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch } from '../upgrader/upgrader-demo';
+import { demoEvaluate, demoImport, demoLoad, demoMeta, demoSearch, demoSkills } from '../upgrader/upgrader-demo';
 import { demoTree } from '../passive-tree/tree-demo';
 
 const upgraderDemo = (): boolean => /^#\/upgrader\?.*demo=1/.test(location.hash);
@@ -118,9 +118,10 @@ function browserFallback(): ExiladoBridge {
       pickFolder: async () => null,
       pickXml: async () => null,
       // Browser test: #/upgrader?demo=1 (upgrader-demo.ts).
-      loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
-      setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context) } : { ok: false, error: appOnly() }),
+      loadBuild: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill) } : { ok: false, error: appOnly() }),
+      setPreset: async (o) => (upgraderDemo() ? { ok: true, data: demoLoad(o.context, o.skill) } : { ok: false, error: appOnly() }),
       evaluate: async (o) => (upgraderDemo() ? { ok: true, data: demoEvaluate(o.itemRaw) } : { ok: false, error: appOnly() }),
+      damageSkills: async (o) => (upgraderDemo() ? { ok: true, data: demoSkills(o.context) } : { ok: false, error: appOnly() }),
       deleteXml: async () => false,
       // Browser test: #/meu-personagem?demo=1 reads the sample character (character-demo.ts).
       buildData: async (profileId) =>

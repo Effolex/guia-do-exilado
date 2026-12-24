@@ -5,7 +5,7 @@
         <div class="zone-base">
           <div class="zone-h">{{ 'regex.mod.first.base' | t }}</div>
           <app-select class="cls" [options]="classOptions()" [value]="sel().cls" (valueChange)="setClass($any($event))" />
-          @if (hasAttrs()) {
+          @if (usedAttrs().length) {
             <div class="chips">
               <button class="chip" [class.on]="!sel().attr" (click)="setAttr('')">{{ 'regex.any' | t }}</button>
               @for (a of usedAttrs(); track a) {

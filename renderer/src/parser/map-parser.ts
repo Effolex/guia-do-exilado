@@ -28,6 +28,7 @@ export interface MapInfo {
   // Every mod found, hidden ones included (the search still sees them).
   ids: string[];
   unknown: string[];
+  unidentified: boolean;
   corrupted: boolean;
   sanctified: boolean;
   danger: number;
@@ -88,6 +89,7 @@ export function parseMap(
     mods: [],
     ids: [],
     unknown: [],
+    unidentified: item.unidentified,
     corrupted: item.corrupted,
     sanctified: item.sanctified,
     danger: 0,

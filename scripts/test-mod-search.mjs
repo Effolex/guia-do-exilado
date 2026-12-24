@@ -202,6 +202,32 @@ test('modificador que saiu do jogo: fora da lista, mas a busca salva com ele con
   assert.deepEqual([r.over, r.cut], [false, []]);
   assert.ok(stashMatches(r.text, 'Item Class: Jewels\nSapphire\n9% increased Damage with Daggers\n12% chance to Poison on Hit'), r.text);
 });
+test('tipo de joia: cada uma mostra só os seus, e o Diamante aceita os das três cores', () => {
+  const keys = (...bases) => new Set(possibleLines(jewels, sel({ cls: 'jewels', bases })).map((l) => l.key));
+  for (const pre of ['', 'Time-Lost ']) {
+    const own = ['Ruby', 'Emerald', 'Sapphire'].map((b) => keys(pre + b));
+    const all = new Set(own.flatMap((s) => [...s]));
+    const diamond = keys(pre + 'Diamond');
+    assert.deepEqual([...all].filter((k) => !diamond.has(k)), [], pre + 'Diamond sem mod de alguma cor');
+    assert.ok(own.every((s) => s.size > 40 && s.size < diamond.size));
+    assert.deepEqual(keys(pre + 'Ruby', pre + 'Emerald'), new Set([...own[0], ...own[1]]));
+  }
+  assert.equal(keys().size, statLines(jewels).filter((l) => !l.old).length);
+  for (const b of jewels.bases) {
+    const craft = JSON.parse(fs.readFileSync(new URL(`../renderer/public/data/craft/${b.en.replace(/ /g, '_')}.json`, import.meta.url), 'utf8'));
+    const list = keys(b.en);
+    assert.ok(list.size >= craft.mods.filter((m) => m.en).length - 1, b.en);
+  }
+  assert.ok(jewels.mods.every((m) => (m.old ? !m.subs.length : m.subs.length)));
+});
+test('trocar o tipo de joia tira o mod que ela não aceita; no Diamante ele fica', () => {
+  const keysOf = (b) => possibleLines(jewels, sel({ cls: 'jewels', bases: [b] })).map((l) => l.key);
+  const ruby = new Set(keysOf('Ruby'));
+  const green = keysOf('Emerald').find((k) => !ruby.has(k));
+  const s = sel({ cls: 'jewels', bases: ['Emerald'], mods: { [green]: 5 } });
+  assert.deepEqual(pruneSelection(s, keysOf('Ruby')).mods, {});
+  assert.deepEqual(pruneSelection(s, keysOf('Diamond')).mods, { [green]: 5 });
+});
 test('"increased Charges" salvo antes abre com o texto do jogo', () => {
   const s = selectionFromSaved(cleanSel({ cls: 'charms', mods: { '#% increased Charges': 28 }, avoid: [] }, 'base'));
   assert.deepEqual(s.mods, { '#% increased maximum Charges': 28 });

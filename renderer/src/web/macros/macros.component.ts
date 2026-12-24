@@ -79,7 +79,8 @@ export class MacrosComponent {
     if (m.id !== this.editing() && this.mayLeave()) this.startEdit(m);
   }
 
-  private mayLeave(): boolean {
+  // Tools asks it too, when the player goes to another screen.
+  mayLeave(): boolean {
     if (!this.editing() || !this.dirty()) return true;
     const saved = this.items().find((m) => m.id === this.editing());
     return confirm(this.i18n.t('macros.discardConfirm', { name: saved?.label || this.draft().label.trim() || this.i18n.t('macros.new') }));

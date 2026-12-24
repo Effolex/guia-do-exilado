@@ -106,6 +106,7 @@ contextBridge.exposeInMainWorld('exilado', {
     loadBuild: (opts) => ipcRenderer.invoke('pob:load-build', opts),
     setPreset: (opts) => ipcRenderer.invoke('pob:set-preset', opts),
     evaluate: (opts) => ipcRenderer.invoke('pob:evaluate', opts),
+    damageSkills: (opts) => ipcRenderer.invoke('pob:damage-skills', opts),
     deleteXml: (filePath) => ipcRenderer.invoke('pob:delete-xml', filePath),
     buildData: (profileId) => ipcRenderer.invoke('pob:build-data', profileId),
   },

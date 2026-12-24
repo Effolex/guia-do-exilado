@@ -12,6 +12,8 @@ local STATE = {
 	context = "MAP",
 	active_loadout = nil,
 	active_item_set_id = nil,
+	-- Skill the player picked for this loaded build: { wanted, id }, id nil when it is not in use.
+	choice = nil,
 	-- Transaction with a deferred restore; M.dispatch drains it before any other request.
 	pending = nil,
 }
@@ -1131,6 +1133,8 @@ local function set_active_loadout(name, force)
 	end
 	if force or not loadout_is_active(loadout) then
 		M.activate_loadout_compat(build, loadout, api)
+		-- The loadout may bring its own config set, still without the context.
+		set_context_inputs()
 		recalc()
 	end
 	settle_main_effect()
@@ -2438,6 +2442,100 @@ end
 
 gde_snapshot_charm_state = snapshot_charm_state
 gde_restore_charm_state = restore_charm_state
+
+-- Unlike skill_key, it has to survive a pasted character and a PoB update: no list position, level or stat set.
+local function choice_id(identity)
+	return table.concat({
+		identity.skill_id or "", identity.source ~= "" and "item" or "gem", identity.slot or "", table.concat(identity.gems or {}, ","),
+	}, "|")
+end
+
+-- Every skill of the enabled groups. PoB2 0.27 leaves the list of a group empty until its weapon set is the one in use.
+function M.each_skill(visit)
+	for index, group in ipairs(build.skillsTab.socketGroupList) do
+		if group.enabled and group.slotEnabled ~= false then
+			if #(group.displaySkillList or {}) == 0 and #(group.gemList or {}) > 0 then
+				build.mainSocketGroup = index
+				if not pcall(recalc) then STATE.healthy = true end
+			end
+			for selector, skill in ipairs(group.displaySkillList or {}) do
+				local identity = group_identity(index, group, nil, skill, selector)
+				if identity.skill_id ~= "" and visit(index, group, selector, identity) then return end
+			end
+		end
+	end
+end
+
+-- The skill with this id or, when its gems changed, the same skill with the most supports in common.
+function M.find_choice(wanted)
+	local wanted_skill, wanted_gems = wanted:match("^([^|]*)|.*|([^|]*)$")
+	local gems = {}
+	for gem in (wanted_gems or ""):gmatch("[^,]+") do gems[gem] = true end
+	local best, best_score
+	M.each_skill(function(index, _, selector, identity)
+		local exact = choice_id(identity) == wanted
+		local score = 0
+		for _, gem in ipairs(identity.gems) do
+			if gems[gem] then score = score + 1 end
+		end
+		if exact or (identity.skill_id == wanted_skill and score > (best_score or -1)) then
+			best, best_score = { index = index, selector = selector }, score
+		end
+		return exact
+	end)
+	return best
+end
+
+local function select_skill(index, selector)
+	local group = build.skillsTab.socketGroupList[index]
+	build.mainSocketGroup = index
+	group.mainActiveSkill = selector
+	group.mainActiveSkillCalcs = selector
+	recalc()
+end
+
+-- Going back to the build's own skill, or changing the sets, needs a fresh load (pob-host-process.cjs).
+function M.set_main_skill(wanted)
+	-- PoB2 can create an item's group again in another position, and the main skill becomes another one.
+	local kept = STATE.choice
+	if kept and kept.wanted == wanted and kept.id == choice_id(main_skill_identity()) then return { id = kept.id } end
+	STATE.choice = nil
+	local snap = snapshot_skill_state()
+	local found = M.find_choice(wanted)
+	restore_skill_state(snap)
+	if not found then
+		recalc()
+		return {}
+	end
+	select_skill(found.index, found.selector)
+	STATE.weapon_set = nil
+	STATE.choice = { wanted = wanted, id = choice_id(main_skill_identity()) }
+	return { id = STATE.choice.id }
+end
+
+-- Makes every skill of the build the main one in turn, as picking it would, and puts the build back.
+function M.measure_skills()
+	local snap = snapshot_skill_state()
+	local before = collect_metrics()
+	local rows, seen = {}, {}
+	local ok, err = pcall(M.each_skill, function(index, _, selector, identity)
+		local id = choice_id(identity)
+		if seen[id] or identity.damage_target == false then return end
+		seen[id] = true
+		if pcall(select_skill, index, selector) then
+			rows[#rows + 1] = { id = id, identity = main_skill_identity(), metrics = collect_metrics() }
+		else
+			-- One skill PoB cannot calculate does not take the others with it.
+			STATE.healthy = true
+		end
+	end)
+	restore_skill_state(snap)
+	recalc()
+	-- Not exactly as before: the next load reads the file again.
+	if not metrics_equal(collect_metrics(), before, 0.5) then STATE.revision = nil end
+	if not ok then error(err) end
+	return { skills = rows }
+end
 
 local function semantic_state()
 	local main = main_skill_identity()
@@ -4043,6 +4141,7 @@ function M.dispatch(req)
 		STATE.healthy = true
 		STATE.build_path = path
 		STATE.weapon_set = nil
+		STATE.choice = nil
 		STATE.auto_level = nil
 		STATE.revision = requested_revision
 		STATE.context = requested_context
@@ -4106,6 +4205,14 @@ function M.dispatch(req)
 
 	if method == "set_active_tree_set" then
 		return set_active_tree_set(params.tree_set_id)
+	end
+
+	if method == "set_main_skill" then
+		return M.set_main_skill(tostring(params.id or ""))
+	end
+
+	if method == "measure_skills" then
+		return M.measure_skills()
 	end
 
 	if method == "get_equipment" then

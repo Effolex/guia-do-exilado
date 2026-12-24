@@ -435,6 +435,11 @@ test('main damage: CombinedDPS, then TotalDPS, then FullDPS', () => {
   assert.equal(sheet.barStats(loaded({ FullDPS: 900 }), en)[0].value, '900');
 });
 
+test('no damage: only a loaded build whose damage and Full DPS both show as 0', () => {
+  for (const b of [null, {}, { build: {} }, loaded({ CombinedDPS: 1 }), loaded({ CombinedDPS: 0, FullDPS: 900 })]) assert.equal(sheet.dealsNoDamage(b), false);
+  for (const b of [loaded({ CombinedDPS: 0 }), loaded({ CombinedDPS: 0.3, FullDPS: 0 }), loaded({ Life: 1000 })]) assert.equal(sheet.dealsNoDamage(b), true);
+});
+
 test('sheet: zero and unknown stats are left out; the largest hit is the worst of the five', () => {
   const s = sheet.sheetStats(loaded(base({ CritChance: 12.345, Speed: 1.456, Armour: 0, Evasion: 3273 })), en);
   assert.deepEqual(s.off.map((x) => [x.key, x.value]), [['dps', '1,000'], ['crit', '12.3%'], ['speed', '1.46'], ['mana', '400']]);

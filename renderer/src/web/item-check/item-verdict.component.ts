@@ -43,6 +43,15 @@ export class ItemVerdictComponent {
     return n === 1 ? key + '.one' : key;
   }
 
+  // One line under the verdict: what makes it so.
+  protected readonly why = computed(() => {
+    const v = this.state.verdict();
+    if (v.key.length) return this.i18n.t(this.plural('map.v.why', v.key.length), { n: v.key.length });
+    if (v.kind === 'unid') return this.i18n.t('map.v.whyUnid');
+    if (v.hiddenAvoid) return '';
+    return this.i18n.t(v.missing.length ? 'map.v.whyMiss' : 'map.v.whyNone');
+  });
+
   protected wayName(): string {
     return this.data.gameName('Waystone', 'items');
   }

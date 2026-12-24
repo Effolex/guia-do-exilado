@@ -93,8 +93,8 @@ function resolvePrimaryMetric(buildInfo, metrics) {
   const pick = (field, confidence, unresolved = false, extra = {}) => ({ field: prefix + field, confidence, unresolved, owner, ...extra });
 
   if (owner === 'PLAYER' && fullSkills.length && metrics && 'FullDPS' in metrics) return pick('FullDPS', identified);
-  // Two or more skills in Full DPS: the army is measured, not the selected minion (PoB reports it on the player).
-  if (owner === 'MINION' && fullSkills.length >= 2 && zero(metrics, 'FullDPS') > OFFENSE_EPS) return { ...pick('FullDPS', identified), field: 'FullDPS' };
+  // Full DPS (PoB reports it on the player) measures the army, or stands in for a selected minion that deals nothing.
+  if (owner === 'MINION' && (fullSkills.length >= 2 || (fullSkills.length && o.combined <= OFFENSE_EPS)) && zero(metrics, 'FullDPS') > OFFENSE_EPS) return { ...pick('FullDPS', identified), field: 'FullDPS' };
   if (owner === 'MINION') return o.combined > 0 ? pick('CombinedDPS', identified) : pick('CombinedDPS', 'low', true);
   // An effect that deals no damage (an ammo load, for one): PoB's figure for it is not damage.
   if ((id.ammo_load_effect || id.damage_target === false) && (o.combined > 0 || o.hit > 0)) return pick('CombinedDPS', 'low', true);

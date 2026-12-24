@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, type RouterStateSnapshot } from '@angular/router';
 import { CraftDataService } from '../craft/craft-data.service';
 import { MacrosComponent } from '../macros/macros.component';
 import { AlarmsComponent } from '../alarms/alarms.component';
@@ -11,10 +11,7 @@ import { AnointsComponent } from '../anoints/anoints.component';
 // --- slot: live ---
 import { LiveSearchComponent } from '../live-search/live-search.component';
 import { ClassWheelComponent } from '../class-wheel/class-wheel.component';
-
-// --- slot: anoints --- (add 'anoints' to Tab and TAB_IDS)
-type Tab = 'alarm' | 'notes' | 'macros' | 'craft' | 'anoints' | 'live' | 'wheel';
-const TAB_IDS: Tab[] = ['macros', 'craft', 'anoints', 'live', 'alarm', 'notes', 'wheel'];
+import { type Tab, staysOnMacros, tabOf } from './tool-tabs';
 
 @Component({
   selector: 'app-tools',
@@ -25,6 +22,7 @@ const TAB_IDS: Tab[] = ['macros', 'craft', 'anoints', 'live', 'alarm', 'notes', 
 })
 export class ToolsComponent {
   protected readonly tab = signal<Tab>('macros');
+  private readonly macros = viewChild(MacrosComponent);
 
   constructor() {
     const router = inject(Router);
@@ -40,8 +38,12 @@ export class ToolsComponent {
           void router.navigate(['/upgrader'], { queryParams: sub ? { sub } : {}, replaceUrl: true });
           return;
         }
-        // No ?tab= is Macros, the same screen the side menu marks.
-        this.tab.set(t && TAB_IDS.includes(t as Tab) ? (t as Tab) : 'macros');
+        this.tab.set(tabOf(t));
       });
+  }
+
+  // An edited macro is only lost if the player agrees; staying on Macros asks nothing.
+  mayLeave(next: RouterStateSnapshot): boolean {
+    return staysOnMacros(next.url, next.root.queryParamMap.get('tab')) || (this.macros()?.mayLeave() ?? true);
   }
 }
