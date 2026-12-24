@@ -79,6 +79,17 @@ function watchCtrl() {
   if (shared.hotkeysActive && isKeyDown(VK_CONTROL)) ctrlSeenAt = Date.now();
 }
 
+// Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
+function syncCtrlPoll() {
+  const want = !!clipTimer && shared.hotkeysActive;
+  if (want === !!ctrlTimer) return;
+  if (want) ctrlTimer = setInterval(watchCtrl, CTRL_POLL_MS);
+  else {
+    clearInterval(ctrlTimer);
+    ctrlTimer = null;
+  }
+}
+
 function ctrlPressedRecently() {
   watchCtrl();
   return Date.now() - ctrlSeenAt <= CTRL_RECENT_MS;
@@ -109,7 +120,9 @@ async function clipboardTickInner() {
   const seq = clipboardSequence();
   let changed = false;
   let text = null;
-  if (Date.now() < shared.suppressClipUntil) {
+  // Right after the app pasted a search or a macro, only a copy the player asked for counts.
+  const ownUse = Date.now() < shared.suppressClipUntil;
+  if (ownUse && Date.now() >= shared.forceShowUntil && !copyRequested(foregroundInfo())) {
     lastSeq = seq;
     return;
   }
@@ -133,6 +146,8 @@ async function clipboardTickInner() {
   if (changed) {
     lastClip = text;
     const isItem = looksLikeItem(text);
+    // Our own text: the price check the player asked for keeps waiting for the game's copy.
+    if (ownUse && !isItem) return;
     if (isItem && !priceWindow.hasPendingPrice() && !compareWindow.hasPendingCompare() && (await noteOwnWrite(clipRestore.takeLateCopy(text)))) return;
     // No item copied: a pending price/compare request must not pick up some later copy.
     if (!isItem) {
@@ -197,9 +212,8 @@ function copyWaitEnded() {
 
 function stopClipboardWatch() {
   if (clipTimer) clearInterval(clipTimer);
-  if (ctrlTimer) clearInterval(ctrlTimer);
   clipTimer = null;
-  ctrlTimer = null;
+  syncCtrlPoll();
 }
 
 function startClipboardWatch() {
@@ -212,11 +226,11 @@ function startClipboardWatch() {
     clipTimer = setInterval(() => {
       void clipboardTick();
     }, 200);
-    ctrlTimer = setInterval(watchCtrl, CTRL_POLL_MS);
+    syncCtrlPoll();
   } else if (!enabled && clipTimer) {
     stopClipboardWatch();
     itemWindow.hideItem();
   }
 }
 
-Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, registerItemRoute, copyWaitEnded });
+Object.assign(exports, { clipboardTick, readClipboardText, startClipboardWatch, stopClipboardWatch, syncCtrlPoll, registerItemRoute, copyWaitEnded, noteOwnWrite });

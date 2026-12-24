@@ -148,11 +148,7 @@ function asLinkedProfile(build) {
 }
 
 function keepPlayerChanges(build, known) {
-  const mine = new Map(known.stages.map((s) => [s.id, s]));
-  const stages = build.stages.map((s) => {
-    const old = mine.get(s.id);
-    return old ? { ...s, userLevel: old.userLevel ?? s.userLevel, skipped: old.skipped === true } : s;
-  });
+  const stages = followPob.keepMarks(build.stages, known.stages, build.source.kind);
   return withPobXml({ ...build, id: known.id, name: known.name || build.name, stages }, pobXmlOf(build));
 }
 
@@ -307,6 +303,8 @@ function activeBuild() {
     return null;
   }
   const build = refreshed(saved);
+  // Read here before the watcher saw the edit: the watcher would find nothing new and the main window would keep the old stages.
+  if (build !== saved) changed(build);
   watchPob(build);
   return build;
 }
@@ -319,7 +317,8 @@ function followBuildData() {
   }
   const { publishedBuild, publishedStage, publishedBases } = require('../windowing/follow-window.cjs');
   const name = (n) => tr(`Etapa ${n}`, `Stage ${n}`);
-  const data = followPob.toBuildData(followPob.inShownOrder(build, publishedBuild()), publishedStage(), name, publishedBases());
+  const shown = followPob.inShownOrder(build, publishedBuild());
+  const data = followPob.toBuildData(shown, followPob.shownStage(shown, publishedBuild(), publishedStage()), name, publishedBases());
   return { ok: true, data: { ...data, treeSpecs: data.treeSpecs.map((t) => withTreeClass(t, build)) } };
 }
 

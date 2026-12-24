@@ -68,6 +68,9 @@ const links = {
   'pobb.in/pob/DttTF88yOjkA': ['paste', 'pobbin', 'https://pobb.in/DttTF88yOjkA/raw'],
   'https://www.pobb.in/DttTF88yOjkA/raw': ['paste', 'pobbin', 'https://pobb.in/DttTF88yOjkA/raw'],
   'http://pobb.in/abc': ['paste', 'pobbin', 'https://pobb.in/abc/raw'],
+  'https://pob.codes/b/aB3_x-9': ['paste', 'paste', 'https://api.pob.codes/aB3_x-9/raw'],
+  'https://pob.codes/b/aB3_x-9?ref=pob': ['paste', 'paste', 'https://api.pob.codes/aB3_x-9/raw'],
+  'https://api.pob.codes/aB3_x-9/raw': ['paste', 'paste', 'https://api.pob.codes/aB3_x-9/raw'],
   'https://poe.ninja/poe2/pob/1a2b': ['paste', 'ninja', 'https://poe.ninja/poe2/pob/raw/1a2b'],
   'https://poe.ninja/poe2/pob/raw/1a2b': ['paste', 'ninja', 'https://poe.ninja/poe2/pob/raw/1a2b'],
   'https://maxroll.gg/poe2/api/pob/xyz9': [
@@ -158,6 +161,8 @@ const refused = [
   'https://pobb.in:8443/abc',
   'https://pobb.in/',
   'https://pobb.in/a/b/c',
+  'https://pob.codes/aB3_x-9',
+  'https://pob.codes/b/a/b',
   'https://mobalytics.gg/poe-2/profile/alguem/builds/nome/extra',
   'https://maxroll.gg/d4/planner/abc',
   'https://poe.ninja/poe2/builds/vaal',
@@ -1016,6 +1021,22 @@ same(busy?.code, 'cancelled', 'importação em andamento usa o código "cancelle
   Object.assign(page, keep);
   same(seen, [['fetch', { silent: true }], ['capture', true]], 'conferência ao abrir: janelas dos sites em modo silencioso');
 }
+{
+  // A site that never answers: the wait ends with an error instead of blocking every later import.
+  const { until } = require('../main/src/follow/page-window.cjs');
+  const now = Date.now;
+  let skew = 0;
+  Date.now = () => now() + skew;
+  const forever = new Promise(() => {});
+  const state = { closedByUser: false, failed: false, shown: false, loaded: false, loadedAt: 0, win: { isDestroyed: () => false, webContents: { executeJavaScript: () => forever } } };
+  const realSetTimeout = globalThis.setTimeout;
+  // Every wait passes at once, and the clock with it.
+  globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(() => ((skew += ms), fn(...args)), 0);
+  const err = await until(state, () => forever).then(() => null, (e) => e);
+  globalThis.setTimeout = realSetTimeout;
+  Date.now = now;
+  same(err?.code, 'network', 'site que nunca responde: erro de rede, a importação não fica presa');
+}
 // --- saved builds ---
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gde-follow-'));
 try {
@@ -1082,10 +1103,11 @@ try {
     'conferência ao abrir: com link sim; editada no PoB2, sem link: não',
   );
   {
+    const sent = [];
     const overlaysPath = require.resolve('../main/src/windowing/overlays.cjs');
-    require.cache[overlaysPath] = { id: overlaysPath, filename: overlaysPath, loaded: true, exports: { send: () => undefined, broadcastConfig: () => undefined } };
+    require.cache[overlaysPath] = { id: overlaysPath, filename: overlaysPath, loaded: true, exports: { send: (_win, channel) => sent.push(channel), broadcastConfig: () => undefined } };
     const shared = require('../main/src/app/shared.cjs');
-    const { followProfile, stop } = require('../main/src/follow/follow-ipc.cjs');
+    const { activeBuild, followProfile, stop } = require('../main/src/follow/follow-ipc.cjs');
     const xmlPath = path.join(tmp, 'minha.xml');
     fs.copyFileSync(path.join(root, 'scripts/fixtures/follow/pob-zahduk.xml'), xmlPath);
     const before = [shared.config, shared.configStore];
@@ -1097,6 +1119,13 @@ try {
     const later = new Date(Date.now() + 5000);
     fs.utimesSync(xmlPath, later, later);
     same(followProfile('mine').pob.edited, true, 'editada no PoB2 enquanto não era a seguida: marcada, a conferência ao abrir não desfaz');
+    sent.length = 0;
+    activeBuild();
+    same(sent, [], 'Alt+T sem mudança no arquivo: nada a avisar');
+    const again = new Date(Date.now() + 9000);
+    fs.utimesSync(xmlPath, again, again);
+    activeBuild();
+    same(sent, ['follow:changed'], 'Alt+T logo depois de salvar no PoB2: a janela principal também recebe as etapas novas');
     stop();
     store.removeBuild(first.id);
     [shared.config, shared.configStore] = before;

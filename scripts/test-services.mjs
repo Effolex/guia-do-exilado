@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createRequire, registerHooks } from 'node:module';
-import { requireMain } from './fixtures/test-harness.mjs';
+import { installTsHarness, provide, requireMain } from './fixtures/test-harness.mjs';
 
 // The app imports TypeScript files without extension.
 registerHooks({ resolve: (spec, ctx, next) => next(/^\.\.?\/.*\/[^.]+$/.test(spec) && ctx.parentURL?.endsWith('.ts') ? spec + '.ts' : spec, ctx) });
@@ -325,6 +325,73 @@ await test('lista grande do servidor cabe, e resposta sem fim continua recusada'
   assert.equal((await client.call('GET', '/v1/services')).services.length, 100);
   body = JSON.stringify({ x: 'x'.repeat(1024 * 1024) });
   await assert.rejects(client.call('GET', '/v1/services'), (e) => e.code === 'server');
+});
+
+await test('sair: sem resposta do servidor continua conectado e avisa; insistir sai só neste computador', async () => {
+  let token = '';
+  let answer = '';
+  const login = requireMain('services/services-login.cjs', {
+    electron: { app: {}, BrowserWindow: class {}, session: { fromPartition: () => ({ setPermissionRequestHandler() {}, clearStorageData: async () => {} }) } },
+    real: ['services/services-model.cjs'],
+    stubs: {
+      'services/services-client.cjs': {
+        BASE_URL: 'https://x.test',
+        getToken: async () => token,
+        clearToken: async () => (token = ''),
+        call: async () => {
+          if (answer) throw new m.ServiceError(answer);
+          return { ok: true };
+        },
+      },
+    },
+  });
+  const run = async (reply, anyway) => {
+    token = 'T';
+    answer = reply;
+    const code = await login.logout(anyway).then(() => '', (e) => e.code);
+    return [code, token];
+  };
+  assert.deepEqual(await run('', false), ['', '']);
+  assert.deepEqual(await run('login', false), ['', ''], 'o servidor já tinha encerrado a sessão');
+  for (const code of ['offline', 'busy', 'server']) {
+    assert.deepEqual(await run(code, false), ['logout', 'T'], code);
+    assert.deepEqual(await run(code, true), ['', ''], `${code}, de novo`);
+  }
+  assert.match(m.errorText('logout'), /só neste computador/);
+});
+
+await test('sair: só um segundo clique logo em seguida sai sem o servidor', async () => {
+  class ConfigService {}
+  class I18n {}
+  const asked = [];
+  const bridge = {
+    services: {
+      logout: async (anyway) => {
+        asked.push(anyway);
+        return anyway ? { ok: true, data: { loggedIn: false } } : { ok: false, code: 'logout', error: 'x' };
+      },
+    },
+  };
+  installTsHarness({ virtual: { '../background/bridge': { bridge }, '../background/config.service': { ConfigService }, '../i18n/i18n': { I18n } } });
+  provide(ConfigService, {});
+  provide(I18n, {});
+  const { ServicesState } = await import('../renderer/src/web/services/services.state.ts');
+  const state = new ServicesState();
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  try {
+    await state.logout();
+    clock += 10_000;
+    await state.logout();
+    await state.logout();
+    clock += 3600_000;
+    await state.logout();
+  } finally {
+    Date.now = realNow;
+    state.stop();
+  }
+  assert.deepEqual(asked, [false, true, false, false]);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);

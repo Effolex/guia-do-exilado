@@ -41,7 +41,8 @@ const own = { version: '1_0', recipes };
 const pob = (version, list = recipes.slice(1)) => ({ version, recipes: list });
 ok(lg.newestList(own, null) === own, 'sem PoB2: lista do app');
 ok(lg.newestList(own, pob('0_5')) === own, 'PoB2 antigo não troca a lista');
-ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore: lista do app');
+ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore com menos receitas: lista do app');
+ok(lg.newestList(own, pob('1_0', recipes.slice())) !== own, 'mesma árvore: vale a do PoB2, que recebe antes as mudanças do jogo');
 ok(lg.newestList(own, pob('1_1', [])) === own, 'árvore nova sem receitas não troca');
 same(lg.newestList(own, pob('1_10')).version, '1_10', 'árvore mais nova do PoB2');
 same(lg.newestList({ version: '1_9', recipes }, pob('1_10')).version, '1_10', '1_10 vem depois de 1_9');
@@ -110,7 +111,10 @@ if (versions[0] === real.version) {
   const now = Object.values(tree.nodes)
     .filter((n) => Array.isArray(n.recipe) && n.recipe.length === 3)
     .map((n) => line(n.name, n.recipe));
-  same(real.recipes.map((r) => line(r.name, r.recipe)).sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
+  const app = real.recipes.map((r) => line(r.name, r.recipe));
+  // An older PoB2 with the same tree number has fewer recipes: only a newer one asks for a new list.
+  if (now.length < app.length) console.log(`PoB2 instalado é mais antigo que a lista do app (${now.length} de ${app.length} receitas).`);
+  else same(app.sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
   console.log(`PoB2 ${versions[0]}: ${now.length} receitas, ${realDict.size} palavras-chave`);
 } else console.log('PoB2 desta árvore não instalado: só a lista do app.');
 

@@ -44,6 +44,57 @@ const hints = {
   'Acts 4-6': { level: null, act: 4 },
   'Atos 1 a 3': { level: null, act: 1 },
   'Acts 4 to 6 (lvl 42)': { level: 42, act: 4 },
+  // Map tiers, prices, links and passive points are not levels.
+  'Maps Tier 11-15': { level: null, act: null },
+  'Tier 15-16 lvl 85+': { level: 85, act: null },
+  'T1-5 Maps 65-75': { level: 65, act: null },
+  'Endgame T15+': { level: null, act: null },
+  'Endgame (5-10 div)': { level: null, act: null },
+  'Endgame (50+ div)': { level: null, act: null },
+  '20-40 ex': { level: null, act: null },
+  '4-6 Link': { level: null, act: null },
+  '98 points': { level: null, act: null },
+  '1-20 points': { level: 1, act: null },
+  '21-40 pontos': { level: 21, act: null },
+  '61-90 points': { level: 61, act: null },
+  '91-120 points': { level: 91, act: null },
+  '40+ points': { level: 40, act: null },
+  'Level 32 (24-30 points)': { level: 32, act: null },
+  'Up to level 30 (20-29 points)': { level: 1, act: null },
+  'Up to 30 points': { level: 1, act: null },
+  'Até 40 pontos': { level: 1, act: null },
+  'Até 40 div': { level: null, act: null },
+  'Levels 1-30 Chaos': { level: 1, act: null },
+  'Lvls 20-40 Exalted Gear': { level: 20, act: null },
+  'Níveis 20-40 Caos': { level: 20, act: null },
+  'Level 90 Divine Farm': { level: 90, act: null },
+  'Level 20-40 exalted gear': { level: 20, act: null },
+  'Nível 40 pontos': { level: 40, act: null },
+  // Chaos and Divine are also damage and skill names: only an amount of the orb is a price.
+  '31-64 Chaos DoT': { level: 31, act: null },
+  '1-30 Chaos Inoculation': { level: 1, act: null },
+  '65+ Chaos-DoT': { level: 65, act: null },
+  '31-64 Chaos/Bleed': { level: 31, act: null },
+  '31-64 Caos DoT': { level: 31, act: null },
+  'Level 20 Chaos Bolt': { level: 20, act: null },
+  '30-50 Divine Shield': { level: 30, act: null },
+  '31-64 Point Blank': { level: 31, act: null },
+  '50 chaos': { level: null, act: null },
+  '5-10 chaos': { level: null, act: null },
+  'Endgame (50+ chaos)': { level: null, act: null },
+  '5-10 chaos budget': { level: null, act: null },
+  '20 chaos starter': { level: null, act: null },
+  '10 chaos orb': { level: null, act: null },
+  '5-10 chaos orbs': { level: null, act: null },
+  '5-10 chaos / 1 div': { level: null, act: null },
+  '5-10 divine orbs': { level: null, act: null },
+  '5-10 divine budget': { level: null, act: null },
+  '20-40 exalted gear': { level: null, act: null },
+  '5-10 caos': { level: null, act: null },
+  '5-10 caos de orçamento': { level: null, act: null },
+  '5-10 orbes do caos': { level: null, act: null },
+  '5-10 divinos': { level: null, act: null },
+  '20-40 orbes exaltados': { level: null, act: null },
   '': { level: null, act: null },
 };
 for (const [t, want] of Object.entries(hints)) same(model.levelHints(t), want, `nível no título "${t}"`);
@@ -280,6 +331,25 @@ same(shown(giga.map((s, i) => (i === 0 ? { ...s, userLevel: 10 } : s))), shown(g
 same(walked(stage.progressionOrder(giga)), [0, 1, 2, 3, 4, 4, 5, 5], 'a etapa atual é a mesma depois de ordenar');
 same(walked(stage.progressionOrder(oil)), [0, 2, 3, 4, 5, 5, 7, 7], 'a etapa atual da Oil Barrage é a mesma depois de ordenar');
 same(shown(titles(['Leveling', 'Level 40', 'Endgame'])), [0, 1, 2], 'na tela: "Leveling" sem nível continua no começo');
+same(shown(titles(['1-20 points', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: etapa de começo com o número de pontos continua no começo');
+same(shown(titles(['98 points', 'Act 1', 'Act 2'])), [1, 2, 0], 'na tela: a build pronta com o número de pontos vai para o fim');
+same(shown(titles(['4-link start', 'Level 30-50', 'Endgame'])), [0, 1, 2], 'na tela: etapa de começo com poucos links continua no começo');
+for (const t of ['5 Link Endgame', '6 link mirror tier', '6 links', '4 link late game']) same(shown(titles([t, 'Act 1', 'Act 2'])), [1, 2, 0], `na tela: "${t}" é a build pronta, vai para o fim`);
+// The stage is chosen in the creator's order and shown in the order it is played.
+for (const l of [oil, giga, tactician, mob, vault, ...['Endgame', 'Endgame (50+ div)', 'Endgame T15+'].map((t) => titles([t, 'Act 1', 'Act 2', 'Act 3', 'Act 4', 'Interludes', 'Early maps (Level 65+)', 'Level 80+']))]) {
+  const played = stage.progressionOrder(l);
+  same(walk.map((p) => played[stage.currentStageIndex(played, p, acts, l)].title), walked(l).map((i) => l[i].title), `"${l[0].title}" primeiro: a ordem da tela não troca a etapa atual`);
+}
+{
+  const l = titles(['Endgame (50+ div)', 'Act 1', 'Act 2', 'Early maps (Level 65+)', 'Level 80+']);
+  const played = stage.progressionOrder(l);
+  const at = (level, act) => played[stage.currentStageIndex(played, { level, act }, acts, l)].title;
+  same([at(66, 9), at(82, 9), at(null, null)], ['Early maps (Level 65+)', 'Level 80+', 'Act 1'], 'endgame com preço no começo da lista não toma o lugar das etapas de nível; sem nível, a primeira da tela');
+  same(played[stage.enteredStage(played, { level: 79, act: 9 }, { level: 80, act: 9 }, acts, l)]?.title, 'Level 80+', 'e o aviso sai ao chegar na etapa de nível');
+  const byLevel = titles(['Endgame', 'Level 20', 'Level 40']);
+  const levels = stage.progressionOrder(byLevel);
+  same([[19, 20], [39, 40]].map(([a, b]) => stage.enteredStage(levels, a, b, acts, byLevel)), [null, 1], 'aviso com o endgame no começo da lista: só ao mudar de etapa');
+}
 const endFirst = titles(['Endgame', 'Act 1', 'Act 2']);
 same(walked(endFirst).slice(-2), [0, 0], 'única etapa de endgame antes dos atos também entra no endgame');
 same([10, 40, 70].map((level) => stage.currentStageIndex(titles(['Endgame', 'Do 1 ao 30', 'Do 31 ao 59']), { level, act: level < 60 ? 2 : 9 }, acts)), [1, 2, 0], 'endgame antes de etapas de nível da campanha');
@@ -317,6 +387,30 @@ const typedBuild = { ...twoStages, name: 'Minha Sorc', stages: twoStages.stages.
 const again = followPob.refreshFromXml(typedBuild, xml.replace('Elemental Storm', 'Spark'), 2);
 same([again.name, again.stages[0].userLevel, again.pob.mtimeMs, again.pob.profileId], ['Minha Sorc', 42, 2, 'pob-1'], 'PoB editado: nome, nível digitado e ligação continuam');
 ok(again.stages[0].groups[0].gems[0].name === 'Spark', 'PoB editado: etapas lidas de novo');
+
+{
+  // Marks follow the stage, not its place in the list.
+  const st = (id, title, over = {}) => ({ id, title, userLevel: null, skipped: false, ...over });
+  const old = [st('1', 'Leveling'), st('2', 'Hybrid branch', { skipped: true }), st('3', 'Endgame', { userLevel: 65 })];
+  const marks = (list, kind = 'pob') => followPob.keepMarks(list, old, kind).map((s) => [s.title, s.userLevel, s.skipped]);
+  same(marks([st('1', 'Campaign start'), st('2', 'Leveling'), st('3', 'Hybrid branch'), st('4', 'Endgame')]), [['Campaign start', null, false], ['Leveling', null, false], ['Hybrid branch', null, true], ['Endgame', 65, false]], 'marcas: etapa nova no começo');
+  same(marks([st('1', 'Hybrid branch'), st('2', 'Endgame')]), [['Hybrid branch', null, true], ['Endgame', 65, false]], 'marcas: primeira etapa apagada');
+  same(marks([st('1', 'Leveling'), st('2', 'Ramo híbrido'), st('3', 'Endgame')]), [['Leveling', null, false], ['Ramo híbrido', null, true], ['Endgame', 65, false]], 'marcas: etapa que mudou de nome');
+  same(marks([st('1', ''), st('2', ''), st('3', '')]).map((m) => m.slice(1)), [[null, false], [null, true], [65, false]], 'marcas: etapas sem nome vão pela posição');
+  const twins = [st('1', 'Swap', { userLevel: 30 }), st('2', 'Swap', { userLevel: 60 })];
+  same(followPob.keepMarks([st('1', 'Swap'), st('2', 'Swap')], twins, 'pob').map((s) => s.userLevel), [30, 60], 'marcas: dois nomes iguais vão pela posição');
+  same(marks([st('2', 'Endgame'), st('3', 'Outro nome')], 'mobalytics'), [['Endgame', null, true], ['Outro nome', 65, false]], 'marcas: Mobalytics tem código próprio por etapa');
+}
+
+{
+  // Alt+T right after a stage is added in PoB2: the main window still shows the old list, in another order.
+  const list = (...names) => names.map((title, i) => ({ ...mk(title), id: String(i + 1) }));
+  const shownBuild = { id: 'b', stages: stage.progressionOrder(list('Endgame', 'Act 1', 'Act 2')) };
+  const opens = (stages, at, id = 'b') => { const b = followPob.inShownOrder({ id, stages }, shownBuild); return b.stages[followPob.shownStage(b, shownBuild, at)]?.title; };
+  same([0, 1, 2].map((at) => opens(list('Endgame', 'Act 1', 'Act 2', 'Act 3'), at)), ['Act 1', 'Act 2', 'Endgame'], 'Alt+T com etapa nova no PoB2: abre na etapa que estava na tela');
+  same([0, 1, 2].map((at) => opens(list('Endgame', 'Act 1', 'Act 2'), at)), ['Act 1', 'Act 2', 'Endgame'], 'Alt+T sem etapa nova: a etapa da tela');
+  same([opens(list('Endgame', 'Ato 1', 'Ato 2', 'Ato 3'), 1), opens(list('Endgame', 'Act 1'), 1, 'outra')], ['Ato 1', 'Act 1'], 'etapa que mudou de nome, ou outra build: pela posição');
+}
 
 const mobLinked = { ...mobWithPob, pob: { profileId: 'm1', xmlPath: 'C:/x/m.xml', mtimeMs: 1 } };
 const mobAgain = followPob.refreshFromXml(mobLinked, xml, 9);
