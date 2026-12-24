@@ -14,7 +14,7 @@
             </span>
             @if (r.price) {
               <span class="plate" [title]="r.price.text">
-                {{ r.price.amount }}
+                {{ amount(r.price.amount) }}
                 @if (r.price.image) {
                   <img [src]="r.price.image" [alt]="r.price.text" draggable="false" />
                 } @else {
@@ -74,7 +74,7 @@
           </div>
           @if (r.price) {
             <span class="pr" [title]="r.price.text">
-              {{ r.price.amount }}
+              {{ amount(r.price.amount) }}
               @if (r.price.image) {
                 <img [src]="r.price.image" [alt]="r.price.text" />
               } @else {
@@ -142,7 +142,7 @@
             @if (x.maxPrice; as m) {
               <span class="pr" [title]="m.text ?? ''">
                 <small class="up">{{ 'live.upTo' | t }}</small>
-                {{ m.amount }}
+                {{ amount(m.amount) }}
                 @if (m.image) {
                   <img [src]="m.image" [alt]="m.text ?? ''" />
                 } @else {

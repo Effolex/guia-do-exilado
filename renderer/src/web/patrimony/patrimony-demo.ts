@@ -47,6 +47,7 @@ export function demoPatrimonyState(reading = false, readyAt = 0, first = false):
     reading,
     progress: reading ? demoPatrimonyProgress(6) : null,
     readyAt,
+    noTabs: false,
     saved: { league: 'Fate of the Vaal', account: 'Exilado#1234', at: now - 2 * 60 * 1000, pricesAt: now - 4 * 60 * 1000, exPerDiv: 115, unread: 12, capped: false, partial: null, items: ITEMS, off: ['Venda 1'], history },
   };
 }

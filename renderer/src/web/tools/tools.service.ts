@@ -159,7 +159,9 @@ export class ToolsService {
   // Only changes when the text changes, to avoid resending all the time.
   readonly hudAlarms = computed(
     () =>
-      this.alarms()
+      // The ones ringing come first: only three fit.
+      [...this.alarms()]
+        .sort((a, b) => Number(b.state === 'ringing') - Number(a.state === 'ringing'))
         .slice(0, 3)
         .map((a) => ({ label: a.label, time: a.state === 'ringing' ? '' : clock(this.leftOf(a)), ringing: a.state === 'ringing', paused: a.state === 'paused' })),
     { equal: (x, y) => JSON.stringify(x) === JSON.stringify(y) },

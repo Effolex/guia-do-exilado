@@ -303,6 +303,23 @@ await test('trava de 30 min: conta da última leitura com itens e vale depois de
   assert.equal(store.withTabs(s, []).lockAt, s.lockAt, 'marcar abas mantém a trava');
 });
 
+await test('leitura completa sem nenhum item não apaga a leitura salva', () => {
+  const items = [{ name: 'Divine Orb', base: 'Divine Orb', icon: '', qty: 3, price: 1, tab: 'Moedas', kind: 'Currency', unique: false }];
+  const base = { league: 'Standard', account: 'Exilado#1234', pricesAt: 7, exPerDiv: 100, unread: 0, capped: false, partial: null, items };
+  const good = store.withTabs(store.nextSaved(null, { ...base, at: 1 }), ['Moedas']);
+  const typo = store.nextSaved(good, { ...base, account: 'Exilbdo#1234', at: 2, items: [] });
+  assert.deepEqual({ ...typo, noTabs: '', lockAt: good.lockAt }, good, 'conta errada: tudo da outra conta continua');
+  assert.equal(typo.noTabs, 'Exilbdo#1234');
+  assert.equal(typo.lockAt, 2, 'a espera continua valendo');
+  assert.deepEqual(store.cleanSaved(JSON.parse(JSON.stringify(typo))), typo, 'o aviso continua depois de reabrir');
+  const same = store.nextSaved(good, { ...base, at: 3, items: [] });
+  assert.deepEqual([same.items.length, same.history.length, same.noTabs], [1, 1, 'Exilado#1234'], 'a própria conta com as abas fechadas também não perde nada');
+  assert.equal(store.nextSaved(typo, { ...base, at: 4 }).noTabs, '', 'uma leitura com itens tira o aviso');
+  const first = store.nextSaved(null, { ...base, at: 5, items: [] });
+  assert.deepEqual([first.account, first.noTabs, first.lockAt, first.history.length], ['', 'Exilado#1234', 5, 0], 'primeira leitura vazia: nenhum ponto no gráfico');
+  assert.equal(store.cleanSaved({ ...good, noTabs: 'estragado' }).noTabs, '');
+});
+
 await test('histórico: cada ponto guarda o valor por aba, inclusive das que estão fora do total', () => {
   const item = (tab, price, qty = 1) => ({ name: 'X' + tab, base: '', icon: '', qty, price, tab, kind: price == null ? '' : 'Currency', unique: false });
   const reading = (at, items, extra = {}) => ({ league: 'L', account: 'A#1234', at, pricesAt: at, exPerDiv: 100, unread: 0, capped: false, partial: null, items, ...extra });

@@ -84,7 +84,7 @@
         }
         <div class="tk ad">
           <button class="ib" (click)="addTask(n)" [title]="'notes.addTask' | t" [attr.aria-label]="'notes.addTask' | t"><app-icon name="plus" [size]="17" /></button>
-          <input type="text" maxlength="120" [placeholder]="'notes.addTask' | t" [attr.aria-label]="'notes.addTask' | t" [ngModel]="newTask()" (ngModelChange)="newTask.set($event)" (keydown.enter)="addTask(n)" />
+          <input type="text" maxlength="120" [placeholder]="'notes.addTask' | t" [attr.aria-label]="'notes.addTask' | t" [ngModel]="taskDraft(n)" (ngModelChange)="setTaskDraft(n, $event)" (keydown.enter)="addTask(n)" />
         </div>
       </div>
       <p class="note"><app-icon name="check" [size]="15" [stroke]="2.2" /> {{ 'notes.local' | t }}</p>

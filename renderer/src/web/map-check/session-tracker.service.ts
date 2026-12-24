@@ -4,16 +4,17 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { LogWatcherService } from '../background/log-watcher.service';
 import { I18n } from '../i18n/i18n';
-import { MapTrackerService } from './map-tracker.service';
+import { type MapRun, MapTrackerService } from './map-tracker.service';
 import {
-  MapSession,
-  SessionMap,
-  TrackerState,
+  type MapSession,
+  type SessionMap,
+  type TrackerState,
   csvLine,
   formatDuration,
   isSession,
   keepSession,
   mapsBetween,
+  mergeMaps,
   newSession,
   normalizeSession,
   pushSession,
@@ -54,7 +55,7 @@ export class SessionTrackerService {
 
   readonly currentMaps = computed<SessionMap[]>(() => {
     const s = this.current();
-    return s ? mapsBetween(this.maps.runs(), s.start - RUN_SLACK_MS, Number.MAX_SAFE_INTEGER) : [];
+    return s ? this.mapsSince(s, this.maps.runs()) : [];
   });
 
   private state: TrackerState = { open: null, lastTick: Date.now(), loadingSince: null, lastLogAt: Date.now() };
@@ -67,6 +68,8 @@ export class SessionTrackerService {
   private lastSave = 0;
   // Character selection screen: no area of the game counts.
   private atLogin = false;
+  // The area read from the log when the app opened was already checked (or is too old to trust).
+  private startAreaDone = false;
 
   constructor() {
     const stored = this.load();
@@ -80,7 +83,11 @@ export class SessionTrackerService {
     this.save();
 
     this.log.areaEntered$.subscribe(() => this.onArea());
-    this.log.login$.subscribe(() => (this.atLogin = true));
+    this.log.login$.subscribe(() => {
+      this.atLogin = true;
+      this.startAreaDone = true;
+    });
+    this.maps.cleared$.subscribe((runs) => this.keepCleared(runs));
     this.log.sceneLoaded$.subscribe(() => (this.state = { ...this.state, loadingSince: null, lastLogAt: Date.now() }));
     this.log.death$.subscribe(() => this.patchOpen((s) => ({ ...s, deaths: s.deaths + 1 })));
     this.log.levelUp$.subscribe((ev) => this.patchOpen((s) => ({ ...s, levels: s.levels + 1, level: ev.level, character: ev.character || s.character })));
@@ -144,6 +151,7 @@ export class SessionTrackerService {
   private onArea(): void {
     const now = Date.now();
     this.atLogin = false;
+    this.startAreaDone = true;
     this.gameSeen = true;
     if (!this.state.open) return this.open(now, now);
     this.state = { ...this.state, loadingSince: now, lastLogAt: now };
@@ -190,6 +198,9 @@ export class SessionTrackerService {
     const gameGone = missing && !this.wasMissing;
     this.wasMissing = missing;
     const areaId = this.atLogin ? null : this.log.areaId();
+    // A game opened after the app starts at the login screen: the area on file is not where the player is.
+    if (missing) this.startAreaDone = true;
+    if (!this.startAreaDone && !blind && env.poeFocused && areaId) this.startAreaDone = this.maps.resume(areaId, this.log.areaLevel() ?? 0, this.log.areaSeed());
     if (shouldAutoOpen({ hasOpen: !!this.state.open, focusDetection: !blind, poeFocused: env.poeFocused, gameMissing: missing, idleSec: env.idleSec, areaId, atLogin: this.atLogin })) this.open(now, null);
     const before = this.state.open ? this.state.open.time : null;
     const { state, ended } = tick(this.state, {
@@ -213,6 +224,7 @@ export class SessionTrackerService {
 
   private finish(ended: MapSession): void {
     if (ended.endedBy === 'closed') this.maps.flush();
+    else this.maps.settle(ended.end);
     const s = this.withMaps(ended);
     const live = this.liveSecs;
     this.liveSecs = 0;
@@ -228,7 +240,21 @@ export class SessionTrackerService {
   }
 
   private withMaps(s: MapSession): MapSession {
-    return { ...s, maps: mapsBetween(this.maps.runs(), s.start - RUN_SLACK_MS, s.end) };
+    return { ...s, maps: this.mapsSince(s, this.maps.runs(), s.end) };
+  }
+
+  // `s.maps` of an open session: only the ones cleared from the map history meanwhile.
+  private mapsSince(s: MapSession, runs: readonly MapRun[], end = Number.MAX_SAFE_INTEGER): SessionMap[] {
+    return mergeMaps(s.maps, mapsBetween(runs, s.start - RUN_SLACK_MS, end));
+  }
+
+  private keepCleared(runs: readonly MapRun[]): void {
+    const open = this.state.open;
+    if (!open) return;
+    const next = { ...open, maps: this.mapsSince(open, runs) };
+    this.state = { ...this.state, open: next };
+    this.current.set(next);
+    this.save();
   }
 
   private load(): Stored {

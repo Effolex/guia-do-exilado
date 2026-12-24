@@ -62,7 +62,7 @@
               </button>
             </div>
           }
-        } @else {
+        } @else if (!state()?.noTabs) {
           <p class="empty muted">{{ 'pat.empty' | t }}</p>
         }
       </div>
@@ -100,7 +100,7 @@
             @if (waitMin(); as m) {
               {{ 'pat.update.wait' | t: { n: m } }}
             } @else {
-              {{ checked() ? ('pat.update.n' | t: { n: checked() }) : ('pat.update' | t) }}
+              {{ (checked() ? (checked() === 1 ? 'pat.update.one' : 'pat.update.n') : 'pat.update') | t: { n: checked() } }}
             }
           </button>
           @if (state()?.saved?.at; as at) {
@@ -114,6 +114,8 @@
   <div class="right">
     @if (error()) {
       <p class="err">{{ error() }}</p>
+    } @else if (state()?.noTabs && !reading()) {
+      <p class="err">{{ 'pat.noTabs' | t }}</p>
     }
 
     <section class="box hero">
@@ -161,7 +163,7 @@
             <div class="ends"><span>{{ when(c.from) }}</span><span>{{ when(c.to) }}</span></div>
           </div>
         } @else if (state()?.saved; as s) {
-          <span class="chart-note">{{ (s.history.length > 1 ? 'pat.chart.none' : 'pat.chart.first') | t }}</span>
+          <span class="chart-note">{{ chartNote(s) | t }}</span>
         }
       </div>
 
@@ -257,6 +259,11 @@
               } @empty {
                 <tr>
                   <td [attr.colspan]="open() ? 4 : 5" class="muted empty-row">{{ 'pat.noRows' | t }}</td>
+                </tr>
+              }
+              @if (foundN() > MAX_ROWS) {
+                <tr>
+                  <td [attr.colspan]="open() ? 4 : 5" class="muted empty-row">{{ 'pat.cut' | t: { n: MAX_ROWS, total: foundN() } }}</td>
                 </tr>
               }
             </tbody>

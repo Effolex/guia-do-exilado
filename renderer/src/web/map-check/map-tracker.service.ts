@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { LogWatcherService } from '../background/log-watcher.service';
 
 export interface AtlasMap {
@@ -45,7 +46,12 @@ export class MapTrackerService {
   readonly runs = signal<MapRun[]>(this.load());
   readonly current = signal<AtlasMap | null>(null);
 
+  // Runs taken out by a clear: an open session still counts them.
+  readonly cleared$ = new Subject<MapRun[]>();
+
   private open: { run: MapRun; since: number } | null = null;
+  // Last run before a clear: going back to that instance is still the same map.
+  private lastCleared: MapRun | null = null;
 
   constructor() {
     void fetch('data/atlas-maps.json')
@@ -108,9 +114,30 @@ export class MapTrackerService {
       this.open = { run: last, since: now };
       return;
     }
-    const run: MapRun = { mapId: map.id, seed, level, at: now, secs: 0, deaths: 0 };
+    const before = this.lastCleared;
+    this.lastCleared = null;
+    const at = before && seed && before.seed === seed && before.mapId === map.id ? before.at : now;
+    const run: MapRun = { mapId: map.id, seed, level, at, secs: 0, deaths: 0 };
     this.runs.update((l) => [...l, run]);
     this.open = { run, since: now };
+  }
+
+  // App opened with the player already in this area. False while the map list is still loading.
+  resume(areaId: string, level: number, seed: string | null): boolean {
+    if (!this.maps().length) return false;
+    this.onArea(areaId, level, seed);
+    return true;
+  }
+
+  // The session ended but the player may still be in the map: its time so far is saved and the trip goes on.
+  settle(until: number): void {
+    if (!this.open || until <= this.open.since) return;
+    const { run, since } = this.open;
+    const add = Math.round((until - since) / 1000);
+    if (add > MAX_TRIP_SECS) return;
+    const next = { ...run, secs: run.secs + add };
+    this.replace(run, next);
+    this.open = { run: next, since: since + add * 1000 };
   }
 
   // Game closed inside a map: the log says nothing more, so the trip ends now.
@@ -120,12 +147,8 @@ export class MapTrackerService {
   }
 
   private closeOpen(): void {
-    if (!this.open) return;
-    const { run, since } = this.open;
+    this.settle(Date.now());
     this.open = null;
-    const add = Math.round((Date.now() - since) / 1000);
-    if (add > MAX_TRIP_SECS) return;
-    this.replace(run, { ...run, secs: run.secs + add });
   }
 
   private onDeath(): void {
@@ -140,7 +163,18 @@ export class MapTrackerService {
     this.runs.update((l) => l.map((r) => (r === old ? next : r)));
   }
 
+  // The map in progress goes on from zero, with the same start.
   clear(): void {
-    this.runs.set([]);
+    const removed = this.runs();
+    if (this.open) {
+      const { run, since } = this.open;
+      const fresh = run.secs ? { ...run, secs: 0, deaths: 0 } : run;
+      this.open = { run: fresh, since };
+      this.runs.set([fresh]);
+    } else {
+      this.lastCleared = removed[removed.length - 1] ?? null;
+      this.runs.set([]);
+    }
+    this.cleared$.next(removed);
   }
 }

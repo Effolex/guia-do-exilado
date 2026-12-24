@@ -37,7 +37,7 @@
           </span>
           <span class="pr" [title]="f.price?.text ?? ''">
             @if (f.price) {
-              {{ f.price.amount }}
+              {{ amount(f.price.amount) }}
               @if (f.price.image) {
                 <img class="cur" [src]="f.price.image" [alt]="f.price.text" />
               } @else {
@@ -128,7 +128,7 @@
                   <span class="tl">{{ 'live.status.' + s.status | t }}</span>
                 }
                 @if (s.maxPrice; as m) {
-                  · {{ 'live.upTo' | t }} {{ m.amount }}
+                  · {{ 'live.upTo' | t }} {{ amount(m.amount) }}
                   @if (m.image) {
                     <img class="cur" [src]="m.image" [alt]="m.text || m.currency" [title]="m.text || m.currency" />
                   } @else {

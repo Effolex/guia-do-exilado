@@ -35,6 +35,8 @@ test('parses the shipped classes.json', () => {
     assert.ok(c.en && c.pt, `names of ${c.en}`);
     assert.ok(c.ascendancies.length >= 1, `${c.en} has ascendancies`);
   }
+  // PoE2DB gives the ascendancy in the feminine; the title of its page is the passive's name.
+  assert.equal(classes.flatMap((c) => c.ascendancies).find((a) => a.en === 'Spirit Walker').pt, 'Andarilha Espiritual');
 });
 
 test('drops malformed entries', () => {

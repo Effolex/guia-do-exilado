@@ -2,7 +2,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestro
 import { NgTemplateOutlet } from '@angular/common';
 import { bridge, type LiveCardState, type LiveListing, type LiveSearchInfo } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
-import { TPipe } from '../i18n/i18n';
+import { I18n, TPipe } from '../i18n/i18n';
 import { BusyDirective } from '../ui/busy.directive';
 import { ClickGuard } from '../ui/click-guard';
 import { IconComponent } from '../ui/icon.component';
@@ -11,7 +11,7 @@ import { keyLabel } from '../ui/key-label';
 import { OverlayHeroComponent } from '../ui/overlay-hero.component';
 import { ProgressRingComponent } from '../ui/progress-ring.component';
 import { GameTextService } from '../price-check/game-text.service';
-import { clock, partLeft, playDing, statusKey } from './live-view';
+import { amountText, clock, partLeft, playDing, statusKey } from './live-view';
 import { liveTip } from './live-tip';
 
 const NOTE_MS = 2500;
@@ -34,6 +34,7 @@ export class LiveCardComponent implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
   private cfg = inject(ConfigService);
   private game = inject(GameTextService);
+  private i18n = inject(I18n);
 
   protected readonly pinned = linkedSignal(() => this.cfg.config().live?.pinned === true);
   protected readonly state = signal<LiveCardState | null>(null);
@@ -47,6 +48,7 @@ export class LiveCardComponent implements AfterViewInit, OnDestroy {
   protected readonly running = computed(() => this.state()?.searches.filter((x) => x.status !== 'paused').length ?? 0);
   protected readonly tall = signal('');
   protected readonly clock = clock;
+  protected readonly amount = (n: number) => amountText(n, this.i18n.locale());
   protected readonly statusKey = statusKey;
 
   private readonly off: (() => void)[] = [];

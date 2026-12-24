@@ -8,7 +8,7 @@
 
     <div class="rows">
       @for (m of items(); track m.id; let i = $index) {
-        <button class="mr" [class.sel]="editing() === m.id" [attr.aria-pressed]="editing() === m.id" (click)="startEdit(m)" [title]="desc(m)">
+        <button class="mr" [class.sel]="editing() === m.id" [attr.aria-pressed]="editing() === m.id" (click)="pick(m)" [title]="desc(m)">
           <span class="nu">{{ i + 1 }}</span>
           <app-icon [name]="icon(m)" [size]="18" [class.visit]="isVisit(m.command)" />
           <b class="el">{{ m.label || m.command }}</b>

@@ -28,6 +28,7 @@ function readSavedLevel(): SavedLevel | null {
 export class LogWatcherService {
   readonly areaId = signal<string | null>(null);
   readonly areaLevel = signal<number | null>(null);
+  readonly areaSeed = signal<string | null>(null);
   readonly character = signal<string>('');
   readonly className = signal<string>('');
   readonly level = signal<number | null>(null);
@@ -72,6 +73,7 @@ export class LogWatcherService {
       case 'area':
         this.areaId.set(ev.areaId);
         this.areaLevel.set(ev.areaLevel);
+        this.areaSeed.set(ev.seed);
         this.area$.next(ev);
         if (!ev.initial) this.areaEntered$.next(ev);
         break;

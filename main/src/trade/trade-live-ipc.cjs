@@ -4,7 +4,7 @@
 const { app, ipcMain, Notification } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
-const { tr } = require('../app/lang.cjs');
+const { tr, getLang } = require('../app/lang.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const liveWindow = require('../windowing/live-window.cjs');
@@ -240,7 +240,8 @@ function cardWanted() {
 function describe(row) {
   const item = [row.name, row.typeLine].filter(Boolean).join(' ');
   const price = priceOf(row.price);
-  return price ? `${item} · ${price.amount} ${price.text}` : item;
+  const amount = price?.amount.toLocaleString(getLang(), { useGrouping: false, maximumFractionDigits: 6 });
+  return price ? `${item} · ${amount} ${price.text}` : item;
 }
 
 function onFound(searchId, listings) {

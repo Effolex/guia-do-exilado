@@ -104,8 +104,11 @@ function cleanSaved(raw) {
     off: cleanTabs(raw.off),
     history: fillLast(trimHistory(cleanHistory(raw.history)), items, raw.at),
     lockAt: num(raw.lockAt, 0) ?? 0,
+    noTabs: cleanAccount(raw.noTabs),
   };
 }
+
+const blankSaved = () => ({ v: VERSION, league: '', account: '', at: 0, pricesAt: 0, exPerDiv: 0, unread: 0, capped: false, partial: null, items: [], off: [], history: [], lockAt: 0, noTabs: '' });
 
 // A complete reading always counts; one that stopped early only when it read something.
 function countsForCooldown(reading) {
@@ -123,6 +126,8 @@ function readyAt(lockAt, now = Date.now()) {
 function nextSaved(prev, reading) {
   const items = reading.items.slice(0, MAX_ITEMS);
   const partial = cleanPartial(reading.partial);
+  // The site answers "no items" for a mistyped account too: the last reading stays, whoever it is from.
+  if (!partial && !items.length) return { ...(prev ?? blankSaved()), lockAt: reading.at, noTabs: reading.account };
   const complete = !partial && !reading.capped;
   // Another league or account starts a new history.
   const same = !!prev && prev.league === reading.league && prev.account === reading.account;
@@ -145,6 +150,7 @@ function nextSaved(prev, reading) {
     history: complete ? trimHistory([...history, point]) : history,
     // Kept across leagues and accounts: switching account does not skip the wait.
     lockAt: countsForCooldown({ partial, items }) ? reading.at : prev?.lockAt || 0,
+    noTabs: '',
   };
 }
 

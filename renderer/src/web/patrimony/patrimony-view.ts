@@ -106,6 +106,22 @@ export function valueHistory(history: readonly PatrimonyPoint[], off: readonly s
   return all.slice(first);
 }
 
+// Change since the previous update. Null when the reading on screen gave no point (incomplete or over the limit): its total is not the last one here.
+export function valueDelta(values: readonly { at: number; div: number }[], readingAt: number): { div: number; at: number } | null {
+  if (values.length < 2) return null;
+  const last = values[values.length - 1];
+  const prev = values[values.length - 2];
+  if (last.at !== readingAt) return null;
+  // Rounded as shown, so a tiny change is not a coloured "-0.0".
+  return { div: Math.round((last.div - prev.div) * 10) / 10 || 0, at: prev.at };
+}
+
+// Text key shown where the chart would be.
+export function chartNote(s: { history: readonly PatrimonyPoint[]; capped: boolean }): string {
+  if (s.history.length > 1) return 'pat.chart.none';
+  return s.capped ? 'pat.chart.capped' : 'pat.chart.first';
+}
+
 // Polyline points in a 400 x 58 box (one point per update).
 export const CHART_H = 58;
 export function sparkPoints(values: readonly number[], w = 400, h = CHART_H, pad = 4): string {

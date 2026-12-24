@@ -70,9 +70,19 @@ export class MacrosComponent {
   }
 
   protected startNew(): void {
-    if (this.items().length >= MAX) return;
+    if (this.items().length >= MAX || !this.mayLeave()) return;
     this.open('new', { id: crypto.randomUUID(), label: '', command: '/', desc: '' });
     setTimeout(() => this.nameEl()?.nativeElement.focus());
+  }
+
+  protected pick(m: ChatMacro): void {
+    if (m.id !== this.editing() && this.mayLeave()) this.startEdit(m);
+  }
+
+  private mayLeave(): boolean {
+    if (!this.editing() || !this.dirty()) return true;
+    const saved = this.items().find((m) => m.id === this.editing());
+    return confirm(this.i18n.t('macros.discardConfirm', { name: saved?.label || this.draft().label.trim() || this.i18n.t('macros.new') }));
   }
 
   private open(id: string, m: ChatMacro): void {
@@ -93,7 +103,7 @@ export class MacrosComponent {
     else this.openFirst();
   }
 
-  protected startEdit(m: ChatMacro): void {
+  private startEdit(m: ChatMacro): void {
     this.open(m.id, { ...m, desc: m.desc ?? this.desc(m) });
   }
 

@@ -14,16 +14,16 @@
           }
         </div>
         <div class="hm">
-          <input type="number" min="0" max="999" [ngModel]="minutes()" (ngModelChange)="setMin($event)" (wheel)="wheel($event, 'min')" [title]="'tools.minutes' | t" [attr.aria-label]="'tools.minutes' | t" />
+          <input type="number" min="0" max="999" [ngModel]="minutes()" (ngModelChange)="setMin($event)" (input)="fixField($event, 999)" (wheel)="wheel($event, 'min')" [title]="'tools.minutes' | t" [attr.aria-label]="'tools.minutes' | t" />
           <b>:</b>
-          <input type="number" min="0" max="59" [ngModel]="pad(seconds())" (ngModelChange)="setSec($event)" (wheel)="wheel($event, 'sec')" [title]="'tools.seconds' | t" [attr.aria-label]="'tools.seconds' | t" />
+          <input type="number" min="0" max="59" [ngModel]="pad(seconds())" (ngModelChange)="setSec($event)" (input)="fixField($event, 59)" (wheel)="wheel($event, 'sec')" [title]="'tools.seconds' | t" [attr.aria-label]="'tools.seconds' | t" />
         </div>
         <p class="note when">{{ total() >= 1 ? ('tools.ringsAt' | t: { t: inAt() }) : ('tools.pickTime' | t) }}</p>
       } @else {
         <div class="hm">
-          <input type="number" min="0" max="23" [ngModel]="pad(atHour())" (ngModelChange)="setAtHour($event)" (wheel)="wheel($event, 'hour')" [title]="'tools.hours' | t" [attr.aria-label]="'tools.hours' | t" />
+          <input type="number" min="0" max="23" [ngModel]="pad(atHour())" (ngModelChange)="setAtHour($event)" (input)="fixField($event, 23)" (wheel)="wheel($event, 'hour')" [title]="'tools.hours' | t" [attr.aria-label]="'tools.hours' | t" />
           <b>:</b>
-          <input type="number" min="0" max="59" [ngModel]="pad(atMin())" (ngModelChange)="setAtMin($event)" (wheel)="wheel($event, 'atMin')" [title]="'tools.minutes' | t" [attr.aria-label]="'tools.minutes' | t" />
+          <input type="number" min="0" max="59" [ngModel]="pad(atMin())" (ngModelChange)="setAtMin($event)" (input)="fixField($event, 59)" (wheel)="wheel($event, 'atMin')" [title]="'tools.minutes' | t" [attr.aria-label]="'tools.minutes' | t" />
         </div>
         <p class="note when">{{ (atInfo().tomorrow ? 'tools.warnTomorrow' : 'tools.warnToday') | t: { t: atInfo().time, left: atInfo().left } }}</p>
       }
@@ -114,11 +114,11 @@
           <div class="ln">
             <input class="gr" type="text" maxlength="40" [placeholder]="'tools.presetName' | t" [attr.aria-label]="'tools.presetName' | t" [ngModel]="d.label" (ngModelChange)="patchDraft({ label: $event })" (keydown.enter)="savePreset()" />
             @if (d.at !== null) {
-              <input class="n" type="number" min="0" max="23" [ngModel]="(d.at - (d.at % 60)) / 60" (ngModelChange)="draftAtHour($event)" [attr.aria-label]="'tools.hours' | t" />
+              <input class="n" type="number" min="0" max="23" [ngModel]="(d.at - (d.at % 60)) / 60" (ngModelChange)="draftAtHour($event)" (input)="fixField($event, 23)" [attr.aria-label]="'tools.hours' | t" />
               <b>:</b>
-              <input class="n" type="number" min="0" max="59" [ngModel]="d.at % 60" (ngModelChange)="draftAtMin($event)" [attr.aria-label]="'tools.minutes' | t" />
+              <input class="n" type="number" min="0" max="59" [ngModel]="d.at % 60" (ngModelChange)="draftAtMin($event)" (input)="fixField($event, 59)" [attr.aria-label]="'tools.minutes' | t" />
             } @else {
-              <input class="n" type="number" min="1" max="999" [ngModel]="d.min" (ngModelChange)="patchDraft({ min: +$event || 1 })" [attr.aria-label]="'tools.minutes' | t" />
+              <input class="n" type="number" min="1" max="999" [ngModel]="d.min" (ngModelChange)="setDraftMin($event)" (input)="fixField($event, 999)" [attr.aria-label]="'tools.minutes' | t" />
               <span class="mut">min</span>
             }
           </div>

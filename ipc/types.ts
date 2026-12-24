@@ -1685,6 +1685,8 @@ export interface PatrimonyState {
   reading: boolean;
   progress: PatrimonyProgress | null;
   saved: PatrimonySaved | null;
+  // The last reading of this account found no public tab with items ("saved" may still hold an older one).
+  noTabs: boolean;
   // When Update may be clicked again (0 = now): one reading every 30 min.
   readyAt: number;
 }

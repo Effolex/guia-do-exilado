@@ -153,5 +153,22 @@ test('activeKind: sem preço só fica marcado enquanto houver item sem preço', 
   assert.equal(v.activeKind(v.UNPRICED, v.chips(ITEMS, ['Venda', 'Essências'])), '');
 });
 
+test('variação só quando a leitura na tela é o último ponto do histórico', () => {
+  const values = [{ at: 1, div: 10 }, { at: 2, div: 12.34 }];
+  assert.deepEqual(v.valueDelta(values, 2), { div: 2.3, at: 1 });
+  assert.equal(v.valueDelta(values, 3), null, 'leitura incompleta ou acima do limite: o total é de outra leitura');
+  assert.equal(v.valueDelta([{ at: 1, div: 10 }], 1), null);
+  assert.equal(Object.is(v.valueDelta([{ at: 1, div: 10 }, { at: 2, div: 9.99 }], 2).div, 0), true, 'sem "-0,0"');
+});
+
+test('texto no lugar do gráfico', () => {
+  const s = (points, capped = false) => ({ history: Array.from({ length: points }, () => ({ at: 1, div: 1 })), capped });
+  assert.equal(v.chartNote(s(1)), 'pat.chart.first');
+  assert.equal(v.chartNote(s(0)), 'pat.chart.first');
+  assert.equal(v.chartNote(s(0, true)), 'pat.chart.capped', 'baú grande nunca ganha ponto');
+  assert.equal(v.chartNote(s(1, true)), 'pat.chart.capped');
+  assert.equal(v.chartNote(s(3)), 'pat.chart.none');
+});
+
 console.log(`${checked - errors}/${checked} ok`);
 if (errors) process.exit(1);

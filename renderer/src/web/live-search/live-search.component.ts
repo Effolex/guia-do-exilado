@@ -9,7 +9,7 @@ import { IconComponent } from '../ui/icon.component';
 import { keyLabel } from '../ui/key-label';
 import { GameTextService } from '../price-check/game-text.service';
 import { ItemBoxComponent } from '../price-check/trade/item-box.component';
-import { clock, playDing } from './live-view';
+import { amountText, clock, playDing } from './live-view';
 import { liveTip } from './live-tip';
 
 const NOTE_MS = 3000;
@@ -67,6 +67,7 @@ export class LiveSearchComponent {
     return id ? this.st().found.filter((f) => f.searchId === id) : this.st().found;
   });
   protected readonly clock = clock;
+  protected readonly amount = (n: number) => amountText(n, this.i18n.locale());
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {

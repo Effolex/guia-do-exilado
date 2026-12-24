@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { I18n, TPipe } from '../i18n/i18n';
-import { Alarm, AlarmPreset, PRESET_ICONS, ToolsService, clock, hhmm, nextAt, shortDur } from '../tools/tools.service';
+import { type Alarm, type AlarmPreset, PRESET_ICONS, ToolsService, clock, hhmm, nextAt, shortDur } from '../tools/tools.service';
 import { ClickOutsideDirective } from '../ui/click-outside.directive';
 import { IconComponent } from '../ui/icon.component';
 
@@ -158,6 +158,16 @@ export class AlarmsComponent {
     this.menuId.set('');
     this.draft.set({ label: this.tools.presetLabel(p), min: editorMin(p.secs), icon: p.icon, at: p.at ?? null });
     this.editing.set(p.id);
+  }
+
+  protected setDraftMin(v: unknown): void {
+    this.patchDraft({ min: clampInt(v, MAX_MIN) || 1 });
+  }
+
+  // Past the limit the kept number may not change, so the field would go on showing what was typed.
+  protected fixField(ev: Event, max: number): void {
+    const el = ev.target as HTMLInputElement;
+    if (+el.value > max || +el.value < 0) el.value = String(clampInt(el.value, max));
   }
 
   protected patchDraft(patch: Partial<Draft>): void {

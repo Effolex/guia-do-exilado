@@ -139,6 +139,16 @@ export function mapsBetween<T extends SessionMap>(runs: readonly T[], start: num
     .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: r.secs, deaths: r.deaths }));
 }
 
+// After a history clear the map in progress starts again from zero with the same start: both parts are one map.
+export function mergeMaps(kept: readonly SessionMap[], live: readonly SessionMap[]): SessionMap[] {
+  const twin = (list: readonly SessionMap[], m: SessionMap) => list.find((x) => x.at === m.at && x.mapId === m.mapId);
+  const joined = kept.map((k) => {
+    const m = twin(live, k);
+    return m ? { ...k, secs: k.secs + m.secs, deaths: k.deaths + m.deaths } : k;
+  });
+  return [...joined, ...live.filter((m) => !twin(kept, m))];
+}
+
 // A session saved by an app that closed: kept open only if the player could still be in the same sitting.
 export function resumeOrClose(open: MapSession | null, now: number, idleEndMin: number): { open: MapSession | null; closed: MapSession | null } {
   if (!open) return { open: null, closed: null };

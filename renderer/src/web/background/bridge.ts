@@ -421,7 +421,7 @@ function browserFallback(): ExiladoBridge {
     patrimony: ((): ExiladoBridge['patrimony'] => {
       const demo = () => /[?&]demo=1/.test(location.hash);
       const listeners = new Set<(p: PatrimonyProgress) => void>();
-      const none = { account: '', league: '', reading: false, progress: null, saved: null, readyAt: 0 };
+      const none = { account: '', league: '', reading: false, progress: null, saved: null, noTabs: false, readyAt: 0 };
       const COOLDOWN_MS = 30 * 60 * 1000;
       let off: string[] | null = null;
       let lockAt = 0;

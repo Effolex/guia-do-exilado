@@ -6,7 +6,7 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chips, sparkPoints, tabRows, valueHistory, visibleItems } from './patrimony-view';
+import { ACCOUNT_RE, CHART_H, type TabRow, UNPRICED, activeKind, chartNote, chips, sparkPoints, tabRows, valueDelta, valueHistory, visibleItems } from './patrimony-view';
 import { PatrimonyService } from './patrimony.service';
 
 const MAX_ROWS = 400;
@@ -72,14 +72,8 @@ export class PatrimonyComponent {
 
   private readonly values = computed(() => valueHistory(this.saved()?.history ?? [], this.off()));
 
-  protected readonly delta = computed(() => {
-    const h = this.values();
-    if (h.length < 2) return null;
-    const last = h[h.length - 1];
-    const prev = h[h.length - 2];
-    // Rounded as shown, so a tiny change is not a coloured "-0.0".
-    return { div: Math.round((last.div - prev.div) * 10) / 10 || 0, at: prev.at };
-  });
+  protected readonly delta = computed(() => valueDelta(this.values(), this.saved()?.at ?? 0));
+  protected readonly chartNote = chartNote;
 
   protected readonly chart = computed(() => {
     const h = this.values();
@@ -88,12 +82,15 @@ export class PatrimonyComponent {
     return { points, lastY: (Number(points.slice(points.lastIndexOf(',') + 1)) / CHART_H) * 100, from: h[0].at, to: h[h.length - 1].at };
   });
 
-  protected readonly rows = computed(() => {
+  protected readonly MAX_ROWS = MAX_ROWS;
+  private readonly found = computed(() => {
     const q = this.query().trim().toLowerCase();
     const tab = this.open()?.name ?? '';
     const all = visibleItems(this.saved()?.items ?? [], this.off(), { tab, kind: this.activeKind(), showUnpriced: this.showUnpriced() });
-    return all.filter((it) => !q || this.label(it).toLowerCase().includes(q) || (!tab && it.tab.toLowerCase().includes(q))).slice(0, MAX_ROWS);
+    return all.filter((it) => !q || this.label(it).toLowerCase().includes(q) || (!tab && it.tab.toLowerCase().includes(q)));
   });
+  protected readonly foundN = computed(() => this.found().length);
+  protected readonly rows = computed(() => this.found().slice(0, MAX_ROWS));
 
   protected readonly bar = computed(() => {
     const p = this.progress();
