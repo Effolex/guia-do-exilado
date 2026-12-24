@@ -5,6 +5,8 @@ interface CraftBase {
   props: string[];
   ptProps: string[];
   req: string;
+  // Not on jewels.
+  ptReq?: string;
   lvl: number;
   implicit: string[];
   ptImplicit: string[];

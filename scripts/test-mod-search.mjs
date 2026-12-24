@@ -187,6 +187,40 @@ test('sem tipo marcado, a busca só pega tábuas (não a pedra-guia rara com os 
 });
 
 // Real tablet copied from the game (docs/EXEMPLOS_ITENS.md), as the stash search sees it: no headers, no ranges.
+// A search saved with a modifier that left the game (or had another text) still opens and keeps its other picks.
+const jewels = load('jewels');
+const jewelSearch = (s, lang = 'en') => selectionSearch({ kind: 'base', sel: s, data: jewels, tokens: modTokens(jewels, lang), lang });
+test('modificador que saiu do jogo: fora da lista, mas a busca salva com ele continua igual', () => {
+  const gone = statLines(jewels).filter((l) => l.old);
+  assert.equal(gone.length, 20);
+  const old = '#% chance to Poison on Hit';
+  assert.ok(gone.some((l) => l.key === old));
+  assert.ok(possibleLines(jewels, sel({ cls: 'jewels' })).every((l) => !l.old));
+  const saved = selectionFromSaved(cleanSel({ cls: 'jewels', mods: { [old]: 0, '#% increased Damage with Daggers': 9 }, avoid: [gone[0].key] }, 'base'));
+  assert.deepEqual(possibleLines(jewels, saved).filter((l) => l.old).map((l) => l.key).sort(), [old, gone[0].key].sort());
+  const r = jewelSearch(saved);
+  assert.deepEqual([r.over, r.cut], [false, []]);
+  assert.ok(stashMatches(r.text, 'Item Class: Jewels\nSapphire\n9% increased Damage with Daggers\n12% chance to Poison on Hit'), r.text);
+});
+test('"increased Charges" salvo antes abre com o texto do jogo', () => {
+  const s = selectionFromSaved(cleanSel({ cls: 'charms', mods: { '#% increased Charges': 28 }, avoid: [] }, 'base'));
+  assert.deepEqual(s.mods, { '#% increased maximum Charges': 28 });
+
+test('modificador que só mudou de letra maiúscula não sai da busca salva', () => {
+  const s = selectionFromSaved(cleanSel({ cls: 'jewels', mods: { '#% increased Crossbow Reload Speed': 0 }, avoid: [] }, 'base'));
+  const list = JSON.parse(fs.readFileSync(new URL('../renderer/public/data/regex/jewels.json', import.meta.url), 'utf8')).mods.flatMap((m) => m.en);
+  for (const key of Object.keys(s.mods)) assert.ok(list.includes(key), key);
+});
+  const charms = load('charms');
+  const text = selectionSearch({ kind: 'base', sel: s, data: charms, tokens: modTokens(charms, 'pt'), lang: 'pt' }).text;
+  assert.ok(stashMatches(text, 'Classe do Item: Patuás\nCargas máximas aumentadas em 28%'), text);
+});
+test('modificador de nome longo não é cortado ao salvar', () => {
+  const long = statLines(jewels).map((l) => l.key).sort((a, b) => b.length - a.length)[0];
+  assert.ok(Object.hasOwn(cleanSel({ cls: 'jewels', mods: { [long]: 0 } }, 'base').mods, long), long);
+  assert.deepEqual(cleanSel({ cls: 'jewels', mods: {}, avoid: [long] }, 'base').avoid, [long]);
+});
+
 const examples = path.join(root, 'docs', 'EXEMPLOS_ITENS.md');
 const block = (heading) => {
   const md = fs.readFileSync(examples, 'utf8').replace(/\r\n/g, '\n');

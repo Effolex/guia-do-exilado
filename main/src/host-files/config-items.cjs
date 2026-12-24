@@ -36,14 +36,23 @@ function cleanItems(cfg) {
   return out;
 }
 
+const sizeOf = (v) => (isObj(v) || Array.isArray(v) ? Object.keys(v).length : 0);
+function countItems({ regex, macros, mapInfo }) {
+  const saved = Array.isArray(regex?.saved) ? regex.saved : [];
+  return [saved, macros?.items, mapInfo?.profiles, mapInfo?.farmProfiles, ...saved.map((s) => s?.variants)].reduce((n, v) => n + sizeOf(v), 0);
+}
+
 // The file with the broken item stays beside the new one before anything is written over it.
 function openConfig(store) {
   const raw = store.read();
   if (!isObj(raw)) return raw;
   const clean = cleanItems(raw);
   if (!isDeepStrictEqual(clean, raw)) {
-    if (store.keepCopy()) store.write(clean);
-    store.onProblem({ kind: 'items', file: store.file });
+    const kept = store.keepCopy();
+    if (kept) store.write(clean);
+    // Something only filled in is not worth a warning.
+    if (!kept) store.onProblem({ kind: 'write', file: store.file });
+    else if (countItems(clean) < countItems(raw)) store.onProblem({ kind: 'items', file: store.file });
   } else if (store.isMissing()) store.write(raw); // recovered from the copy
   return clean;
 }

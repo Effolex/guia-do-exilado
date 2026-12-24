@@ -1,15 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 import { bridge } from './bridge';
-import type { AppConfig, SavedString } from './models';
-import { osLang, seedName, translateDefaults, vendorCategory } from './default-names';
+import type { AppConfig } from './models';
+import { osLang, seedName, seedTexts, seedsInGame, translateDefaults, vendorCategory } from './default-names';
 import { refreshSavedSearches } from '../stash-search/vendor-regex-recover';
 
-const SEED_STRINGS: SavedString[] = [
-  { id: 'seed-ms', name: 'Botas com velocidade de movimento', category: 'Vendedor', variants: ['"movement speed"'] },
-  { id: 'seed-res', name: 'Resistências elementais', category: 'Vendedor', variants: ['"to (fire|cold|lightning) res"', '"all elemental res"'] },
-  { id: 'seed-life', name: 'Vida máxima', category: 'Vendedor', variants: ['"to maximum life"'] },
-  { id: 'seed-lvl', name: '+ nível de gemas', category: 'Vendedor', variants: ['"level of all"'] },
-];
+const SEED_IDS = ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl'];
 
 /** Config format version; goes up when a default changes and needs migration. */
 const CONFIG_VERSION = 22;
@@ -140,6 +135,8 @@ function withDefaults(stored: unknown): AppConfig {
   const interest = isPlainObject(stored) && isPlainObject(stored['mapInfo']) ? stored['mapInfo']['interest'] : undefined;
   return isPlainObject(interest) ? { ...cfg, mapInfo: { ...cfg.mapInfo, interest: { ...(interest as Record<string, number>) } } } : cfg;
 }
+
+const seedsFollowGame = (cfg: AppConfig): AppConfig => ({ ...cfg, regex: { ...cfg.regex, saved: seedsInGame(cfg.regex.saved, cfg.ui.gameNames === 'pt' ? 'pt' : 'en') } });
 
 // An overlay still opens, with the defaults filled in, if the main window never answers.
 const CONVERT_WAIT_MS = 15_000;
@@ -319,9 +316,10 @@ export class ConfigService {
     }
     if (!cfg.regex.seeded) {
       const lg = cfg.ui.lang;
-      const seeds = SEED_STRINGS.map((x) => ({ ...x, name: seedName(x.id, lg, x.name), category: vendorCategory(lg) }));
+      const seeds = SEED_IDS.map((id) => ({ id, name: seedName(id, lg, id), category: vendorCategory(lg), variants: seedTexts(id, 'en') }));
       cfg = { ...cfg, regex: { ...cfg.regex, saved: [...seeds, ...cfg.regex.saved], seeded: true } };
     }
+    cfg = seedsFollowGame(cfg);
     // Searches saved with patterns that hit the wrong items are fixed before F6 or copy can paste them.
     const refreshed = refreshSavedSearches(cfg.regex.saved);
     if (refreshed) cfg = { ...cfg, regex: { ...cfg.regex, saved: refreshed } };
@@ -351,6 +349,7 @@ export class ConfigService {
     const prev = this.config();
     let next = fn(structuredClone(prev));
     if (next.ui?.lang && next.ui.lang !== prev.ui?.lang) next = translateDefaults(next, next.ui.lang);
+    if (next.ui?.gameNames !== prev.ui?.gameNames) next = seedsFollowGame(next);
     this.config.set(next);
     return bridge.config.set(next, prev);
   }

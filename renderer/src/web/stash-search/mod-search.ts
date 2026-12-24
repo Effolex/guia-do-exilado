@@ -29,7 +29,8 @@ export const minOf = (sel: ModSelection, l: StatLine): number => (hasMin(l) ? se
 
 // Lines that can roll on the chosen types (all of them when no type); `all` = every equipment's lines (bases "all mods").
 export function possibleLines(data: RegexModData, sel: ModSelection, all = false): StatLine[] {
-  const lines = statLines(data);
+  // A line that left the game shows only where the player already picked it.
+  const lines = statLines(data).filter((l) => !l.old || Object.hasOwn(sel.mods, l.key) || sel.avoid?.includes(l.key));
   if (all) return lines;
   const subs = new Set(chosenBases(data, sel).map((b) => b.sub).filter(Boolean));
   if (!subs.size && sel.attr) subs.add(sel.attr);

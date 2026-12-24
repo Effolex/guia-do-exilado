@@ -73,6 +73,55 @@ for (const file of fs.readdirSync(dir)) {
   }
 }
 
+// Quality words of a name ("Exceptional Sapphire", "Safira Excepcional") never light up a modifier or another base.
+const QUALITY = { en: (n) => [`Exceptional ${n}`, `Superior ${n}`], pt: (n) => [`${n} Excepcional`, `${n} Superior`] };
+for (const id of BASE_CLASS_IDS) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  for (const lang of ['en', 'pt']) {
+    const tokens = modTokens(data, lang);
+    const named = data.bases.map((b) => ({ b, names: QUALITY[lang](b[lang]) }));
+    for (const l of statLines(data)) {
+      const rx = new RegExp(tokens.term(l.key), 'i');
+      const hit = named.find((x) => x.names.some((n) => rx.test(n)));
+      if (hit) fail(`${id} ${lang}: "${rx.source}" de "${l[lang]}" acende o nome "${hit.names.find((n) => rx.test(n))}"`);
+    }
+    for (const b of data.bases) {
+      const rx = new RegExp(tokens.base(b.en), 'i');
+      for (const x of named) {
+        const same = x.b[lang] === b[lang];
+        for (const n of x.names) if (rx.test(n) !== same) fail(`${id} ${lang}: base "${rx.source}" de "${b[lang]}" ${same ? 'não acha' : 'acende'} "${n}"`);
+      }
+    }
+  }
+}
+
+// Lines from runes and alloys, seen on real items.
+for (const [id, key, line] of [
+  ['helmets', '+# to maximum Life', 'Regenerate 0.35% of maximum Life per second'],
+  ['staves', '#% chance when you gain a Power Charge to gain an additional Power Charge', "38% chance to gain Nature's Archon when your Plants Overgrow"],
+]) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  const term = modTokens(data, 'en').term(key);
+  if (!term || new RegExp(term, 'i').test(line)) fail(`${id}: "${term}" de "${key}" acende "${line}"`);
+}
+
+// Real texts the lists must have (jewels and charms copied from the game).
+for (const [id, lang, line] of [
+  ['charms', 'pt', 'Cargas máximas aumentadas em #%'],
+  ['charms', 'en', '#% increased maximum Charges'],
+  ['lflasks', 'en', '#% increased maximum Charges'],
+  ['mflasks', 'pt', 'Cargas máximas aumentadas em #%'],
+  ['jewels', 'en', '#% increased Damage with Daggers'],
+  ['jewels', 'en', 'Fragment Skills deal #% increased Damage'],
+  ['jewels', 'en', 'You can apply +# Maximum Impales on targets'],
+  ['jewels', 'en', 'Add #% of maximum Energy Shield to your Ailment Threshold'],
+  ['jewels', 'en', 'Notable Passive Skills in Radius also grant #% increased Magnitude of Poison you inflict'],
+  ['jewels', 'en', 'Small Passive Skills in Radius also grant #% increased Elemental Ailment Threshold'],
+]) {
+  const data = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  if (!statLines(data).some((l) => l[lang] === line && !l.old)) fail(`${id}: falta "${line}"`);
+}
+
 // "All equipment": every class gets every equipment modifier; each token must still find only its own line.
 const equip = BASE_CLASS_IDS.map((id) => {
   const file = path.join(dir, `${id}.json`);
@@ -185,7 +234,7 @@ for (const id of ['helmets', 'gloves', 'boots', 'body', 'rings', 'amulets'])
   notHit(id, 'en', ['Requires: Level 45, 52 Str', 'Requires: Level 45, 52 Dex, 40 Int', 'Item Class: Rings', 'Carrion Slicer', 'Dread Collar', 'Blight Dash', 'Mind Grasp', 'Golem Mantle', 'Dusk Flight', 'Viper Coil', 'Empyrean Brow', 'Hate Clasp'], `equipamento ${id}`);
 // Desecrated mods copied from the game: not on the lists, so no other search may light them up.
 notHit('daggers', 'en', ['Shades have 24% increased maximum Life', '60% increased damage with Shades'], 'mod profanado');
-notHit('jewels', 'en', ['Fragment Skills deal 12% increased Damage', 'You can apply +1 Maximum Impales on targets'], 'mod de joia');
+notHit('bows', 'en', ['+4.88% to Critical Hit Chance'], 'crítico da arma');
 notHit('rings', 'en', ['+10 to Dexterity and Intelligence'], 'mod duplo');
 notHit('charms', 'en', ['Used when you become Poisoned', 'Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.'], 'patuá');
 notHit('tablet', 'en', ['Void Abyss', 'Interdimensional Provocation', 'Celestial Emblem', 'Mythical Edict', 'Delirium Tablet of Madness', 'Crystallised Essence Tablet'], 'tábua');

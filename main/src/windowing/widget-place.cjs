@@ -55,4 +55,7 @@ function fitDrawn(y, height, empty, area) {
   return Math.max(area.y - empty, Math.min(y, area.y + area.height - height));
 }
 
-module.exports = { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight, fitDrawn, emptyAbove };
+// The empty top may lie on the monitor above: only what is drawn says which screen the HUD is on.
+const drawnPart = (b, empty) => ({ ...b, y: b.y + empty, height: Math.max(1, b.height - empty) });
+
+module.exports = { drawnPart, anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight, fitDrawn, emptyAbove };

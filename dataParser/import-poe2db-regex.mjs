@@ -240,7 +240,10 @@ const SETS = {
   amulets: single('Amulets'),
   rings: single('Rings'),
   belts: single('Belts'),
+  jewels: ['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond'].map((slug) => ['', slug]),
 };
+// Each page is one base.
+const ONE_BASE = ['tablet', 'relic', 'jewels'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -334,6 +337,22 @@ function lowerTypes(max, top) {
   return Object.keys(caps).length ? { caps } : null;
 }
 
+const JEWEL_EXTRA = {
+  en: ['place into an allocated jewel socket on the passive skill tree. right click to remove from the socket.'],
+  pt: ['coloque em um encaixe de joia alocado na árvore de habilidades passivas. clique com o botão direito para remover do encaixe.'],
+};
+
+// "Upgrades Radius to Medium" comes with the internal size below it, which the game does not show.
+const gameLines = (str) => lines(str).filter((l) => !/^local jewel effect /.test(l));
+
+// Modifiers of the last list that PoE2DB no longer has: hidden, but a search saved with them still opens.
+function leftGame(id, mods) {
+  const file = path.join(outDir, `${id}.json`);
+  if (!fs.existsSync(file)) return [];
+  const now = new Set(mods.flatMap((m) => m.en.map((l) => l.toLowerCase())));
+  return JSON.parse(fs.readFileSync(file, 'utf8')).mods.filter((m) => m.en.every((l) => !now.has(l.toLowerCase()))).map((m) => ({ ...m, old: true }));
+}
+
 async function build(id, pages) {
   const dropped = new Set();
   const bases = new Map();
@@ -346,7 +365,7 @@ async function build(id, pages) {
     const pt = await page('pt', slug);
     const en = modsView(modSlug ? await page('us', modSlug) : us);
     const br = modsView(modSlug ? await page('pt', modSlug) : pt);
-    const perPage = id === 'tablet' || id === 'relic';
+    const perPage = ONE_BASE.includes(id);
     const title = slug.replace(/_/g, ' ');
     const enCards = perPage ? [{ name: title, extra: implicitOf(us) }] : cards(us);
     const ptCards = perPage ? [{ name: ptName(title), extra: implicitOf(pt) }] : cards(pt);
@@ -369,12 +388,12 @@ async function build(id, pages) {
       const p = byHover.get(r.hover) ?? br.normal?.[i];
       if (r.Name) affixes.en.add(text(r.Name));
       if (p?.Name) affixes.pt.add(text(p.Name));
-      const raw = lines(r.str);
+      const raw = gameLines(r.str);
       const enLines = raw.map(template);
       // Rows without game text show the internal stat name ("some stat +% [#]").
       if (!enLines.length || enLines.some((l) => /^[a-z]/.test(l))) return;
       const key = `${gen}|${enLines.join('|')}`;
-      const cur = mods.get(key) ?? { gen, en: enLines, pt: p ? lines(p.str).map(template) : [], max: 0, subs: new Set(), top: {} };
+      const cur = mods.get(key) ?? { gen, en: enLines, pt: p ? gameLines(p.str).map(template) : [], max: 0, subs: new Set(), top: {} };
       cur.max = Math.max(cur.max, maxOf(raw[0]));
       if (sub) cur.top[sub] = Math.max(cur.top[sub] ?? 0, maxOf(raw[0]));
       const dec = decimals(raw);
@@ -394,6 +413,10 @@ async function build(id, pages) {
   };
   await supplement(id, data.mods);
   if (id === 'tablet') fixTablet(data);
+  if (id === 'jewels') {
+    data.mods.push(...leftGame(id, data.mods));
+    for (const lang of ['en', 'pt']) data.extra[lang].push(...JEWEL_EXTRA[lang]);
+  }
   for (const m of data.mods) if (EQUIP_SINGULAR[m.en[0]]) m.alt = [EQUIP_SINGULAR[m.en[0]]];
   // Every base left out because the trade site does not list it (Claws) is a real empty list, not a failed read.
   save(id, data, { noBases: !data.bases.length && dropped.size > 0 });
@@ -401,7 +424,6 @@ async function build(id, pages) {
 
 // Classes whose modifiers come from poe.re: the PoE2DB pages still give the affix names and the implicit lines ("Used when you become Frozen").
 const NAME_PAGES = {
-  jewels: ['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost_Ruby', 'Time-Lost_Emerald', 'Time-Lost_Sapphire', 'Time-Lost_Diamond'],
   lflasks: ['Life_Flasks'],
   mflasks: ['Mana_Flasks'],
   charms: ['Charms'],
@@ -421,11 +443,10 @@ async function pageNames(id, data) {
     ...data,
     extra: { en: [...extra.en], pt: [...extra.pt] },
     affixes: { en: [...affixes.en].sort(), pt: [...affixes.pt].sort() },
-    ...(id === 'jewels' && { names: RARE_NAMES }),
   };
 }
 
-// Craft pages of each class: Desecrated and other special modifiers are not on the lists, so a search must not light them up by accident.
+// Craft pages of each class: Desecrated, rune, alloy and other special modifiers are not on the lists, so a search must not light them up by accident.
 const CRAFT_SLUGS = { body: 'Body_Armours', shields: ['Tower_Shields', 'Crest_Shields', 'Targes'], jewels: ['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost_'] };
 const craftDir = path.join(root, 'renderer', 'public', 'data', 'craft');
 
@@ -441,7 +462,7 @@ export function withCraftLines(id, data) {
     const own = new Set(data.mods.flatMap((m) => [...m[lang], ...(m.alt ?? []).flatMap((a) => a[lang])]).map((l) => l.toLowerCase()));
     for (const f of craftFiles(id)) {
       const d = JSON.parse(fs.readFileSync(path.join(craftDir, f), 'utf8'));
-      for (const row of [...d.mods, ...(d.desecrated ?? [])]) {
+      for (const row of [...d.mods, ...(d.desecrated ?? []), ...(d.sockets ?? []), ...(d.essences ?? []), ...(d.alloys ?? []), ...(d.sources ?? []).flatMap((s) => s.rows)]) {
         for (const l of String(row[lang] ?? '').split('\n').map((x) => template(x))) if (l && !own.has(l.toLowerCase())) extra[lang].add(l);
       }
     }

@@ -6,7 +6,7 @@ import { ROOT, collector, installTsHarness, provide, signal } from './fixtures/t
 
 const { ok, same, throwsNot, done } = collector('regex');
 
-const tokens = { ConfigService: class ConfigService {}, I18n: class I18n {}, ModRegexStore: class ModRegexStore {} };
+const tokens = { ConfigService: class ConfigService {}, I18n: class I18n {}, ModRegexStore: class ModRegexStore {}, VendorChoicesStore: class VendorChoicesStore {} };
 const clipboard = { texts: [], failNext: false };
 const fakeBridge = {
   clipboard: {
@@ -22,6 +22,7 @@ const stubs = {
   '../background/bridge': { bridge: fakeBridge },
   '../i18n/i18n': { I18n: tokens.I18n },
   './mod-regex.store': { ModRegexStore: tokens.ModRegexStore },
+  './vendor-choices.store': { VendorChoicesStore: tokens.VendorChoicesStore },
 };
 installTsHarness({ virtual: stubs, only: Object.fromEntries(Object.keys(stubs).map((s) => [s, inState])) });
 
@@ -34,6 +35,7 @@ const { cleanSel } = await import(web + 'stash-search/saved-sel.ts');
 const { modTokens, buildModSearch } = await import(web + 'stash-search/mod-regex.ts');
 const map = await import(web + 'map-check/map-regex.ts');
 const { RegexState } = await import(web + 'stash-search/regex.state.ts');
+const { VendorChoicesStore } = await import(web + 'stash-search/vendor-choices.store.ts');
 const { libCard } = await import(web + 'stash-search/regex-library-cards.ts');
 const { placeBoxes, splitRows } = await import(web + 'stash-search/regex-library-layout.ts');
 
@@ -207,7 +209,7 @@ for (const bad of [null, undefined, 'texto', 5, true]) {
 same(cleanSel({}, undefined), vendorEmpty, 'cleanSel: objeto vazio = escolhas vazias');
 same(cleanSel([], undefined), vendorEmpty, 'cleanSel: lista = escolhas vazias');
 same(cleanSel({ classes: 'boots', options: { a: 1 } }, undefined), vendorEmpty, 'cleanSel: listas com tipo errado ficam vazias');
-same(cleanSel({ classes: [1, 'boots', null, {}, 'x'.repeat(500)] }, undefined).classes, ['boots', 'x'.repeat(120)], 'cleanSel: só textos, cortados em 120');
+same(cleanSel({ classes: [1, 'boots', null, {}, 'x'.repeat(500)] }, undefined).classes, ['boots', 'x'.repeat(200)], 'cleanSel: só textos, cortados em 200');
 same(cleanSel({ classes: Array.from({ length: 5000 }, (_, i) => 'c' + i) }, undefined).classes.length, 200, 'cleanSel: no máximo 200 itens');
 for (const [v, want] of [
   ['fast', 0],
@@ -242,9 +244,20 @@ function makeComponents(saved) {
   provide(tokens.ConfigService, cfg);
   provide(tokens.I18n, { t: (key, p) => (p ? `${key} ${JSON.stringify(p)}` : key) });
   provide(tokens.ModRegexStore, { category: signal('vendor') });
+  provide(tokens.VendorChoicesStore, new VendorChoicesStore());
   const state = new RegexState();
   state.flash = (m) => flashes.push(m);
   return { cfg, state, flashes, list: state };
+}
+{
+  const { state } = makeComponents([]);
+  state.toggleClass('boots');
+  state.toggleOption('defmods', 'life');
+  state.moveSpeed.set(20);
+  const back = new RegexState();
+  same(back.vendorSel(), { ...state.vendorSel(), classes: ['boots'], options: ['defmods:life'], moveSpeed: 20 }, 'as escolhas do Vendedor continuam ao voltar para a tela');
+  back.resetVendor();
+  ok(!state.hasSelection(), 'limpar vale para as duas');
 }
 const importText = async (c, text) => {
   await throwsNot(() => {

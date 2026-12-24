@@ -70,3 +70,16 @@ console.log('ok (item copiado no simulador)', dagger.r.missed, bow.r.missed);
   assert.deepEqual([can('Rings', 'Ruby Ring'), can('Jewels', 'Ruby'), can('Rings', 'Ruby Ring', 'Unique')], [true, true, false]);
   console.log('ok (quem abre no simulador)');
 }
+{
+  // "Desecrated Prefix" is a modifier the player has not revealed yet: it takes a place on the item.
+  const tiara = fs.readFileSync(path.join(root, 'scripts/fixtures/items/tiara-unrevealed-prefix.txt'), 'utf8');
+  const suffix = tiara.replace(/\{ Crafted Suffix[^\n]*\n[^\n]*\n/, '').replace('{ Prefix Modifier "Veiled" }', '{ Suffix Modifier "Veiled" }').replace('Desecrated Prefix', 'Desecrated Suffix');
+  for (const [text, gen, total] of [[tiara, 1, 6], [suffix, 2, 5]]) {
+    const p = parseItem(text);
+    const data = JSON.parse(fs.readFileSync(path.join(dataDir, 'Helmets_int.json'), 'utf8'));
+    const r = importItem(p, data);
+    assert.deepEqual(r.item.mods.filter((m) => m.unrevealed).map((m) => [m.row.gen, m.src]), [[gen, 'desecrated']]);
+    assert.deepEqual([r.item.mods.length, r.missed], [total, 0]);
+  }
+  console.log('ok (modificador profanado ainda escondido)');
+}

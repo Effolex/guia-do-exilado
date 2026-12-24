@@ -84,11 +84,16 @@ function readPob(xmlPath) {
 
 const pobFileName = (id) => `follow-${id}.xml`;
 
-// What the player changed in PoB2 stays beside the new file.
+const MAX_EDITED = 3;
+
+// What the player changed in PoB2 stays beside the new file: the last few versions.
 function keepEdited(id, xmlPath) {
   const pob = store.loadBuild(id)?.pob;
   if (!pob || !fs.existsSync(xmlPath) || (!pob.edited && fs.statSync(xmlPath).mtimeMs === pob.mtimeMs)) return;
-  fs.copyFileSync(xmlPath, path.join(pobDir, `follow-${id}.old.xml`));
+  const prefix = `follow-${id}.old-`;
+  fs.copyFileSync(xmlPath, path.join(pobDir, `${prefix}${Date.now()}.xml`));
+  const kept = fs.readdirSync(pobDir).filter((f) => f.startsWith(prefix)).sort();
+  for (const f of kept.slice(0, -MAX_EDITED)) fs.unlinkSync(path.join(pobDir, f));
 }
 
 // The imported PoB goes to the app's builds folder; the page then lists it in the saved builds (profile id = build id).

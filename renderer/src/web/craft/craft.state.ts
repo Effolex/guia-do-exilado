@@ -178,7 +178,7 @@ export class CraftState {
       img: it.base.img,
       rarity: it.rarity,
       props: (lang === 'pt' ? it.base.ptProps : it.base.props).filter((p) => !/Movement Speed/i.test(p)),
-      req: it.base.req,
+      req: (lang === 'pt' && it.base.ptReq) || it.base.req,
       implicit: (lang === 'pt' ? it.base.ptImplicit : it.base.implicit).filter((l) => !/hidden/i.test(l)),
       pre,
       suf,

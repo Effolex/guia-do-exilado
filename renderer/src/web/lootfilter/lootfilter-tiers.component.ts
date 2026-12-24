@@ -220,7 +220,7 @@ export class LootfilterTiersComponent {
   }
 
   protected canAdd(t: LootfilterTier): boolean {
-    const base = this.state.knownBase(t.type, this.addText());
+    const base = this.state.knownBase(t, this.addText());
     return !!base && !t.bases.includes(base);
   }
 

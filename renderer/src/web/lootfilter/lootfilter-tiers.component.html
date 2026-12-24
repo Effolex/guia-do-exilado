@@ -150,7 +150,7 @@
                     <input #adder type="text" [attr.list]="listId(t)" [value]="addText()" (input)="addText.set($any($event.target).value)" (keydown.enter)="add(t)" (keydown.escape)="stopAdding($event)" [placeholder]="'lf.addItem' | t" [attr.aria-label]="'lf.addItem' | t" />
                     <button type="button" class="btn small" (click)="add(t)" [disabled]="state.busy() || !canAdd(t)" [appBusy]="state.busy()">{{ 'lf.add' | t }}</button>
                     <datalist [id]="listId(t)">
-                      @for (n of state.baseNamesFor(t.type); track n) {
+                      @for (n of state.baseNamesFor(t); track n) {
                         <option [value]="n"></option>
                       }
                     </datalist>

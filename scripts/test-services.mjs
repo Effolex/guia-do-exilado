@@ -100,10 +100,10 @@ await test('serviço: sem links, comandos ou menções', () => {
   badInput(() => m.validateService(svc({ details: 'http://golpe' })));
   badInput(() => m.validateService(svc({ needs: 'loja.net' })));
   badInput(() => m.validateService(bulk({ title: 'compra em site.com' })));
-  for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop', 'meusite.pro', 'carry.ai barato', 'loja.de', 't . me/abc', 'T.me/abc', 'MEUSITE.ME', 'site.Me/abc']) {
+  for (const d of ['loja.net', 'meusite.gg agora', 'bit.ly/x', 'bit . ly barato', 'entra no discord .gg/abc', 'discord . gg abc', 'chama @everyone', 'oi @here', 'vendo.shop', 'meusite.pro', 'carry.ai barato', 'loja.de', 't . me/abc', 'T.me/abc', 'MEUSITE.ME', 'site.Me/abc', 'golpe.Shop?x=1', 'golpe.Shop:8080', 'golpe.Top#a']) {
     badInput(() => m.validateService(svc({ details: d })));
   }
-  for (const d of ['Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo']) {
+  for (const d of ['Feito. Me chama, 1.5 div', 'T15+ e ato 3.', 'Craft.Rápido', 'boss.', 'Mapa T15.Me passa', 'Ato 3 pronto.To online', 'chefe.Prontinho', 'boss.debaixo', 'Craft pronto.Pro mapa eu levo', 'Fechado.Ai te chamo', "I can't. Me and you"]) {
     assert.equal(m.validateService(svc({ details: d })).details, d);
   }
 });

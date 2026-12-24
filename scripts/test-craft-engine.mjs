@@ -73,7 +73,7 @@ assert.ok(alloys.length >= 3, 'alloys do arco');
   assert.equal(E.apply(fresh(), data, al, [], rnd).key, 'craft.err.needRare');
 }
 const socks = E.socketMaterials(data);
-assert.ok(socks.length > 20 && E.maxSockets(data) === 3);
+assert.ok(socks.length > 20 && E.maxSockets(data) === 4);
 let si = fresh();
 for (let i = 0; i < 2; i++) { const x = E.apply(si, data, socks.find((s) => !E.isBound(s.socket)), [], rnd); assert.ok(x.ok); si = x.item; }
 assert.equal(si.socketed.length, 2);
@@ -306,7 +306,9 @@ console.log('ok (runas presas)');
   assert.equal(bone('Wands'), 'Preserved Jawbone');
   assert.equal(E.defaultSockets(cls.Two_Hand_Swords), 2);
   assert.equal(E.defaultSockets(cls.Daggers), 1);
-  assert.equal(E.maxSockets(cls.Boots_dex), 2);
+  assert.equal(E.maxSockets(cls.Boots_dex), 3);
+  // Real traps come with 2 (3 on an Exceptional one).
+  assert.deepEqual([E.defaultSockets(cls.Traps), E.maxSockets(cls.Traps)], [2, 4]);
   assert.equal(E.maxSockets(cls.Quivers), 0);
   assert.equal(E.categoryOf(cls.Crossbows), 'weapon2');
   assert.equal(E.categoryOf(cls.Spears), 'weapon1');

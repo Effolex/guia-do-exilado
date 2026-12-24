@@ -8,6 +8,7 @@ import { GROUP_LABEL, type LibGroup, customCategory, libGroup } from './regex-li
 import { type LibrarySel, REGEX_LIBRARY } from './regex-library';
 import { ModRegexStore } from './mod-regex.store';
 import { cleanSel, isModSel } from './saved-sel';
+import { VendorChoicesStore } from './vendor-choices.store';
 import { recoverVendorSel } from './vendor-regex-recover';
 import type { VendorGroup } from './vendor-regex';
 
@@ -25,6 +26,7 @@ export class RegexState {
   private cfg = inject(ConfigService);
   private i18n = inject(I18n);
   private modStore = inject(ModRegexStore);
+  private vendor = inject(VendorChoicesStore);
 
   readonly limit = SEARCH_LIMIT;
 
@@ -34,13 +36,13 @@ export class RegexState {
   readonly f6Key = computed(() => this.cfg.config().hotkeys.regexMenu || 'F6');
 
   readonly toast = signal('');
-  readonly classes = signal<Set<string>>(new Set());
-  readonly options = signal<Set<string>>(new Set());
-  readonly modMode = signal<'any' | 'all'>('any');
-  readonly moveSpeed = signal(0);
-  readonly minItemLevel = signal(0);
-  readonly maxReqLevel = signal(0);
-  readonly saveName = signal('');
+  readonly classes = this.vendor.classes;
+  readonly options = this.vendor.options;
+  readonly modMode = this.vendor.modMode;
+  readonly moveSpeed = this.vendor.moveSpeed;
+  readonly minItemLevel = this.vendor.minItemLevel;
+  readonly maxReqLevel = this.vendor.maxReqLevel;
+  readonly saveName = this.vendor.saveName;
 
   readonly done = signal<'' | 'copy' | 'save' | 'star'>('');
 
@@ -79,9 +81,13 @@ export class RegexState {
     () => this.classes().size > 0 || this.options().size > 0 || this.moveSpeed() > 0 || this.minItemLevel() > 0 || this.maxReqLevel() > 0,
   );
 
-  readonly fromSaved = signal<string | null>(null);
-  // Saving again with other choices makes a new search instead of replacing it.
-  justSavedId: string | null = null;
+  readonly fromSaved = this.vendor.fromSaved;
+  get justSavedId(): string | null {
+    return this.vendor.justSavedId;
+  }
+  set justSavedId(id: string | null) {
+    this.vendor.justSavedId = id;
+  }
 
   vendorSel(): SavedVendorSel {
     return {

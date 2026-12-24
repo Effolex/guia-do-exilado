@@ -163,6 +163,15 @@ const good = { id: 'u1', name: 'Minha', category: 'Vendedor', variants: ['"x"'] 
   same(problems.map((p) => p.kind), ['items'], 'item estragado: avisa uma vez');
 }
 {
+  const { store, problems } = newStore();
+  fs.writeFileSync(store.file, JSON.stringify({ version: 22, regex: { saved: [{ name: 'Minha', variants: ['"x"'] }] } }));
+  same(openConfig(store).regex.saved.length, 1, 'item incompleto: completado');
+  same(problems, [], 'item incompleto: nada se perdeu, não avisa');
+  const locked = { ...store, read: () => ({ regex: { saved: [null, good] } }), keepCopy: () => false, write: () => ok(false, 'sem cópia do original: não grava por cima') };
+  same(openConfig(locked).regex.saved, [good], 'sem cópia: abre com o que está bom');
+  same(problems.map((p) => p.kind), ['write'], 'sem cópia: não diz que guardou');
+}
+{
   const { store, dir } = newStore();
   const fine = { version: 22, regex: { seeded: true, saved: [good] }, macros: { items: [] }, mapInfo: { profiles: {} } };
   store.write(fine);
@@ -449,6 +458,26 @@ for (const port of [70000, -5, 0, 80, 3.5]) {
   const { cfg } = await load({ version: 18, ui: { lang: 'en' }, regex: { seeded: false, saved: [mine] } });
   same(cfg.regex.saved.map((s) => s.id), ['seed-ms', 'seed-res', 'seed-life', 'seed-lvl', 'u1'], 'exemplos entram antes das buscas do jogador');
   same([cfg.regex.saved[0].name, cfg.regex.saved[0].category], ['Boots with movement speed', 'Vendor'], 'exemplos em inglês');
+}
+
+// The ready searches follow the game language while the player has not changed them.
+{
+  const texts = (svc) => Object.fromEntries(svc.config().regex.saved.map((s) => [s.id, s.variants]));
+  const LINES = {
+    en: { 'seed-ms': '30% increased Movement Speed', 'seed-res': '+38% to Lightning Resistance', 'seed-life': '+83 to maximum Life', 'seed-lvl': '+3 to Level of all Projectile Skills' },
+    pt: { 'seed-ms': 'Velocidade de movimento aumentada em 30%', 'seed-res': '+38% à resistência a dano elétrico', 'seed-life': '+83 de vida máxima', 'seed-lvl': '+3 ao nível de todas as habilidades de projétil' },
+  };
+  const finds = (svc, lang) => Object.entries(LINES[lang]).every(([id, line]) => texts(svc)[id].some((v) => new RegExp(v.slice(1, -1), 'i').test(line)));
+  const { svc } = await load({ version: 22, ui: { lang: 'pt-BR', gameNames: 'pt' }, regex: { seeded: false, saved: [] } });
+  ok(finds(svc, 'pt'), 'buscas prontas em português com o jogo em português');
+  svc.patch('regex', { saved: svc.config().regex.saved.map((s) => (s.id === 'seed-ms' ? { ...s, variants: ['"minha"'] } : s)) });
+  svc.patch('ui', { gameNames: 'en' });
+  same(texts(svc)['seed-ms'], ['"minha"'], 'busca pronta que o jogador editou fica como está');
+  same(texts(svc)['seed-life'], ['"to maximum life"'], 'busca pronta sem mudança segue o jogo');
+  const old = await load({ version: 22, ui: { lang: 'pt-BR', gameNames: 'pt' }, regex: { seeded: true, saved: [{ id: 'seed-life', name: 'Vida', category: 'Vendedor', variants: ['"to maximum life"'], fav: true }, { id: 'u1', name: 'x', category: 'Vendedor', variants: ['"to maximum life"'] }] } });
+  same(old.cfg.regex.saved.map((s) => s.variants[0]), ['"\\d de vida m.xima"', '"to maximum life"'], 'config antiga: só a busca pronta muda');
+  same([old.cfg.regex.saved[0].name, old.cfg.regex.saved[0].fav], ['Vida', true], 'nome e estrela ficam');
+  ok(finds((await load(null)).svc, 'en'), 'buscas prontas em inglês com o jogo em inglês');
 }
 
 // Changes pushed by main go through the defaults too.

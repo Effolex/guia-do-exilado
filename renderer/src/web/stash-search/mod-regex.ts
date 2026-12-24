@@ -11,8 +11,9 @@ export interface RegexBase {
 
 export interface RegexModData {
   bases: RegexBase[];
+  // old: left the game, kept only for searches already saved with it.
   // dec: indexes of lines whose values can have decimals ("5.86%"); caps: types where the modifier rolls lower than `max`.
-  mods: { gen: number; en: string[]; pt: string[]; max: number; subs: string[]; dec?: number[]; alt?: { en: string; pt: string }[]; caps?: Record<string, number> }[];
+  mods: { gen: number; en: string[]; pt: string[]; max: number; subs: string[]; dec?: number[]; alt?: { en: string; pt: string }[]; caps?: Record<string, number>; old?: boolean }[];
   extra: { en: string[]; pt: string[] };
   // Every base search must include it so it does not hit other items.
   word?: { en: string; pt: string };
@@ -36,6 +37,7 @@ export interface StatLine {
   alt: { en: string; pt: string }[];
   // Highest value on each type.
   maxBySub: Record<string, number>;
+  old: boolean;
 }
 
 /** The game search works line by line, so hybrid modifiers become their individual lines. */
@@ -47,10 +49,11 @@ export function statLines(data: RegexModData): StatLine[] {
       const dec = !!m.dec?.includes(i);
       const maxBySub = Object.fromEntries(m.subs.map((s) => [s, i === 0 ? Math.max(m.caps?.[s] ?? m.max, cur?.maxBySub[s] ?? 0) : 0]));
       if (!cur) {
-        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [], maxBySub });
+        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [], maxBySub, old: !!m.old });
         return;
       }
       cur.dec ||= dec;
+      cur.old &&= !!m.old;
       if (i === 0) cur.maxBySub = { ...cur.maxBySub, ...maxBySub };
       if (i === 0) cur.max = Math.max(cur.max, m.max);
       cur.subs = cur.subs.length && m.subs.length ? [...new Set([...cur.subs, ...m.subs])] : [];
@@ -96,7 +99,7 @@ const COMMON: Record<ModLang, string[]> = {
     'used automatically when condition is met. can only hold charges while in belt. refill at wells or by killing monsters.',
     'right click to drink. can only hold charges while in belt. refill at wells or by killing monsters.',
     // Essence, rune, desecrated and jewel lines outside the class mod lists, seen on real items.
-    '+# to level of all attack skills', '#% increased armour, evasion and energy shield', 'companions have #% increased attack speed', '#% increased sand disk travel distance',
+    '+# to level of all attack skills', '+#% to critical hit chance', '#% increased armour, evasion and energy shield', 'companions have #% increased attack speed', '#% increased sand disk travel distance',
   ],
   pt: [
     'classe do item: #', ...CLASS_NAMES.pt.map((c) => 'classe do item: ' + c), 'raridade: normal', 'raridade: mágico', 'raridade: raro', 'raridade: único', 'nível do item: #',
@@ -114,7 +117,7 @@ const COMMON: Record<ModLang, string[]> = {
     'insira-a em um encaixe de joias atribuída à árvore de habilidades passivas. clique com o botão direito para removê-la do encaixe.',
     'pode ser usada em um dispositivo de mapas pessoal para adicionar modificadores em um mapa.',
     'consome # de # cargas ao usar', 'recupera # de vida em # segundos', 'recupera # de mana em # segundos',
-    '+# ao nível de todas as habilidades de ataque', 'armadura, evasão e escudo de energia aumentados em #%', 'companheiros têm a velocidade de ataque aumentada em #%',
+    '+# ao nível de todas as habilidades de ataque', '+#% à chance de golpe crítico', 'armadura, evasão e escudo de energia aumentados em #%', 'companheiros têm a velocidade de ataque aumentada em #%',
     'distância de deslocamento do disco de areia aumentado em #%',
   ],
 };
@@ -200,6 +203,9 @@ const MAX_NAME_LINES = 5000;
 // Portuguese adjectives follow the base's gender ("Fortificado", "Arca Fortificada").
 const genders = (phrase: string): string[] => [phrase, phrase.replace(/(\p{L}{3,})o\b/gu, '$1a')];
 
+// The game puts these around the base name of any equipment.
+const QUALITY_WORDS: Record<ModLang, string[]> = { en: ['exceptional', 'superior'], pt: ['excepcional', 'superior'] };
+
 // Item names have lines of their own: the rare name ("Carrion Slicer") and the magic name, with the base between affix names.
 // A piece hits a name when it is inside a name part or crosses the space between two of them ("ed p": "Honed Profane Cleaver").
 function nameGuard(data: RegexModData, lang: ModLang, withBases: boolean): (piece: string) => boolean {
@@ -207,7 +213,7 @@ function nameGuard(data: RegexModData, lang: ModLang, withBases: boolean): (piec
   const first = low(data.names?.[lang]?.first);
   const second = low(data.names?.[lang]?.second);
   const affixes = low(data.affixes?.[lang]).map(clean).flatMap((a) => (lang === 'pt' ? genders(a) : [a]));
-  const parts = [...new Set([...affixes, ...(withBases ? data.bases.map((b) => clean(lang === 'pt' ? b.pt : b.en)) : [])])];
+  const parts = [...new Set([...affixes, ...(data.word ? [] : QUALITY_WORDS[lang]), ...(withBases ? data.bases.map((b) => clean(lang === 'pt' ? b.pt : b.en)) : [])])];
   const whole = first.length * second.length <= MAX_NAME_LINES;
   // Portuguese puts the second word first; the space may come with the word.
   const rare = whole ? first.flatMap((a) => second.flatMap((b) => (lang === 'pt' ? [b + a, `${b} ${a}`, `${a} ${b}`] : [`${a} ${b}`]))) : [];

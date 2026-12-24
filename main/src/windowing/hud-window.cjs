@@ -7,7 +7,7 @@ const { dlog } = require('../app/debug-log.cjs');
 const { hudSize, savedHudWidth, applyZoom, kindZoom } = require('./zoom.cjs');
 const layoutWindow = require('./layout-window.cjs');
 const overlays = require('./overlays.cjs');
-const { emptyAbove, fitDrawn } = require('./widget-place.cjs');
+const { emptyAbove, drawnPart, fitDrawn } = require('./widget-place.cjs');
 
 function defaultHudPosition() {
   const { bounds } = screen.getPrimaryDisplay();
@@ -25,11 +25,14 @@ function clampHudX(x, width, near) {
 // Design px of the shortest panel and bar.
 const HUD_DRAWN = { panel: 125, bar: 103 };
 
-// The whole screen, taskbar included: the HUD may sit over it. The empty part above what is drawn may leave the screen.
-function clampHudY(y, height, near) {
-  const { bounds } = screen.getDisplayMatching(near);
+function shortestEmpty(height) {
   const drawn = shared.config?.hud?.layout === 'bar' ? HUD_DRAWN.bar : HUD_DRAWN.panel;
-  const empty = Math.max(0, height - Math.round(drawn * kindZoom('hud')));
+  return Math.max(0, height - Math.round(drawn * kindZoom('hud')));
+}
+
+// The whole screen, taskbar included: the HUD may sit over it. The empty part above what is drawn may leave the screen.
+function clampHudY(y, height, near, empty) {
+  const { bounds } = screen.getDisplayMatching(near);
   return Math.max(bounds.y - empty, Math.min(y, bounds.y + bounds.height - height));
 }
 
@@ -53,8 +56,10 @@ function fitHud() {
   if (!win || win.isDestroyed() || shared.dragTimer || hudEmpty === null) return;
   const b = win.getBounds();
   const size = hudSize();
-  const y = fitDrawn(hudHome, size.height, Math.floor(hudEmpty * kindZoom('hud')), screen.getDisplayMatching(b).bounds);
-  const x = clampHudX(b.x, size.width, b);
+  const empty = Math.floor(hudEmpty * kindZoom('hud'));
+  const near = drawnPart(b, empty);
+  const y = fitDrawn(hudHome, size.height, empty, screen.getDisplayMatching(near).bounds);
+  const x = clampHudX(b.x, size.width, near);
   // Scaled monitors read a position back 1 px off.
   if (y - hudHome === hudShift && Math.abs(x - b.x) <= 1) return;
   hudShift = y - hudHome;
@@ -69,8 +74,10 @@ function createHudWindow() {
     // Keeps the center when the width changed (new bar width).
     const savedW = savedHudWidth(shared.config.hud);
     if (savedW !== hudSize().width) pos = { x: pos.x + Math.round((savedW - hudSize().width) / 2), y: pos.y };
-    const near = { ...pos, ...hudSize() };
-    pos = { x: clampHudX(pos.x, near.width, near), y: clampHudY(pos.y, near.height, near) };
+    const size = hudSize();
+    const empty = shortestEmpty(size.height);
+    const near = drawnPart({ ...pos, ...size }, empty);
+    pos = { x: clampHudX(pos.x, size.width, near), y: clampHudY(pos.y, size.height, near, empty) };
   }
   hudHome = pos.y;
   hudShift = 0;

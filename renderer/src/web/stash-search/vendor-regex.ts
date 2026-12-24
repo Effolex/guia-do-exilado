@@ -258,7 +258,7 @@ const ALLOWED: Record<string, string[]> = {
   'defmods:life': [...ARM, ...SH, 'foci', ...JEW],
   'defmods:mana': [...ARM, ...SH, 'foci', ...JEW, ...SPELLW],
   'defmods:esmod': [...ARM, ...SH, 'foci', 'amulets'],
-  'defmods:spirit': ['body', 'amulets', 'sceptres'],
+  'defmods:spirit': ['body', 'amulets', 'sceptres', 'spears'],
   'other:rarity': [...ARM, 'amulets', 'rings'],
   'damage:flatphys': [...ALLW, 'gloves', 'quivers', 'rings'],
   'damage:flatele': [...ALLW, 'gloves', 'quivers', 'rings'],

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { checkHost, isImage, downloadImage } from '../dataParser/lib/safe-download.mjs';
 import { checkRegexData } from '../dataParser/import-poe2db-regex.mjs';
-import { checkCraftData } from '../dataParser/import-poe2db-craft.mjs';
+import { bases, checkCraftData, implicitPt, withPobLevel } from '../dataParser/import-poe2db-craft.mjs';
 
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -72,5 +72,27 @@ await test('craft importer never saves an empty read', () => {
   checkCraftData(ok);
   assert.throws(() => checkCraftData({ ...ok, mods: [] }), /nenhum modificador/);
   assert.throws(() => checkCraftData({ ...ok, bases: [] }), /nenhuma base/);
+});
+const tab = (id, name, prop, req) =>
+  `<div id="${id}" class="tab-pane fade"><div class="flex-shrink-0"><a class="whiteitem" href="X"><img src="/a/Bow01.webp"></a></div><div class="flex-grow-1 ms-2"><a class="whiteitem" href="X">${name}</a><div><div class="property">${prop}</div><div class="requirements">${req}</div></div></div></div>`;
+await test('craft importer reads the bases of a page in any language', () => {
+  const read = (html) => bases(html).map((b) => [b.name, b.props[0]]);
+  assert.deepEqual(read(tab('BowsItem', 'Crude Bow', 'Physical Damage: 6.5-9.9', 'Requires: Level 5')), [['Crude Bow', 'Physical Damage: 6-9']]);
+  assert.deepEqual(read(tab('AnéisItem', 'Arco Rudimentar', 'Dano Físico: 6-9', 'Requer: Nível 5')), [['Arco Rudimentar', 'Dano Físico: 6-9']]);
+});
+await test('craft importer takes the required level from PoB2 only for the same base', () => {
+  const base = { name: 'Volant Quiver', lvl: 58, req: 'Requires: Level 58', ptReq: 'Requer: Nível 58', implicit: ['Swift'] };
+  const pob = (list) => new Map([['Volant Quiver', list]]);
+  const at = (lvl, attrs = '0,0,0', implicit = 'Swift') => ({ lvl, attrs, implicit });
+  assert.deepEqual([withPobLevel(base, pob([at(60)]))].map((b) => [b.lvl, b.req, b.ptReq])[0], [60, 'Requires: Level 60', 'Requer: Nível 60']);
+  assert.equal(withPobLevel(base, pob([at(60, '10,0,0')])).lvl, 58);
+  assert.equal(withPobLevel(base, pob([at(60), at(40, '0,0,0', 'Other')])).lvl, 60);
+  assert.equal(withPobLevel(base, pob([at(60, '0,0,0', 'A'), at(40, '0,0,0', 'B')])).lvl, 58);
+  const low = withPobLevel({ ...base, req: 'Requires: Level 4, 9 Str', ptReq: 'Requer: Nível 4, 9 For' }, pob([at(0, '9,0,0')]));
+  assert.deepEqual([low.lvl, low.req, low.ptReq], [0, 'Requires: 9 Str', 'Requer: 9 For']);
+});
+await test('craft importer adds the granted skill the Portuguese page leaves out', () => {
+  assert.deepEqual(implicitPt(['Grants Skill: Parry'], []), ['Concede Habilidade: Aparar']);
+  assert.deepEqual(implicitPt(['Grants Skill: Spear Throw'], ['Concede Habilidade: Arremessar Lança']), ['Concede Habilidade: Arremessar Lança']);
 });
 console.log(`${n} testes ok`);

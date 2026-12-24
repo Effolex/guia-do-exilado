@@ -13,6 +13,7 @@ const text = await import('../renderer/src/web/lootfilter/lootfilter-text.ts');
 const names = await import('../renderer/src/web/lootfilter/lootfilter-names.ts');
 const { SHAPE_PATHS } = await import('../renderer/src/web/lootfilter/lootfilter-look.ts');
 const { buildGroups, groupLabelKey, subLabelKey } = await import('../renderer/src/web/lootfilter/lootfilter-groups.ts');
+const items = await import('../renderer/src/web/lootfilter/lootfilter-items.ts');
 const { EN } = await import('../renderer/src/web/i18n/en.ts');
 const { PT_BR } = await import('../renderer/src/web/i18n/pt-BR.ts');
 
@@ -192,6 +193,12 @@ test('details tell apart tiers with the same name', () => {
   assert.deepEqual(details('endgame->salvagable', 'socketsothers', [at('Sockets', '>', 0), at('UnidentifiedItemTier', '<=', 2)]), [['normalMagic'], ['socketsFrom', 1]]);
   assert.deepEqual(details('waystones', 'waystone_t15', [at('WaystoneTier', '=', 15)]), []);
   assert.deepEqual(details('currency', 's', []), []);
+});
+
+test('a tier of the hiding list only says "hides" when it hides', () => {
+  const note = (visibility) => names.tierDetails({ type: 'hidelayer', tier: 'outdatedlevelflaska', thresholds: [], visibility }).map((w) => w.key);
+  assert.deepEqual(note('Hide'), ['lf.d.hides']);
+  assert.deepEqual(note('Show'), []);
 });
 
 test('every tier name and detail exists in both languages', () => {
@@ -553,6 +560,31 @@ test('custom sounds: files over 10 MB are refused without being read', () => {
 
 test('game sounds: only 1 to 16 are accepted, checked before the game folder is looked for', async () => {
   for (const id of [0, 17, -1, 1.5, '3', null, undefined, NaN]) assert.deepEqual(await sounds.gameSound(id), { error: 'invalid' }, String(id));
+});
+
+const listTier = (tier, bases, more = {}) => ({ ...fakeTier('cur', tier, 0), bases, exactBases: true, ...more });
+
+test('an item is only offered to tiers that are on, can be edited and list names', () => {
+  const from = listTier('a', ['Orb']);
+  const targets = (list, base = 'Orb') => list.filter((t) => items.takesItem(t, from, base)).map((t) => t.tier);
+  const all = [from, listTier('on', ['X']), listTier('off', ['X'], { enabled: false }), listTier('locked', ['X'], { editable: false }), listTier('rules', [])];
+  assert.deepEqual(targets(all), ['on']);
+  // Part of a name never matches in a tier of whole names.
+  assert.deepEqual(targets([listTier('exact', ['X']), listTier('part', ['Big '], { exactBases: false })], 'Omen '), ['part']);
+});
+
+test('an item the player took out can still be added again', () => {
+  const taken = { type: 'remove-base', target: { type: 'cur', tier: 'a' }, base: 'Gone Orb' };
+  const known = items.knownItems([listTier('a', ['Orb'])], [taken, { type: 'set-visibility', target: { type: 'cur', tier: 'a' }, visibility: 'Hide' }]);
+  assert.deepEqual([...known.get('cur')], ['Orb', 'Gone Orb']);
+});
+
+test('adding an item back undoes what the player did to it in that tier', () => {
+  const [a, b, c] = [listTier('a', ['X']), listTier('b', ['Orb']), listTier('c', ['Orb'])];
+  const holder = (intents) => items.holderFor(a, 'Orb', [a, b, c], intents)?.tier ?? null;
+  assert.equal(holder([]), 'b');
+  assert.equal(holder([{ type: 'remove-base', target: { type: 'cur', tier: 'a' }, base: 'Orb' }]), null);
+  assert.equal(holder([{ type: 'move-base', target: { type: 'cur', tier: 'c' }, from: 'a', base: 'Orb' }]), 'c');
 });
 
 await Promise.all(pending);

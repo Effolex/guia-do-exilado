@@ -126,6 +126,12 @@ test('relógio do PC errado: vale o do servidor', () => {
   assert.equal(r.withSkew(s, null), s);
   // Restart before any reply of the server: the file remembers it.
   assert.deepEqual(r.forPc(r.load(JSON.parse(JSON.stringify(s)), pc), pc), [shown]);
+  // Clock fixed while the app was closed: the old difference neither drops nor moves the purchase.
+  for (const old of [13 * DAY, -5 * HOUR]) {
+    const saved = JSON.parse(JSON.stringify(r.withSkew(r.add(r.EMPTY, ask(1, 'Brasa', 2 * DAY), '', NOW), old)));
+    const back = r.withSkew(r.load(saved, NOW), 0);
+    assert.equal(r.forPc(back, NOW)[0]?.askedAt, NOW - 2 * DAY);
+  }
   // PC behind: a new request is not in the future.
   assert.equal(r.forPc(r.withSkew(r.add(r.EMPTY, ask(1, 'Brasa', 0), '', NOW), 2 * DAY), NOW - 2 * DAY)[0].askedAt, NOW - 2 * DAY);
 });

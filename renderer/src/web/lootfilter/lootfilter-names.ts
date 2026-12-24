@@ -6,7 +6,7 @@ export interface Words {
   params?: Record<string, string | number>;
 }
 
-type NamedTier = Pick<LootfilterTier, 'type' | 'tier' | 'thresholds'>;
+type NamedTier = Pick<LootfilterTier, 'type' | 'tier' | 'thresholds' | 'visibility'>;
 
 const CAMPAIGN_END = 64;
 const ENDGAME_START = 65;
@@ -305,7 +305,9 @@ function mapTierWords(t: NamedTier): Words[] {
 
 // What tells apart tiers with the same name: rarity, level, quality, area.
 export function tierDetails(t: NamedTier): Words[] {
-  const note = NOTES.filter(([type]) => under(t.type, type)).sort((a, b) => b[0].length - a[0].length)[0];
+  const found = NOTES.filter(([type]) => under(t.type, type)).sort((a, b) => b[0].length - a[0].length)[0];
+  // The soft versions of a filter show tiers its hiding list only makes small.
+  const note = found?.[1] === 'hides' && t.visibility !== 'Hide' ? null : found;
   const quality = rangeOf(t, 'Quality');
   const sockets = rangeOf(t, 'Sockets');
   const unidentified = rangeOf(t, 'UnidentifiedItemTier');

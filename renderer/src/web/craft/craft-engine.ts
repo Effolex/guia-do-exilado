@@ -131,9 +131,10 @@ export const FLUXES: Material[] = [
   { id: 'flux:chaos', action: 'flux', name: 'Void Flux', minLvl: 0, tier: 'normal', flux: { from: ['FireResistance', 'ColdResistance', 'LightningResistance'], to: 'ChaosResistance' } },
 ];
 
-// Starting sockets: two-hand weapons and body armours 2, other weapons and armour pieces 1; one more is allowed (corruption). Not confirmed in game per class.
+// Two-hand weapons, traps and body armours start with 2 sockets, the rest with 1. An Exceptional base has one more and corruption can add another (the PoB2 limits).
 const TWO_HAND = new Set(['bow', 'crossbow', 'quarterstaff', 'staff', 'talisman', 'axe2', 'mace2', 'sword2']);
-const TWO_SOCKETS = new Set([...TWO_HAND, 'body']);
+const TWO_SOCKETS = new Set([...TWO_HAND, 'body', 'trap']);
+const EXTRA_SOCKETS = 2;
 const NO_SOCKETS = new Set(['ring', 'amulet', 'belt', 'quiver', 'jewel']);
 
 export type CraftCategory = 'weapon1' | 'weapon2' | 'offhand' | 'armour' | 'jewellery' | 'jewel';
@@ -144,7 +145,7 @@ export const defaultSockets = (data: CraftClassData): number => (NO_SOCKETS.has(
 
 export const maxSockets = (data: CraftClassData): number => {
   const n = defaultSockets(data);
-  return n ? n + 1 : 0;
+  return n ? n + EXTRA_SOCKETS : 0;
 };
 
 export function socketMaterials(data: CraftClassData): Material[] {
@@ -490,10 +491,14 @@ export function desecrateSides(data: CraftClassData): (1 | 2)[] {
   return sides.length ? [...sides] : [1, 2];
 }
 
-function unrevealed(item: CraftItem, gen: 1 | 2): CraftMod {
+export function unrevealedMod(gen: 1 | 2): CraftMod {
   const uid = newUid();
   const row: CraftRow = { id: 'unrevealed-' + uid, fam: '__unrevealed_' + uid, gen, lvl: 0, w: 0, tags: [], en: '', pt: '' };
-  const m: CraftMod = { uid, row, vals: [], src: 'desecrated', fractured: false, unrevealed: true };
+  return { uid, row, vals: [], src: 'desecrated', fractured: false, unrevealed: true };
+}
+
+function unrevealed(item: CraftItem, gen: 1 | 2): CraftMod {
+  const m = unrevealedMod(gen);
   item.mods.push(m);
   return m;
 }

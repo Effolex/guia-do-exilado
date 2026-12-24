@@ -40,12 +40,13 @@ function cleanItem(raw, now) {
 }
 
 // The file may be old, edited or damaged.
-function clean(raw, now) {
+// latest: a date after it is brought back to it.
+function clean(raw, now, latest = now) {
   const o = isObj(raw) ? raw : EMPTY;
-  const items = (Array.isArray(o.items) ? o.items : []).map((x) => cleanItem(x, now)).filter((x) => x && now - x.createdAt < KEEP_MS);
+  const items = (Array.isArray(o.items) ? o.items : []).map((x) => cleanItem(x, latest)).filter((x) => x && now - x.createdAt < KEEP_MS);
   const rated = (Array.isArray(o.rated) ? o.rated : [])
     .filter(isObj)
-    .map((x) => ({ owner: text(x.owner, 40), character: text(x.character, 40), at: past(x.at, now) }))
+    .map((x) => ({ owner: text(x.owner, 40), character: text(x.character, 40), at: past(x.at, latest) }))
     .filter((x) => x.character && now - x.at < RATED_MS);
   return { owner: text(o.owner, 40), items: items.slice(0, MAX_KEPT), rated: rated.slice(0, MAX_KEPT), skew: skewIn(o) };
 }
@@ -61,7 +62,11 @@ function skewOf(date, pcNow) {
 
 const withSkew = (state, skew) => (skew === null || (skew !== 0 && Math.abs(skew - state.skew) < SKEW_MIN_MS) || skew === state.skew ? state : { ...state, skew });
 
-const load = (raw, pcNow) => clean(raw, pcNow + skewIn(raw));
+// The saved difference may be old (clock fixed since): nothing expires or moves unless both clocks agree.
+const load = (raw, pcNow) => {
+  const server = pcNow + skewIn(raw);
+  return clean(raw, Math.min(pcNow, server), Math.max(pcNow, server));
+};
 
 const wasRated = (state, character) => state.rated.some((x) => x.owner === state.owner && x.character === character);
 

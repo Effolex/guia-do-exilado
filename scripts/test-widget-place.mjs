@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
 const load = (f) => import(pathToFileURL(path.join(root, 'renderer/src/web', f)).href);
-const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight, fitDrawn, emptyAbove } = createRequire(import.meta.url)('../main/src/windowing/widget-place.cjs');
+const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight, drawnPart, fitDrawn, emptyAbove } = createRequire(import.meta.url)('../main/src/windowing/widget-place.cjs');
 const { progressArc } = await load('ui/progress-arc.ts');
 const { noteLine } = await load('notes/note-line.ts');
 const { CAMPAIGN_ACTS } = await load('leveling/campaign-acts.ts');
@@ -70,6 +70,7 @@ assert.equal(emptyAbove([{ x: 0, y: 4 }]), 0, 'HUD: painel do tamanho da janela'
 assert.equal(fitDrawn(-260, 390, 270, fhd), -260, 'HUD no alto, etapa curta: fica onde o jogador pôs');
 assert.equal(fitDrawn(-260, 390, 140, fhd), -140, 'HUD no alto, etapa longa: desce até caber');
 assert.equal(fitDrawn(900, 390, 270, fhd), 690, 'HUD embaixo: não passa da borda');
+assert.deepEqual(drawnPart({ x: 5, y: -260, width: 400, height: 390 }, 265), { x: 5, y: 5, width: 400, height: 125 }, 'HUD no alto com um monitor acima: vale o que está desenhado');
 assert.equal(fitDrawn(-300, 390, 100, second), -100, 'HUD no segundo monitor');
 
 {

@@ -58,7 +58,7 @@ for (const [group, id, lang, yes, no] of lineCases) {
   for (const l of no) assert.ok(!hits(p, l), `${group}:${id} ${lang}: "${p}" não pode achar "${l}"`);
 }
 // Classes that roll these lines keep the option on screen.
-for (const [key, cls] of [['defmods:mana', 'wands'], ['defmods:mana', 'staves'], ['skills:melee', 'gloves'], ['skills:minion', 'helmets'], ['speed:crit', 'helmets'], ['skills:proj', 'quivers'], ['skills:anyskill', 'gloves']])
+for (const [key, cls] of [['defmods:mana', 'wands'], ['defmods:mana', 'staves'], ['skills:melee', 'gloves'], ['skills:minion', 'helmets'], ['speed:crit', 'helmets'], ['skills:proj', 'quivers'], ['skills:anyskill', 'gloves'], ['defmods:spirit', 'spears']])
   assert.ok(optionAllowed(new Set([cls]), ...key.split(':')), `${key} aparece em ${cls}`);
 
 // Old saved searches: still open in "Personalizar" and get the new patterns (F6 pastes the saved text).

@@ -127,8 +127,8 @@ export class LootfilterMoveComponent {
 
   // The item's own tier too, so the order S A B C reads whole.
   protected readonly choices = computed(() => {
-    const { tier } = this.item();
-    return [tier, ...this.state.moveTargets(tier)].sort((a, b) => a.order - b.order);
+    const { tier, base } = this.item();
+    return [tier, ...this.state.moveTargets(tier, base)].sort((a, b) => a.order - b.order);
   });
 
   constructor() {

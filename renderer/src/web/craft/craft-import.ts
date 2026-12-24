@@ -1,5 +1,5 @@
 import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
-import { defaultSockets, newUid, rareCap, sideMax, tierMap, tierOf, variantOf } from './craft-engine';
+import { defaultSockets, newUid, rareCap, sideMax, tierMap, tierOf, unrevealedMod, variantOf } from './craft-engine';
 import type { CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
 
 const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
@@ -79,6 +79,13 @@ export function importItem(p: ParsedItem, data: CraftClassData): ImportResult | 
   let missed = 0;
   for (const m of p.mods) {
     if (m.kind !== 'prefix' && m.kind !== 'suffix') continue;
+    // A desecrated modifier the player has not revealed yet has no text, but takes a place.
+    if (p.veiled && !m.lines.length) {
+      const gen = m.kind === 'prefix' ? 1 : 2;
+      if (mods.filter((x) => x.row.gen === gen).length < sideCap(gen)) mods.push(unrevealedMod(gen));
+      else missed++;
+      continue;
+    }
     const row = pickRow(m, data, ilvl, tm);
     // Never more modifiers on a side than a rare item holds.
     if (!row || mods.some((x) => x.row.fam === row.fam) || mods.filter((x) => x.row.gen === row.gen).length >= sideCap(row.gen)) {
