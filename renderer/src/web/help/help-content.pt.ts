@@ -40,7 +40,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Abrir o app durante a partida' },
       {
         t: 'p',
-        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, em **Comece aqui → Todos os atalhos**. Ao clicar de volta no jogo, o Guia some.',
+        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, em **Comece aqui → Atalhos**. Ao clicar de volta no jogo, o Guia some.',
       },
       { t: 'h', text: 'Fechar e atualizar' },
       {

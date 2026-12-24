@@ -1,23 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ConfigService } from '../background/config.service';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { FIX_FLOWS } from './help-fix';
 import { HelpNavService } from './help-nav.service';
-import { HelpReportComponent } from './help-report.component';
 import { HelpTopKeysComponent } from './help-top-keys.component';
-import { GAME_TOPICS } from './help-topics';
-import type { HelpSection } from './help-types';
 
+// Four doors and the hotkeys used the most; everything else is one click inside.
 @Component({
   selector: 'app-help-home',
-  imports: [TPipe, IconComponent, HelpTopKeysComponent, HelpReportComponent],
+  imports: [TPipe, IconComponent, HelpTopKeysComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-home.component.html',
   styleUrls: ['./shared.scss', './help-home.component.scss'],
 })
 export class HelpHomeComponent {
   protected readonly nav = inject(HelpNavService);
-  readonly sections = input.required<readonly HelpSection[]>();
-  protected readonly game = GAME_TOPICS;
-  protected readonly problems = FIX_FLOWS;
+  private readonly cfg = inject(ConfigService);
+  // The player's own price check key.
+  protected readonly priceKey = computed(() => this.cfg.config().hotkeys.priceLocked.split('+').filter(Boolean));
 }

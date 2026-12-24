@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { ConfigService } from '../background/config.service';
 import { TPipe } from '../i18n/i18n';
 import { HotkeyFieldComponent } from '../ui/hotkey-field.component';
@@ -11,9 +11,10 @@ import { HelpKeysService } from './help-keys.service';
   selector: 'app-help-top-keys',
   imports: [TPipe, IconComponent, HotkeyFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.rows]': 'rows()' },
   template: `
     @for (id of top; track id) {
-      <div class="card tcard" [attr.data-hk]="id">
+      <div class="tcard" [class.card]="!rows()" [attr.data-hk]="id">
         @if (keys.changed([id])) {
           <button type="button" class="reset" (click)="keys.restore([id])" [title]="'help.resetOne' | t" [attr.aria-label]="'help.resetOne' | t"><app-icon name="undo" [size]="15" /></button>
         }
@@ -79,12 +80,51 @@ import { HelpKeysService } from './help-keys.service';
         color: var(--copper-2);
       }
     }
+    :host(.rows) {
+      display: block;
+      .tcard {
+        display: grid;
+        grid-template-columns: minmax(8rem, 230px) minmax(0, 1fr) auto auto auto;
+        gap: 0 16px;
+        min-height: 50px;
+        padding: 4px 12px;
+        border-radius: 9px;
+        text-align: left;
+        &:nth-child(odd) {
+          background: var(--zebra);
+        }
+        > * {
+          grid-row: 1;
+        }
+      }
+      small {
+        grid-column: 2;
+        margin: 0;
+        font-size: var(--fs-sm);
+      }
+      .toggle,
+      .reset {
+        position: relative;
+        inset: auto;
+      }
+      .reset {
+        grid-column: 3;
+      }
+      .toggle {
+        grid-column: 4;
+      }
+      app-hotkey-field {
+        grid-column: 5;
+      }
+    }
   `,
 })
 export class HelpTopKeysComponent {
   private cfg = inject(ConfigService);
   protected readonly keys = inject(HelpKeysService);
   protected readonly top = TOP_HOTKEYS;
+  // One key per line instead of cards.
+  readonly rows = input(false);
   protected readonly omnikeyOn = computed(() => this.cfg.config().itemInfo.omnikey);
 
   protected noteOf(id: HotkeyId): { text: string; warn: boolean } {

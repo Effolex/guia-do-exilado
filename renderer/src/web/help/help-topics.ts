@@ -18,15 +18,19 @@ export const GAME_TOPICS: readonly GameTopic[] = [
 
 export const slidesOf = (topic: string): readonly BeginnerSlide[] => BEGINNER_SLIDES.filter((s) => s.topic === topic);
 
-export type HelpTarget = { view: 'home' } | { view: 'keys' } | { view: 'topic'; id: string } | { view: 'fix'; flow: string };
+export type HelpTarget = { view: 'home' } | { view: 'keys' } | { view: 'app' } | { view: 'game' } | { view: 'topic'; id: string } | { view: 'fix'; flow: string };
+
+// The door a subject is behind.
+export const listOf = (topic: string): 'app' | 'game' => (GAME_TOPICS.some((g) => g.id === topic) ? 'game' : 'app');
 
 const TOPIC_IDS: ReadonlySet<string> = new Set([...GAME_TOPICS.map((g) => g.id), ...HELP_PT.map((s) => s.id)]);
 
-// ?s=<topic> · ?v=keys · ?v=fix&p=<problem>; anything else is the Start here page.
+// ?s=<topic> · ?v=keys · ?v=app · ?v=game · ?v=fix&p=<problem>; anything else is the Start here page.
 export function helpTarget(get: (param: string) => string | null): HelpTarget {
   const topic = get('s');
   if (topic && TOPIC_IDS.has(topic)) return { view: 'topic', id: topic };
-  if (get('v') === 'keys') return { view: 'keys' };
-  if (get('v') === 'fix') return { view: 'fix', flow: get('p') ?? '' };
+  const view = get('v');
+  if (view === 'keys' || view === 'app' || view === 'game') return { view };
+  if (view === 'fix') return { view, flow: get('p') ?? '' };
   return { view: 'home' };
 }

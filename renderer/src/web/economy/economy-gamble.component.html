@@ -45,7 +45,7 @@
                 <button class="btn small" (click)="cost(r.base)" [disabled]="c?.busy" [attr.aria-busy]="c?.busy || null">{{ (c?.busy ? 'eco2.loading' : 'eco2.gamble.see') | t }}</button>
               }
             </td>
-            <td class="num"><button class="btn small visit" (click)="openBase(r.base)"><app-icon name="cart" [size]="14" /> {{ 'eco2.trade' | t }}</button></td>
+            <td class="num"><button class="btn small buy" (click)="openBase(r.base)"><app-icon name="cart" [size]="14" /> {{ 'eco2.trade' | t }}</button></td>
           </tr>
         } @empty {
           <tr>

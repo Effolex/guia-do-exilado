@@ -269,15 +269,15 @@
   box-shadow: 0 0 14px 1px rgba(124, 199, 255, 0.45);
 }
 
-.ib.go,
-.ib.go:hover {
-  border-color: var(--visit-line);
-  background: var(--visit-bg);
-  color: var(--visit);
+.ib.buy,
+.ib.buy:hover {
+  border-color: var(--buy-line);
+  background: var(--buy-bg);
+  color: var(--buy);
 }
-.ib.go:hover {
-  border-color: var(--visit);
-  background: var(--visit-bg-2);
+.ib.buy:hover {
+  border-color: var(--buy);
+  background: var(--buy-bg-2);
 }
 
 // On/off as a button, so it can show the ring while the site answers.

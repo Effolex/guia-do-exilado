@@ -19,17 +19,18 @@
   --blue-2: #6f9ad6;
   --ok: #7fd18b;
   --edge: #e8d36a;
-  // Another player's hideout or the trade site: always green, always with the house icon.
+  // Going to a hideout: always green, always with the house icon.
   --visit: #7fd18b;
   --visit-line: #4f9a5e;
   --visit-bg: #24502e;
   --visit-bg-2: #2f683c;
   --visit-text: #e8ffea;
-  // Asking for, buying or listing in Services: always the price check yellow, always with the cart icon.
+  // Buying: the trade site, a whisper to a seller, or Services. Always yellow, the cart when it opens the site.
   --buy: #f1c453;
   --buy-line: rgba(241, 196, 83, 0.65);
   --buy-bg: #1d1712;
   --buy-bg-2: #2c2415;
+  --buy-hi: #ffe39a;
   // Every other row of a list.
   --zebra: rgba(255, 240, 220, 0.045);
   // Refreshing anything: always light blue, always with the refresh icon.

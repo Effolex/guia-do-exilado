@@ -8,7 +8,7 @@
 // Stays beside the text, below the page header; scrolls by itself in a short window.
 .list {
   position: sticky;
-  top: 4.4rem;
+  top: 84px;
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 12rem);

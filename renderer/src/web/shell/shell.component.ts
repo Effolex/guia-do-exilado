@@ -24,9 +24,11 @@ import { PartnerBadgeComponent } from '../ui/partner-badge.component';
 import { IntroComponent } from '../ui/intro.component';
 import { CraftDataService } from '../craft/craft-data.service';
 import { CastlesService } from '../castles/castles.service';
+import { VouchRemindersComponent } from '../services/vouch-reminders.component';
+import { VouchRemindersService } from '../services/vouch-reminders.service';
 import { MotionService } from '../ui/motion.service';
 import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
-import { CASTLES, NAV_GROUPS, NavLink, findNav, linkKey } from './nav-groups';
+import { CASTLES, NAV_GROUPS, NavLink, SERVICES, findNav, linkKey } from './nav-groups';
 
 // Same limits as appZoom() in main/src/windowing/zoom.cjs.
 const MIN_SCALE = 0.8;
@@ -37,7 +39,7 @@ const LONE_PAGES: Readonly<Record<string, string>> = { '/configuracoes': 'nav.se
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, IconComponent, EmblemComponent, ChannelBadgeComponent, PartnerBadgeComponent, IntroComponent, SlideIndicatorDirective, SessionRecapComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, IconComponent, EmblemComponent, ChannelBadgeComponent, PartnerBadgeComponent, IntroComponent, SlideIndicatorDirective, SessionRecapComponent, VouchRemindersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -70,6 +72,7 @@ export class ShellComponent {
   protected readonly lootfilterNotice = inject(LootfilterNoticeService);
   // The Castles entry shows only while the league has a castle war.
   protected readonly castles = inject(CastlesService);
+  protected readonly vouches = inject(VouchRemindersService);
 
   // The three window buttons are 138 window pixels; the page zoom (interface scale) shrinks that in CSS pixels.
   private readonly cfgSvc = inject(ConfigService);
@@ -79,6 +82,7 @@ export class ShellComponent {
 
   protected readonly groups = NAV_GROUPS;
   protected readonly CASTLES = CASTLES;
+  protected readonly SERVICES = SERVICES;
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
@@ -118,6 +122,7 @@ export class ShellComponent {
     inject(FollowService).init();
     this.lootfilterNotice.init();
     this.castles.init();
+    this.vouches.init();
     const pob = inject(PobService);
     const unsub = bridge.pobTrader.onOpenFromItem((payload) => {
       if (!payload?.raw) return;

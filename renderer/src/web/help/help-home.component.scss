@@ -1,39 +1,27 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 18px;
 }
 
-.main {
+.doors {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18rem;
-  gap: 0.9rem;
-  margin: 0.3rem 0 0.45rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  @container help (max-width: 860px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.topics {
+.door {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-}
-
-.game {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.6rem, 1fr));
-  gap: 0.5rem;
-}
-
-.app {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.9rem, 1fr));
-  gap: 0.45rem;
-}
-
-.gcard,
-.acard {
+  align-items: center;
   margin: 0;
-  color: var(--copper-2);
+  padding: 26px 14px 24px;
+  color: var(--text);
   font: inherit;
+  text-align: center;
   cursor: pointer;
   transition:
     border-color var(--dur),
@@ -45,89 +33,69 @@
     transform: scale(0.99);
   }
   b {
-    font-size: var(--fs-sm);
-    font-weight: 600;
     color: var(--title);
+    font-family: var(--font-title);
+    font-size: var(--fs-lg);
+    font-weight: 600;
   }
-}
-
-.gcard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 0.5rem 0.35rem 0.6rem;
-  text-align: center;
   small {
+    margin-top: 4px;
     color: var(--muted);
-    font-size: var(--fs-xs);
-    line-height: 1.25;
+    font-size: var(--fs-sm);
   }
 }
 
-.pic {
+.art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: 100%;
+  height: 66px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  img {
+    height: 58px;
+    max-width: 58px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #000);
+  }
+}
+
+.tile {
+  --c: 226, 140, 78;
   display: grid;
   place-items: center;
-  height: 3.75rem;
-  margin-bottom: 4px;
-  img {
-    max-width: 4.4rem;
-    max-height: 3.6rem;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: rgba(var(--c), 0.12);
+  color: rgb(var(--c));
+  &.map {
+    --c: 110, 196, 132;
   }
-  &.portrait img {
-    width: 3.6rem;
-    height: 3.6rem;
-    border-radius: 50%;
-    object-fit: cover;
-    object-position: 50% 12%;
+  &.coin {
+    --c: 226, 186, 82;
   }
-}
-
-.acard {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-  padding: 0.55rem 0.65rem;
-  text-align: left;
-  app-icon {
-    flex: none;
+  &.bad {
+    --c: 236, 106, 90;
   }
 }
 
-.problem {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  width: 100%;
-  min-height: 2.4rem;
-  padding: 4px 0.6rem;
-  border: 0;
+kbd {
+  padding: 10px 12px;
+  border: 1px solid var(--copper-dim);
+  border-bottom-width: 3px;
   border-radius: 8px;
-  background: none;
+  background: #120f0c;
   color: var(--copper-2);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  b {
-    flex: 1;
-    min-width: 0;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--title);
-  }
-  i {
-    color: var(--muted);
-    font-style: normal;
-  }
-  &:hover b,
-  &:hover i {
-    color: var(--ember);
-  }
+  font-family: Consolas, 'Cascadia Mono', monospace;
+  font-size: var(--fs-md);
 }
 
-@container help (max-width: 860px) {
-  .main {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.panel {
+  padding: 14px 10px 10px;
+}
+.panel > header small {
+  font-size: var(--fs-sm);
 }

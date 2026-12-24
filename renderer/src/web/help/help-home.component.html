@@ -1,44 +1,48 @@
-<div class="head">
-  <h2>{{ 'help.home.keys' | t }}</h2>
-  <button type="button" class="btn small" (click)="nav.keys()">{{ 'help.all' | t }} →</button>
-</div>
-<app-help-top-keys />
-
-<div class="main">
-  <div class="topics">
-    <div class="head"><h2>{{ 'help.game' | t }}</h2></div>
-    <div class="game">
-      @for (g of game; track g.id) {
-        <button type="button" class="card gcard" (click)="nav.topic(g.id)">
-          <span class="pic" [class.portrait]="g.portrait"><img [src]="g.img" alt="" /></span>
-          <b>{{ 'start2.topic.' + g.id | t }}</b>
-          <small>{{ 'help.game.' + g.id | t }}</small>
-        </button>
+<div class="doors">
+  <button type="button" class="card door" (click)="nav.list('app')">
+    <span class="art">
+      <span class="tile gem"><app-icon name="gem" [size]="24" /></span>
+      <span class="tile map"><app-icon name="compass" [size]="24" /></span>
+      <span class="tile coin"><app-icon name="coins" [size]="24" /></span>
+    </span>
+    <b>{{ 'help.app' | t }}</b>
+    <small>{{ 'help.app.d' | t }}</small>
+  </button>
+  <button type="button" class="card door" (click)="nav.keys()">
+    <span class="art">
+      @for (k of priceKey(); track $index) {
+        <kbd>{{ k }}</kbd>
+      } @empty {
+        <span class="tile gem"><app-icon name="keyboard" [size]="24" /></span>
       }
-    </div>
-    <div class="head"><h2>{{ 'help.app' | t }}</h2></div>
-    <div class="app">
-      @for (s of sections(); track s.id) {
-        <button type="button" class="card acard" [title]="s.short" (click)="nav.topic(s.id)">
-          <app-icon [name]="s.icon" [size]="18" />
-          <b>{{ s.title }}</b>
-        </button>
-      }
-    </div>
-  </div>
-
-  <section class="card panel">
-    <header><h3>{{ 'help.fix' | t }}</h3></header>
-    <div class="zebra">
-      @for (f of problems; track f.id) {
-        <button type="button" class="problem" (click)="nav.fix(f.id)">
-          <app-icon [name]="f.icon" [size]="19" />
-          <b>{{ f.title | t }}</b>
-          <i aria-hidden="true">›</i>
-        </button>
-      }
-    </div>
-  </section>
+    </span>
+    <b>{{ 'help.keys' | t }}</b>
+    <small>{{ 'help.keys.d' | t }}</small>
+  </button>
+  <button type="button" class="card door" (click)="nav.list('game')">
+    <span class="art">
+      <img src="icons/quest/Uncut_Skill_Gem.webp" alt="" />
+      <img src="icons/ninja/currency-divine.png" alt="" />
+      <img src="icons/bases/FlaskLife01.webp" alt="" />
+    </span>
+    <b>{{ 'help.game' | t }}</b>
+    <small>{{ 'help.game.d' | t }}</small>
+  </button>
+  <button type="button" class="card door" (click)="nav.fix()">
+    <span class="art">
+      <span class="tile bad"><app-icon name="keyboard" [size]="24" /></span>
+      <span class="tile bad"><app-icon name="hammer" [size]="24" /></span>
+      <span class="tile bad"><app-icon name="shield" [size]="24" /></span>
+    </span>
+    <b>{{ 'help.fix' | t }}</b>
+    <small>{{ 'help.fix.d' | t }}</small>
+  </button>
 </div>
 
-<app-help-report />
+<section class="card panel">
+  <header>
+    <h3>{{ 'help.home.keys' | t }}</h3>
+    <small>{{ 'help.keys.hint' | t }}</small>
+  </header>
+  <app-help-top-keys [rows]="true" />
+</section>

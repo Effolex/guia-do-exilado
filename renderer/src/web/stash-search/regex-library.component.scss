@@ -236,16 +236,16 @@
   color: var(--ok);
 }
 
-.ib.visit,
-.ib.visit:hover:not(:disabled) {
-  border-color: var(--visit-line);
-  background: linear-gradient(180deg, var(--visit-bg-2), var(--visit-bg));
-  color: var(--visit-text);
+.ib.buy,
+.ib.buy:hover:not(:disabled) {
+  border-color: var(--buy-line);
+  background: linear-gradient(180deg, var(--buy-bg-2), var(--buy-bg));
+  color: var(--buy);
 }
 
-.ib.visit:hover:not(:disabled) {
-  border-color: var(--visit);
-  color: #fff;
+.ib.buy:hover:not(:disabled) {
+  border-color: var(--buy);
+  color: var(--buy-hi);
 }
 
 // Only on the row in use, so the names keep the room.
@@ -268,9 +268,9 @@
   gap: 2px;
   margin: 2px 6px 6px;
   padding: 6px 9px;
-  border-left: 2px solid var(--visit);
+  border-left: 2px solid var(--buy);
   border-radius: 4px;
-  background: rgba(127, 209, 139, 0.07);
+  background: rgba(241, 196, 83, 0.07);
   color: var(--text-2);
   font-size: var(--fs-xs);
 }

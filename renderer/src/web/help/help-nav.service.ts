@@ -16,7 +16,7 @@ export class HelpNavService {
 
   readonly target = computed(() => helpTarget((p) => this.params().get(p)));
   readonly query = signal('');
-  // The hotkey row that must scroll in and wait for a key once "All hotkeys" is on screen.
+  // The hotkey row that must scroll in and wait for a key once "Hotkeys" is on screen.
   readonly wantedKey = signal<HotkeyId | 'refused' | ''>('');
 
   constructor() {
@@ -36,6 +36,10 @@ export class HelpNavService {
   keys(focus: HotkeyId | 'refused' | '' = ''): void {
     this.wantedKey.set(focus);
     this.go({ v: 'keys' });
+  }
+
+  list(kind: 'app' | 'game'): void {
+    this.go({ v: kind });
   }
 
   topic(id: string): void {

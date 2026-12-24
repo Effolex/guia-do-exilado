@@ -29,7 +29,7 @@
           </span>
         </div>
         <span class="grow"></span>
-        @if (r.vouched) {
+        @if (r.vouched || reminders.rated().has(r.id)) {
           <span class="good small"><app-icon name="check" [size]="13" /> {{ 'svc.vouch.done' | t }}</span>
         } @else if (r.canVouch) {
           <div class="vote">

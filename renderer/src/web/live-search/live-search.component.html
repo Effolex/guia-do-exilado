@@ -57,7 +57,7 @@
               </button>
             }
             @if (f.canWhisper) {
-              <button class="btn small visit" [class.sq]="f.canTravel && !expired(f)" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
+              <button class="btn small buy" [class.sq]="f.canTravel && !expired(f)" [disabled]="busy() === f.key" [appBusy]="busy() === f.key" (click)="whisper(f)" [title]="'live.whisperHint' | t" [attr.aria-label]="'live.whisper' | t">
                 <app-icon name="chat" [size]="15" />
                 @if (!f.canTravel || expired(f)) {
                   {{ 'live.whisper' | t }}
@@ -141,7 +141,7 @@
           @if (s.status !== 'paused') {
             <button class="ib renew" [class.hot]="ending(s)" [disabled]="!!busy()" [appBusy]="busy() === s.id" (click)="renew(s)" [title]="'live.renewHint' | t" [attr.aria-label]="'live.renew' | t"><app-icon name="reset" [size]="16" /></button>
           }
-          <button class="ib go" (click)="openSite(s.url)" [title]="'live.site' | t" [attr.aria-label]="'live.site' | t"><app-icon name="cart" [size]="16" /></button>
+          <button class="ib buy" (click)="openSite(s.url)" [title]="'live.site' | t" [attr.aria-label]="'live.site' | t"><app-icon name="cart" [size]="16" /></button>
           <button class="sw" role="switch" [attr.aria-checked]="s.status !== 'paused'" [disabled]="!!busy()" [appBusy]="busy() === 'on:' + s.id" (click)="toggle(s)" [title]="(s.status === 'paused' ? 'live.turnOnHint' : 'live.turnOff') | t" [attr.aria-label]="(s.status === 'paused' ? 'live.turnOn' : 'live.turnOff') | t"></button>
           <div class="more" (appClickOutside)="closeMenu(s.id)">
             <button class="ib" [attr.aria-expanded]="menuId() === s.id" (click)="menuId.set(menuId() === s.id ? '' : s.id)" [title]="'live.more' | t" [attr.aria-label]="'live.more' | t"><app-icon name="dots" [size]="17" [stroke]="3" /></button>

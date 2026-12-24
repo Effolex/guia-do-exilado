@@ -8,16 +8,18 @@ import { HelpFixComponent } from './help-fix.component';
 import { HelpHomeComponent } from './help-home.component';
 import { HelpKeysComponent } from './help-keys.component';
 import { HelpKeysService } from './help-keys.service';
+import { HelpListComponent } from './help-list.component';
 import { HelpNavService } from './help-nav.service';
 import { MIN_QUERY, searchHelp, type HelpHit } from './help-search';
 import { HelpStatusComponent } from './help-status.component';
 import { HelpStatusService } from './help-status.service';
 import { HelpTopicComponent } from './help-topic.component';
+import { listOf } from './help-topics';
 import { HelpWelcomeComponent } from './help-welcome.component';
 
 @Component({
   selector: 'app-help',
-  imports: [TPipe, IconComponent, HelpHomeComponent, HelpKeysComponent, HelpTopicComponent, HelpFixComponent, HelpStatusComponent, HelpWelcomeComponent],
+  imports: [TPipe, IconComponent, HelpHomeComponent, HelpKeysComponent, HelpListComponent, HelpTopicComponent, HelpFixComponent, HelpStatusComponent, HelpWelcomeComponent],
   providers: [HelpNavService, HelpKeysService, HelpStatusService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help.component.html',
@@ -27,6 +29,7 @@ export class HelpComponent {
   private i18n = inject(I18n);
   private cfg = inject(ConfigService);
   protected readonly nav = inject(HelpNavService);
+  protected readonly listOf = listOf;
 
   protected readonly sections = computed(() => (this.i18n.lang() === 'en' ? HELP_EN : HELP_PT));
   protected readonly showWelcome = computed(() => this.cfg.loaded() && !this.cfg.config().ui.welcomed);

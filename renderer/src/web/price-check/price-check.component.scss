@@ -114,16 +114,16 @@
   background: rgba(194, 122, 67, 0.18);
 }
 
-.err-b.visit {
+.err-b.buy {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-color: var(--visit-line);
-  background: var(--visit-bg);
-  color: var(--visit-text);
+  border-color: var(--buy-line);
+  background: var(--buy-bg);
+  color: var(--buy);
 
   &:hover {
-    border-color: var(--visit);
-    background: var(--visit-bg-2);
+    border-color: var(--buy);
+    background: var(--buy-bg-2);
   }
 }

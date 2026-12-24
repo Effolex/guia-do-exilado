@@ -1,6 +1,6 @@
 import type { HotkeyId } from '../ui/hotkey-state';
 
-// Big cards on the Start here page and at the top of "All hotkeys"; not repeated in the groups below.
+// Big cards on the Start here page and at the top of "Hotkeys"; not repeated in the groups below.
 export const TOP_HOTKEYS: readonly HotkeyId[] = ['priceLocked', 'omnikey', 'regexMenu', 'toggleHud', 'passiveTree'];
 
 export interface HotkeyRow {

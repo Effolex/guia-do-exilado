@@ -1551,6 +1551,18 @@ export interface ServiceRequest {
   vouched: boolean;
 }
 
+// A purchase not rated yet, kept on this computer.
+export interface VouchReminder {
+  id: number;
+  character: string;
+  title: string;
+  // Category of the listing; '' when it was asked on Discord.
+  type: string;
+  askedAt: number;
+  // The server refuses a rating after this.
+  until: number;
+}
+
 export interface ServicesList {
   services: ServiceItem[];
   at: number;
@@ -1606,6 +1618,11 @@ export interface ExiladoServicesApi {
   request(serviceId: number, mode: 'whisper' | 'copy', qty?: number): Promise<ServicesReply<ServiceRequestResult>>;
   requests(): Promise<ServicesReply<ServiceRequest[]>>;
   vouch(requestId: number, stars: number, text: string): Promise<ServicesReply<ServiceRequest[]>>;
+  // Kept locally: reading them never calls the server.
+  reminders(): Promise<VouchReminder[]>;
+  onReminders(cb: (list: VouchReminder[]) => void): Unsub;
+  dismissReminder(id: number): Promise<void>;
+  rateReminder(id: number, stars: number, text: string): Promise<ServicesReply<true>>;
 }
 
 // --- slot: patrimony --- (tab /patrimonio: value of the player's public stash tabs, read only on the Update click)

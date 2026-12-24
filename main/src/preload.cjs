@@ -285,6 +285,10 @@ contextBridge.exposeInMainWorld('exilado', {
     request: (serviceId, mode, qty) => ipcRenderer.invoke('services:request', Number(serviceId), mode === 'copy' ? 'copy' : 'whisper', qty == null ? null : Number(qty)),
     requests: () => ipcRenderer.invoke('services:requests'),
     vouch: (requestId, stars, text) => ipcRenderer.invoke('services:vouch', Number(requestId), Number(stars), String(text ?? '')),
+    reminders: () => ipcRenderer.invoke('services:reminders'),
+    onReminders: on('services:reminders-changed'),
+    dismissReminder: (id) => ipcRenderer.invoke('services:reminder-dismiss', Number(id)),
+    rateReminder: (id, stars, text) => ipcRenderer.invoke('services:reminder-rate', Number(id), Number(stars), String(text ?? '')),
   },
 
   // --- slot: patrimony ---

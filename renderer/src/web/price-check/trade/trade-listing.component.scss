@@ -87,6 +87,15 @@
   }
 }
 
+.eye-b.buy {
+  color: var(--buy);
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    color: var(--buy-hi);
+    background: var(--buy-bg-2);
+  }
+}
+
 .eye-b:disabled {
   opacity: 0.3;
   cursor: default;
@@ -102,7 +111,7 @@
 }
 
 .more-site:hover {
-  background: rgba(127, 209, 139, 0.1);
+  background: rgba(241, 196, 83, 0.1);
 }
 
 .more-site {
@@ -112,10 +121,10 @@
   gap: 6px;
   width: 100%;
   margin: 6px 0 0;
-  border: 1px dashed var(--visit-line);
+  border: 1px dashed var(--buy-line);
   border-radius: 8px;
   background: transparent;
-  color: var(--visit);
+  color: var(--buy);
   font: inherit;
   font-size: 13px;
   cursor: pointer;

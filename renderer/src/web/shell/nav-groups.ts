@@ -21,7 +21,7 @@ export interface NavGroup {
 }
 
 const TOOLS = '/ferramentas';
-const SERVICES = '/servicos';
+export const SERVICES = '/servicos';
 export const CASTLES = '/castelos';
 // The screen each tabbed page opens with no (or an unknown) ?tab=.
 const DEFAULT_TAB: Readonly<Record<string, string>> = { [TOOLS]: 'macros', [SERVICES]: 'services' };

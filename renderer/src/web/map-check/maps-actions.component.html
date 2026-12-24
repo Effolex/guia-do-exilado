@@ -1,7 +1,7 @@
 <button class="btn primary grow" [class.ok]="done() === 'copy'" (click)="copy()" [disabled]="!canUse()" [title]="'rxb.copyHint' | t">
   <app-icon [name]="done() === 'copy' ? 'check' : 'copy'" [size]="16" /> {{ (done() === 'copy' ? 'regex.copiedBtn' : 'rxb.copy') | t }}
 </button>
-<button class="btn visit grow" (click)="openTrade()" [disabled]="busy()" [appBusy]="busy()" [title]="'rxb.tradeHint' | t">
+<button class="btn buy grow" (click)="openTrade()" [disabled]="busy()" [appBusy]="busy()" [title]="'rxb.tradeHint' | t">
   <app-icon name="cart" [size]="16" /> {{ 'rxb.trade' | t }}
 </button>
 @if (lens()) {

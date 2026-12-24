@@ -2,21 +2,22 @@
 <div class="help-page" tabindex="-1">
   <h1 class="sr-only">{{ 'nav.help' | t }}</h1>
   <header>
-    @if (target.view === 'home' && !searching()) {
-      <b>{{ 'help.home.title' | t }}</b>
-    } @else {
-      <button type="button" class="back" (click)="nav.home()">← {{ 'nav.help' | t }}</button>
-      @if (!searching() && target.view === 'keys') {
-        <b>{{ 'help.all' | t }}</b>
-      } @else if (!searching() && target.view === 'fix') {
-        <b>{{ 'help.fix' | t }}</b>
-      }
-    }
-    <div class="right">
-      <app-help-status />
-      <input type="search" maxlength="80" [value]="nav.query()" (input)="nav.query.set($any($event.target).value)" [placeholder]="'help.page.search' | t" [attr.aria-label]="'help.page.search' | t" />
+    <div class="search">
+      <app-icon name="search" [size]="20" />
+      <input type="search" maxlength="80" [value]="nav.query()" (input)="nav.query.set($any($event.target).value)" [placeholder]="'help.home.title' | t" [attr.aria-label]="'help.home.title' | t" />
     </div>
+    <app-help-status />
   </header>
+
+  @if (searching() || target.view !== 'home') {
+    <div class="where">
+      <button type="button" class="btn small" (click)="nav.home()">← {{ 'nav.help' | t }}</button>
+      @if (!searching() && target.view === 'topic') {
+        @let door = listOf(target.id);
+        <button type="button" class="btn small" (click)="nav.list(door)">← {{ 'help.' + door | t }}</button>
+      }
+    </div>
+  }
 
   @if (searching()) {
     <div class="card hits">
@@ -38,6 +39,12 @@
       @case ('keys') {
         <app-help-keys />
       }
+      @case ('app') {
+        <app-help-list kind="app" [sections]="sections()" />
+      }
+      @case ('game') {
+        <app-help-list kind="game" [sections]="sections()" />
+      }
       @case ('topic') {
         <app-help-topic [id]="target.id" [sections]="sections()" />
       }
@@ -45,7 +52,7 @@
         <app-help-fix />
       }
       @default {
-        <app-help-home [sections]="sections()" />
+        <app-help-home />
       }
     }
   }

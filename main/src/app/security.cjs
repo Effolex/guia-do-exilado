@@ -48,7 +48,7 @@ function stripTestEnv(env) {
 const MAIN_WINDOW_ONLY = new Set([
   'trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports', 'sessions:reveal',
   'lootfilter:apply', 'lootfilter:fetch-update', 'anoints:search',
-  'services:login', 'services:logout', 'services:request', 'update:install',
+  'services:login', 'services:logout', 'services:request', 'services:reminder-dismiss', 'services:reminder-rate', 'update:install',
 ]);
 
 // IPC only from the top frame of an app page (same rule as navigation); a few channels only from the main window.

@@ -1,5 +1,5 @@
 // Access to window.exilado, with a fallback for running in a plain browser. Types: ipc/types.ts.
-import type { ExiladoBridge, PatrimonyProgress } from '../../../../ipc/types';
+import type { ExiladoBridge, PatrimonyProgress, VouchReminder } from '../../../../ipc/types';
 import type { AppConfig } from './models';
 import type { FollowBuild } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
@@ -8,7 +8,7 @@ import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
 import { DEMO_TIP_EVENT, demoRequestItem, demoRequestsCard } from '../trade-requests/requests-demo';
 import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
 import { demoWhiteboardApi } from '../whiteboard/whiteboard-demo';
-import { demoMe, demoRequests, demoServices } from '../services/services-demo';
+import { demoMe, demoReminders, demoRequests, demoServices } from '../services/services-demo';
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
@@ -383,6 +383,12 @@ function browserFallback(): ExiladoBridge {
       const out = { loggedIn: false, user: null, links: [], services: [], rep: null, verifyUrl: null };
       const me = async () => ok(demo() ? demoMe() : out);
       const requests = async () => (demo() ? ok(demoRequests()) : fail());
+      const waiting = new Set<(list: VouchReminder[]) => void>();
+      let left: VouchReminder[] | null = null;
+      const drop = (id: number) => {
+        left = (left ?? demoReminders()).filter((r) => r.id !== id);
+        waiting.forEach((cb) => cb(left ?? []));
+      };
       return {
         list: async (_league, kind) => (demo() ? ok({ services: demoServices(kind), at: Date.now() }) : fail()),
         me,
@@ -396,6 +402,17 @@ function browserFallback(): ExiladoBridge {
         request: fail,
         requests,
         vouch: requests,
+        reminders: async () => (demo() ? (left ?? demoReminders()) : []),
+        onReminders: (cb) => {
+          waiting.add(cb);
+          return () => waiting.delete(cb);
+        },
+        dismissReminder: async (id) => drop(id),
+        rateReminder: async (id) => {
+          await new Promise((r) => setTimeout(r, 500));
+          drop(id);
+          return ok(true as const);
+        },
       };
     })(),
 

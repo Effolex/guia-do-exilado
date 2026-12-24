@@ -112,13 +112,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-color: var(--visit-line);
-  background: linear-gradient(180deg, var(--visit-bg-2), var(--visit-bg));
-  color: var(--visit-text);
+  border-color: var(--buy-line);
+  background: linear-gradient(180deg, var(--buy-bg-2), var(--buy-bg));
+  color: var(--buy);
 
   &:hover {
-    border-color: var(--visit);
-    color: #fff;
+    border-color: var(--buy);
+    color: var(--buy-hi);
   }
 }
 

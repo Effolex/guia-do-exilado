@@ -76,7 +76,7 @@
       }
       <button class="ib" [class.on]="openId() === r.id" (click)="toggleDetails(r.id)" [title]="'rxl.details' | t" [attr.aria-label]="('rxl.details' | t) + ': ' + r.name" [attr.aria-expanded]="openId() === r.id"><app-icon name="search" [size]="14" /></button>
       @if (r.card?.trade) {
-        <button class="ib visit" [disabled]="tradeBusy() !== null" (click)="trade(r.card)" [title]="(tradeBusy() === r.id ? 'rxl.trade.busy' : 'rxb.tradeHint') | t" [attr.aria-label]="('rxb.tradeHint' | t) + ': ' + r.name"><app-icon name="cart" [size]="14" /></button>
+        <button class="ib buy" [disabled]="tradeBusy() !== null" (click)="trade(r.card)" [title]="(tradeBusy() === r.id ? 'rxl.trade.busy' : 'rxb.tradeHint') | t" [attr.aria-label]="('rxb.tradeHint' | t) + ': ' + r.name"><app-icon name="cart" [size]="14" /></button>
       }
       <button class="ib copy" [class.ok]="copied() === r.id" [disabled]="!r.variants.length" (click)="copy(r)" [title]="'rxb.copyHint' | t" [attr.aria-label]="('rxb.copyHint' | t) + ': ' + r.name"><app-icon [name]="copied() === r.id ? 'check' : 'copy'" [size]="14" /></button>
       <div #wrap class="more-wrap" (appClickOutside)="menuFor() === r.id && menuFor.set(null)" (keydown.escape)="closeMenuByKey(wrap)">

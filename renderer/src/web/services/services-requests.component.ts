@@ -5,6 +5,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { BusyDirective } from '../ui/busy.directive';
 import { IconComponent } from '../ui/icon.component';
 import { ServicesState } from './services.state';
+import { VouchRemindersService } from './vouch-reminders.service';
 import { STARS, VOUCH_WAIT_MS, span } from './services-view';
 
 @Component({
@@ -16,6 +17,7 @@ import { STARS, VOUCH_WAIT_MS, span } from './services-view';
 })
 export class ServicesRequestsComponent {
   protected readonly state = inject(ServicesState);
+  protected readonly reminders = inject(VouchRemindersService);
   private i18n = inject(I18n);
   protected readonly stars = STARS;
   // Stars and text picked per request before sending.

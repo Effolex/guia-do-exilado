@@ -31,6 +31,7 @@
     "test:patrimony": "node --no-warnings scripts/test-patrimony.mjs",
     "test:patrimony-view": "node --no-warnings scripts/test-patrimony-view.mjs",
     "test:services": "node --no-warnings scripts/test-services.mjs",
+    "test:vouch-reminders": "node --no-warnings scripts/test-vouch-reminders.mjs",
     "test:services-worker": "node --no-warnings scripts/test-services-worker.mjs",
     "test:timer": "node --no-warnings scripts/test-timer-reset.mjs",
     "test:character": "node --no-warnings scripts/test-character-pick.mjs",

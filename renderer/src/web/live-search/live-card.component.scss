@@ -140,6 +140,17 @@ button {
     font-variant-numeric: tabular-nums;
   }
 }
+.go.buy,
+.go.buy:disabled:hover {
+  border-color: var(--buy-line);
+  background: var(--buy-bg);
+  color: var(--buy);
+  &:hover:not(:disabled) {
+    border-color: var(--buy);
+    background: var(--buy-bg-2);
+    color: var(--buy-hi);
+  }
+}
 .renew,
 .renew:disabled:hover {
   border-color: var(--renew-line);

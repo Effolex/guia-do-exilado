@@ -133,11 +133,15 @@ for (const k of ['help.fix.keyOff', 'help.fix.keyUnset', 'help.fix.keyRefused', 
 for (const s of [...HELP_PT, ...HELP_EN]) ok(!!s.short, `${s.id}: sem frase curta`);
 
 // Links into the page: other screens open it by address.
-const { helpTarget, GAME_TOPICS } = await import(web + 'help/help-topics.ts');
+const { helpTarget, listOf, GAME_TOPICS } = await import(web + 'help/help-topics.ts');
 const target = (q) => helpTarget((k) => new URLSearchParams(q).get(k));
 same(target(''), { view: 'home' }, 'sem nada abre o começo');
 same(target('tab=inicio'), { view: 'home' }, 'endereço antigo abre o começo');
 same(target('v=keys'), { view: 'keys' }, 'todos os atalhos');
+same(target('v=app'), { view: 'app' }, 'porta do aplicativo');
+same(target('v=game'), { view: 'game' }, 'porta do jogo');
+same([listOf('currency'), listOf(HELP_PT[0].id)], ['game', 'app'], 'voltar para a porta certa');
+for (const k of ['app', 'app.d', 'keys', 'keys.d', 'game', 'game.d', 'fix', 'fix.d']) both('help.' + k, 'texto da porta');
 same(target('v=fix&p=price'), { view: 'fix', flow: 'price' }, 'problema aberto');
 same(target('v=fix'), { view: 'fix', flow: '' }, 'lista de problemas');
 same(target('s=currency'), { view: 'topic', id: 'currency' }, 'assunto do jogo');
@@ -176,7 +180,7 @@ for (const [lang, d] of [['pt', rawDict('pt-BR.ts')], ['en', rawDict('en.ts')]])
   for (const k of ['craft.actions']) ok(!/\(s\)/.test(d[k] ?? ''), `${lang}: ${k} com (s)`);
   for (const k of ['craft.action', 'help.hk.movedTo', 'help.hk.movedNone', 'tools.removeSure', 'help.st.log', 'help.st.logWait', 'help.st.noLog', 'log.error']) ok(!!d[k], `${lang}: falta ${k}`);
   ok(/Upgrader/.test(d['pob.up.fromItem.noBuild'] ?? ''), `${lang}: item sem personagem aponta para o Upgrader`);
-  ok(!/Atalhos\.|Hotkeys\./.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
+  ok(/Comece aqui|Start here/.test(d['wb.set.noKey'] ?? ''), `${lang}: Lousa aponta para Comece aqui`);
 }
 
 console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `Ajuda OK (${checked} verificações)`);

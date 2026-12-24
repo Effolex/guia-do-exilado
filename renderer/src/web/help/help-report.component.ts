@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { bridge } from '../background/bridge';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
@@ -12,10 +12,10 @@ const NOTE_MS = 6000;
   selector: 'app-help-report',
   imports: [TPipe, IconComponent, HelpRichComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'card', '[class.stack]': 'stack()' },
+  host: { class: 'card' },
   template: `
     <header>
-      <h3>{{ heading() | t }}</h3>
+      <h3>{{ 'help.report' | t }}</h3>
       <app-help-rich class="idea" [text]="'help.report.idea' | t" />
     </header>
     <ol>
@@ -48,9 +48,6 @@ const NOTE_MS = 6000;
 })
 export class HelpReportComponent {
   protected readonly nav = inject(HelpNavService);
-  readonly heading = input('help.report');
-  // One step per line, for a narrow column.
-  readonly stack = input(false);
   protected readonly folder = signal<'' | 'ok' | 'fail'>('');
   private timer = 0;
 

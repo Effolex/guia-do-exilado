@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -24,6 +25,7 @@ import { UpgraderSheetComponent } from './upgrader-sheet.component';
 @Component({
   selector: 'app-upgrader',
   imports: [
+    NgTemplateOutlet,
     BusyDirective,
     TPipe,
     IconComponent,
