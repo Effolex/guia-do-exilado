@@ -282,5 +282,20 @@ await test('erros: código do servidor ou pelo status, texto nos dois idiomas', 
   for (const c of ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'self', 'already', 'server', 'offline', 'busy', 'failed', 'cancelled']) assert.ok(m.errorText(c).length > 5, c);
 });
 
+await test('lista: categoria, busca e só quem está no horário', async () => {
+  const { filterItems } = await import('../renderer/src/web/services/services-view.ts');
+  const now = Date.UTC(2026, 11, 23, 15, 0);
+  const open = { days: 127, fromMin: 14 * 60, toMin: 16 * 60, tz: 0 };
+  const item = (id, type, title, character, schedule) => ({ id, type, title, character, owner: { name: 'dono' }, schedule });
+  const items = [item(1, 'boss', 'Arbiter of Ash', 'Martelo', open), item(2, 'boss', 'Simulacrum', 'Brasa', null), item(3, 'craft', 'Arco', 'Brasa', { ...open, fromMin: 18 * 60, toMin: 20 * 60 })];
+  const ids = (f) => filterItems(items, { type: '', query: '', nowOnly: false, ...f }, now).map((s) => s.id);
+  assert.deepEqual(ids({}), [1, 2, 3]);
+  assert.deepEqual(ids({ type: 'boss' }), [1, 2]);
+  assert.deepEqual(ids({ query: ' BRASA ' }), [2, 3]);
+  assert.deepEqual(ids({ nowOnly: true }), [1]);
+  assert.deepEqual(ids({ type: 'craft', nowOnly: true }), []);
+  assert.equal(items.length, 3);
+});
+
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);
 process.exit(errors ? 1 : 0);

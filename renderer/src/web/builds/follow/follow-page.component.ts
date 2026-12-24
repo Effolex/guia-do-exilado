@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, output, signal } from '@angular/core';
 import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
+import { classArt } from '../../ui/class-art';
 import { IconComponent } from '../../ui/icon.component';
 import { FollowDollComponent } from './follow-doll.component';
 import { FollowGemsComponent } from './follow-gems.component';
@@ -25,7 +26,7 @@ type Popup = 'how' | 'change' | null;
   imports: [TPipe, IconComponent, FollowStagesComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, SavedBuildsComponent, FollowHowtoComponent, FollowHowDialogComponent, FollowSwapDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-page.component.html',
-  styleUrl: './follow-page.component.scss',
+  styleUrls: ['../../patrimony/patrimony.component.scss', './follow-side.scss', './follow-page.component.scss'],
 })
 export class FollowPageComponent {
   protected readonly follow = inject(FollowService);
@@ -52,6 +53,11 @@ export class FollowPageComponent {
   protected readonly isEmptyStage = computed(() => {
     const s = this.stage();
     return !!s && !this.hasGems() && !s.items.length && !this.hasTree() && !s.notes.trim();
+  });
+
+  protected readonly portrait = computed(() => {
+    const b = this.build();
+    return b ? classArt(b.className, b.ascendancy) : null;
   });
 
   protected readonly classLine = computed(() => {

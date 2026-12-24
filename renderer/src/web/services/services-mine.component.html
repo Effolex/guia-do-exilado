@@ -91,7 +91,7 @@
   <section class="mine-head">
     <div class="sec-head">
       <h3><app-icon name="scroll" [size]="15" /> {{ 'svc.mine' | t }}</h3>
-      <button class="btn small primary" [disabled]="allFull()" (click)="state.creating.set(true)"><app-icon name="plus" [size]="14" /> {{ 'svc.new' | t }}</button>
+      <button class="btn small buy" [disabled]="allFull()" (click)="state.creating.set(true)"><app-icon name="cart" [size]="14" /> {{ 'svc.new' | t }}</button>
     </div>
     <p class="muted small">{{ 'svc.mine.d' | t }}</p>
     <div class="meters">
@@ -124,7 +124,7 @@
           <span class="grow"></span>
           <app-svc-price [amount]="s.amount" [currency]="s.currency" size="md" />
         </div>
-        <h4 class="title">{{ s.title }}</h4>
+        <div class="name-line"><app-svc-pic [type]="s.type" [title]="s.kind === 'sell' ? s.title : ''" /><h4 class="title">{{ s.title }}</h4></div>
         <p class="muted small">
           @if (s.kind === 'service') {
             <app-icon name="clock" [size]="12" /> {{ 'svc.eta.' + (s.eta ?? 'deal') | t }}

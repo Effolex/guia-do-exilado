@@ -56,10 +56,6 @@ export class FollowService {
     computation: () => this.current(),
   });
   readonly starts = computed(() => (this.build()?.stages ?? []).map((s) => stageStart(s, this.acts())));
-  readonly nextLevel = computed(() => {
-    const b = this.build();
-    return b ? nextStageStart(b.stages, this.level(), this.acts()) : null;
-  });
 
   constructor() {
     effect(() => {

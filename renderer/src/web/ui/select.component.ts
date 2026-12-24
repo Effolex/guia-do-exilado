@@ -20,9 +20,12 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
   host: { '[class.is-open]': 'open()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="sel" [class.compact]="compact()" [class.open]="open()" [disabled]="disabled()" (click)="toggle()" (keydown)="onKey($event)" [attr.aria-expanded]="open()" [attr.aria-label]="label() || null" aria-haspopup="listbox" [attr.aria-controls]="open() ? uid + '-list' : null" [attr.aria-activedescendant]="open() && shown().length ? uid + '-' + active() : null">
+    <button type="button" class="sel" [class.compact]="compact()" [class.open]="open()" [disabled]="disabled()" (click)="toggle()" (keydown)="onKey($event)" [attr.aria-expanded]="open()" [attr.aria-label]="named()" aria-haspopup="listbox" [attr.aria-controls]="open() ? uid + '-list' : null" [attr.aria-activedescendant]="open() && shown().length ? uid + '-' + active() : null">
       @if (icon()) {
         <app-icon class="lead" [name]="icon()" [size]="15" />
+      }
+      @if (prefix()) {
+        <span class="pre">{{ prefix() }}</span>
       }
       @if (current()?.image; as img) {
         <img class="img" [src]="img" alt="" />
@@ -107,6 +110,16 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.02);
       color: var(--text-2);
+    }
+    .pre {
+      flex: none;
+      color: var(--text-2);
+      + .lbl,
+      + .img + .lbl {
+        max-width: 11rem;
+        color: var(--title);
+        font-weight: 600;
+      }
     }
     .lead {
       flex: none;
@@ -248,6 +261,8 @@ export class SelectComponent {
   readonly compact = input(false);
   readonly icon = input('');
   readonly label = input('');
+  // Name of the filter inside the button ("Classe Todas").
+  readonly prefix = input('');
   readonly valueChange = output<string | number>();
 
   protected readonly open = signal(false);
@@ -269,6 +284,8 @@ export class SelectComponent {
     return q ? this.sorted().filter((o) => o.label.toLowerCase().includes(q)) : this.sorted();
   });
   protected readonly current = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
+  // A filter button is read with its choice.
+  protected readonly named = computed(() => (this.prefix() ? `${this.prefix()}: ${this.current()?.label ?? this.placeholder()}` : this.label() || null));
 
   protected toggle(): void {
     if (this.open()) this.close();

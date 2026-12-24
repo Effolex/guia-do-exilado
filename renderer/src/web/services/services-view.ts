@@ -45,6 +45,25 @@ export const TYPE_ICONS: Readonly<Record<string, string>> = {
   other: 'star',
 };
 
+// Game picture of each category; the ones missing here use their icon above.
+export const TYPE_IMAGES: Readonly<Record<string, string>> = {
+  ascendancy: 'builds/titan.webp',
+  boss: 'icons/ninja/fragments-ancient-crisis-fragment.png',
+  atlas: 'icons/misc/Overseer_Tablet.webp',
+  maps: 'icons/misc/Waystone_Tier_16.webp',
+  campaign: 'icons/game/waypoint.png',
+  craft: 'icons/quest/Smithing_Tools.webp',
+  abyss: 'icons/ninja/abyss-ancient-collarbone.png',
+  gold: 'icons/quest/Gold.webp',
+  bases: 'icons/bases/Belt09.webp',
+  expedition: 'icons/ninja/expedition-expedition-logbook.png',
+  relic: 'icons/quest/Sun_Clan_Relic.webp',
+  fragment: 'icons/ninja/fragments-simulacrum.png',
+  gem: 'icons/ninja/uncutgems-uncut-skill-gem-19.png',
+  tablet: 'icons/misc/Breach_Tablet.webp',
+  waystone: 'icons/misc/Waystone_Tier_15.webp',
+};
+
 export const typesOf = (kind: ServiceKind): readonly string[] => (kind === 'service' ? SERVICE_TYPES : BULK_TYPES);
 export const typeKey = (kind: ServiceKind, type: string): string => (kind === 'service' ? 'svc.type.' : 'svc.bulkType.') + type;
 
@@ -142,6 +161,17 @@ export function repCompare(a: ServiceItem, b: ServiceItem): number {
   return TIER_RANK[b.rep.tier] - TIER_RANK[a.rep.tier] || b.rep.count - a.rep.count || (b.rep.average ?? 0) - (a.rep.average ?? 0);
 }
 
-export function matches(s: ServiceItem, q: string): boolean {
+export interface ListFilter {
+  type: string;
+  query: string;
+  nowOnly: boolean;
+}
+
+export function filterItems(items: readonly ServiceItem[], f: ListFilter, now: number): ServiceItem[] {
+  const q = f.query.trim().toLowerCase();
+  return items.filter((s) => (!f.type || s.type === f.type) && matches(s, q) && (!f.nowOnly || inHours(s.schedule, now)));
+}
+
+function matches(s: ServiceItem, q: string): boolean {
   return !q || `${s.title} ${s.character} ${s.owner.name}`.toLowerCase().includes(q);
 }
