@@ -58,6 +58,22 @@ try {
   must(await worker.evaluateItem({ ...build, itemRaw: AMULET }));
   assert.deepEqual(must(await worker.loadBuild(build)).build.metrics, before);
 
+  // A campaign character meets enemies of its own level and the resistance penalty of its act, unless PoB says otherwise.
+  const levelPath = path.join(dir, 'level.xml');
+  const atLevel = async (level, penalty = '') => {
+    const own = xml.replace(/<Input[^>]*name="resistancePenalty"[^>]*\/>/g, '').replace(/(<Build [^>]*?\blevel=")\d+/, `$1${level}`);
+    fs.writeFileSync(levelPath, penalty ? own.replace(/(<Config[^>]*>\s*(?:<ConfigSet[^>]*>)?)/, `$1<Input name="resistancePenalty" number="${penalty}"/>`) : own);
+    return must(await worker.loadBuild({ ...build, buildPath: levelPath })).build.metrics;
+  };
+  const endgame = await atLevel(90);
+  const resist = async (level, penalty) => (await atLevel(level, penalty)).FireResistTotal - endgame.FireResistTotal;
+  assert.deepEqual([await resist(10), await resist(20), await resist(40), await resist(60), await resist(65)], [60, 50, 40, 10, 0], 'penalidade de cada ato');
+  assert.equal(await resist(20, -30), 30, 'a penalidade escolhida no PoB2 vale mais');
+  assert.ok((await atLevel(20)).CombinedDPS > 0);
+
+  const belt = must(await worker.traderGenerateQuery({ ...build, slotName: 'Belt', statWeights: [{ stat: 'FullDPS', weight: 1 }, { stat: 'TotalEHP', weight: 1 }] }));
+  assert.ok(belt.mod_weights.length > 3 && !belt.mod_weights.some((m) => /^Legacy of/.test(m.text)), 'cinto não procura mods do Mageblood');
+
   const life = async (itemRaw) => percent(must(await worker.evaluateItem({ ...build, itemRaw })).slots[0], 'ehp');
   assert.equal(await life(QUALITY_COPIED), await life(QUALITY_FINAL), 'mod aumentado pela qualidade vale o número do jogo');
 

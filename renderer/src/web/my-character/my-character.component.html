@@ -76,7 +76,7 @@
                             @if (d.missingSkills.length) {
                               <ul class="chips">
                                 @for (s of d.missingSkills; track s) {
-                                  <li class="chip">{{ s }}</li>
+                                  <li class="chip">{{ gemNames([s]) }}</li>
                                 }
                               </ul>
                             }
@@ -85,8 +85,8 @@
                               <ul class="sup">
                                 @for (s of d.missingSupports; track s.skill) {
                                   <li>
-                                    <b>{{ s.skill }}</b>
-                                    <span>{{ s.supports.join(', ') }}</span>
+                                    <b>{{ gemNames([s.skill]) }}</b>
+                                    <span>{{ gemNames(s.supports) }}</span>
                                   </li>
                                 }
                               </ul>

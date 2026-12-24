@@ -347,7 +347,6 @@ export const HELP_EN: HelpSection[] = [
           '**Gear and other items**: shortcuts to the Wiki, PoE2DB and Craft of Exile. With a build in the Upgrader, there is also a button to look for an upgrade.',
           '**Waystones**: the map rating, explained in the Maps section.',
           '**Gems**: the gem groups of your build, at the stage of your level. Use [[hk:gemSetPrev]] and [[hk:gemSetNext]] to switch groups and click a gem to search for it in the game.',
-          '**Emotions (Liquid Ire and the others)**: the amount goes straight to the Instill tool.',
         ],
       },
       { t: 'h', text: 'Other panels' },
@@ -472,7 +471,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Instill' },
       {
         t: 'p',
-        text: 'Shows which passives you can make with your emotions. Type how many you have or hover over a stack in the game and press [[hk:omnikey]]. **All** also shows what is missing for the others. **Find in game** finds the passive for you.',
+        text: 'Look up a passive by name or effect and see the three emotions it needs. The order matters: follow the numbers 1, 2 and 3. **Find in game** finds the passive for you.',
       },
       { t: 'h', text: 'Alarms and Notes' },
       {

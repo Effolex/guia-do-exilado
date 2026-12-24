@@ -68,18 +68,49 @@ local EFFECT_INVARIANT_FIELDS = {
 	"ActiveMineLimit", "TotemsSummoned", "GroupCount",
 }
 
+-- The preset enemy is the endgame one. A character below it meets enemies of its own level (PoB's default), or
+-- level-82 armour would eat nearly all the physical damage of a campaign build.
 local CONTEXTS = {
 	MAP = {
-		enemyIsBoss = "None",
-		enemyLevel = 82,
-		enemyFireResist = 40, enemyColdResist = 40, enemyLightningResist = 40, enemyChaosResist = 20,
+		boss = "None",
+		level = 82,
+		resists = { enemyFireResist = 40, enemyColdResist = 40, enemyLightningResist = 40, enemyChaosResist = 20 },
 	},
 	BOSS = {
-		enemyIsBoss = "Boss",
-		enemyLevel = 84,
-		enemyFireResist = 50, enemyColdResist = 50, enemyLightningResist = 50, enemyChaosResist = 30,
+		boss = "Boss",
+		level = 84,
+		resists = { enemyFireResist = 50, enemyColdResist = 50, enemyLightningResist = 50, enemyChaosResist = 30 },
 	},
 }
+
+local CONTEXT_INPUTS = {
+	"enemyIsBoss", "enemyLevel", "enemyFireResist", "enemyColdResist", "enemyLightningResist", "enemyChaosResist",
+	"resistancePenalty",
+}
+
+-- Area level of the first waystone tier.
+local ENDGAME_LEVEL = 65
+
+-- { last character level, penalty }: none in Act 1, -10% for each later act. PoB always defaults to the endgame -60%.
+local RESIST_PENALTY = { { 15, 0 }, { 30, -10 }, { 44, -20 }, { 53, -30 }, { 59, -40 }, { 64, -50 } }
+local ENDGAME_RESIST_PENALTY = -60
+
+local function resist_penalty(level)
+	for _, step in ipairs(RESIST_PENALTY) do
+		if level > 0 and level <= step[1] then return step[2] end
+	end
+	return ENDGAME_RESIST_PENALTY
+end
+
+-- An absent key leaves the input unset, and PoB's own default applies.
+local function context_inputs(preset, level, own_penalty)
+	local out = { enemyIsBoss = preset.boss, resistancePenalty = own_penalty or resist_penalty(level) }
+	if level >= preset.level then out.enemyLevel = preset.level end
+	if level >= ENDGAME_LEVEL then
+		for key, value in pairs(preset.resists) do out[key] = value end
+	end
+	return out
+end
 
 local function num(v)
 	return type(v) == "number" and v or 0
@@ -95,12 +126,33 @@ local function read_file(path)
 	return s
 end
 
-local function apply_context(context_name)
-	local overrides = CONTEXTS[context_name or STATE.context] or CONTEXTS.MAP
-	for k, v in pairs(overrides) do
-		build.configTab.input[k] = v
+-- Penalty the player chose in PoB, per config set. PoB fills every input with its default, so only a different value counts.
+local function remember_penalties()
+	local tab = build.configTab
+	local default = (tab.defaultState or {}).resistancePenalty or ENDGAME_RESIST_PENALTY
+	STATE.own_penalty = {}
+	local function keep(id, input)
+		local value = input and input.resistancePenalty
+		if value ~= nil and value ~= default then STATE.own_penalty[id] = value end
 	end
-	build.configTab:BuildModList()
+	for id, set in pairs(tab.configSets or {}) do keep(id, set.input) end
+	keep(tab.activeConfigSetId or 1, tab.input)
+end
+
+local function set_context_inputs()
+	local tab = build.configTab
+	local level = tonumber(build.characterLevel) or 0
+	local own = (STATE.own_penalty or {})[tab.activeConfigSetId or 1]
+	local inputs = context_inputs(CONTEXTS[STATE.context] or CONTEXTS.MAP, level, own)
+	for _, key in ipairs(CONTEXT_INPUTS) do
+		tab.input[key] = inputs[key]
+	end
+	STATE.context_level = build.characterLevel
+	tab:BuildModList()
+end
+
+local function apply_context()
+	set_context_inputs()
 	build.buildFlag = true
 	runCallback("OnFrame")
 end
@@ -138,6 +190,8 @@ end
 local function settle_frames()
 	for _ = 1, SETTLE_MAX_FRAMES do
 		local level = build.characterLevel
+		-- PoB's automatic level can cross a step of the context.
+		if STATE.context_level ~= nil and level ~= STATE.context_level then set_context_inputs() end
 		build.buildFlag = true
 		local t_frame = PERF.on and perf_now() or 0
 		if PERF.on then PERF.frames = PERF.frames + 1 end
@@ -2040,7 +2094,7 @@ end
 function M.fingerprint_components()
 	local equipment = equipment_snapshot()
 	local config = {}
-	for k, v in pairs(CONTEXTS[STATE.context] or CONTEXTS.MAP) do
+	for _, k in ipairs(CONTEXT_INPUTS) do
 		config[k] = build.configTab.input[k]
 	end
 	local main_group = build.skillsTab.socketGroupList[build.mainSocketGroup]
@@ -3920,7 +3974,7 @@ function M.dispatch(req)
 		if STATE.loaded and STATE.healthy and STATE.build_path == path and requested_revision ~= nil and STATE.revision == requested_revision then
 			if requested_context ~= STATE.context then
 				STATE.context = requested_context
-				apply_context(STATE.context)
+				apply_context()
 				recalc()
 			end
 			STATE.active_loadout = active_loadout_name()
@@ -3958,7 +4012,8 @@ function M.dispatch(req)
 		STATE.auto_level = nil
 		STATE.revision = requested_revision
 		STATE.context = requested_context
-		apply_context(STATE.context)
+		remember_penalties()
+		apply_context()
 		recalc()
 		settle_main_effect()
 		STATE.active_loadout = active_loadout_name()
@@ -3986,7 +4041,7 @@ function M.dispatch(req)
 			error({ code = "CALC_FAILED", message = "unknown context: " .. tostring(ctx) })
 		end
 		STATE.context = ctx
-		apply_context(ctx)
+		apply_context()
 		recalc()
 		return { context = ctx, metrics = collect_metrics() }
 	end
@@ -4091,7 +4146,7 @@ function M.dispatch(req)
 	if method == "get_metrics" then
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 			recalc()
 		end
 		return { context = STATE.context, raw = collect_metrics(), fingerprint = M.fingerprint_components() }
@@ -4169,7 +4224,7 @@ function M.dispatch(req)
 		local replacements = params.replacements or {}
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 		end
 
 		local changes = {}
@@ -4199,7 +4254,7 @@ function M.dispatch(req)
 	if method == "evaluate_item_slots" then
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 		end
 		if not params.item_raw then error({ code = "ITEM_PARSE_FAILED", message = "item_raw is required" }) end
 		return run_item_slot_evaluation(params.slots, params.item_raw, params)
@@ -4208,7 +4263,7 @@ function M.dispatch(req)
 	if method == "evaluate_item_variants" then
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 		end
 		return run_item_variant_evaluation(params.slots, params.item_raws, params)
 	end
@@ -4220,7 +4275,7 @@ function M.dispatch(req)
 		if not item_raw then error({ code = "ITEM_PARSE_FAILED", message = "item_raw is required" }) end
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 		end
 
 		if build.itemsTab.slots[slot] == nil then
@@ -4248,7 +4303,7 @@ function M.dispatch(req)
 		if not slot then error({ code = "SLOT_INVALID", message = "slot is required" }) end
 		if params.context and params.context ~= STATE.context then
 			STATE.context = params.context
-			apply_context(params.context)
+			apply_context()
 		end
 
 		if build.itemsTab.slots[slot] == nil or M.fingerprint_components().equipment[slot] == nil then

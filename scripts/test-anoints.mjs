@@ -17,46 +17,14 @@ const ok = (cond, msg) => {
   if (!cond && ++errors <= 30) console.log('ERRO: ' + msg);
 };
 const same = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
-const stock = (o) => lg.normalizeStock(o);
-const pays = (...a) => {
-  const { lack, reforges } = lg.coverRecipe(...a);
-  return lack.includes(true) ? { ok: false, reforges: 0 } : { ok: true, reforges };
-};
-const payable = (...a) => lg.rankAnoints(...a).filter((x) => x.ok);
 
 same(lg.EMOTIONS.length, 13, 'treze emoções');
 same(lg.EMOTIONS[0] + '|' + lg.EMOTIONS[12], 'Ire|Contempt', 'ordem das emoções');
 ok(lg.EMOTIONS.every((e) => lg.EMOTION_ITEMS[e]?.endsWith(e)), 'nome do item de cada emoção');
 
-same([lg.clampCount(-3), lg.clampCount('12'), lg.clampCount(2.9), lg.clampCount('x'), lg.clampCount(1e9)], [0, 12, 2, 0, lg.MAX_COUNT], 'quantidade válida');
-same(Object.keys(stock({ Ire: 2, Junk: 5 })).length, 13, 'estoque com as 13 emoções');
-same(lg.stockTotal(stock({ Ire: 2, Fear: 3 })), 5, 'total do estoque');
-
 same(lg.recipeCost(['Ire', 'Ire', 'Ire']), 3, 'custo Ire x3');
 same(lg.recipeCost(['Paranoia', 'Greed', 'Isolation']), 27 + 9 + 19683, 'custo Fast Acting Toxins');
 ok(lg.recipeCost(['Ire', 'Nope', 'Ire']) === Infinity, 'emoção desconhecida');
-
-same(pays(['Ire', 'Ire', 'Guilt'], stock({ Ire: 2, Guilt: 1 }), false), { ok: true, reforges: 0 }, 'paga exato');
-same(pays(['Ire', 'Ire', 'Ire'], stock({ Ire: 2 }), false).ok, false, 'falta uma');
-same(pays(['Ire', 'Guilt', 'Greed'], stock({ Ire: 9, Guilt: 9 }), false).ok, false, 'sem Greed e sem reforja');
-
-same(pays(['Greed', 'Ire', 'Ire'], stock({ Ire: 2, Guilt: 3 }), true), { ok: true, reforges: 1 }, 'reforja 3 Guilt → Greed');
-same(pays(['Greed', 'Ire', 'Ire'], stock({ Ire: 5 }), true), { ok: false, reforges: 0 }, 'Greed não vem de Ire (dois níveis abaixo só para completar o anterior)');
-same(pays(['Paranoia', 'Ire', 'Ire'], stock({ Ire: 2, Guilt: 9, Greed: 0 }), true), { ok: true, reforges: 4 }, 'Guilt → Greed três vezes e Greed → Paranoia');
-same(pays(['Paranoia'], stock({ Guilt: 6, Greed: 1 }), true), { ok: true, reforges: 3 }, 'completa o anterior com o de dois níveis abaixo');
-same(pays(['Paranoia'], stock({ Guilt: 5, Greed: 1 }), true).ok, false, 'não completa sem 3 do nível abaixo');
-same(pays(['Ire'], stock({}), true).ok, false, 'Ire não se reforja');
-same(pays(['Melancholy'], stock({ Isolation: 9 }), true).ok, false, 'Melancholy não se reforja (limite do Exile-UI)');
-same(pays(['Isolation'], stock({ Suffering: 3 }), true), { ok: true, reforges: 1 }, 'Isolation se reforja');
-same(pays(['Greed', 'Greed'], stock({ Guilt: 6 }), true), { ok: true, reforges: 2 }, 'reforja de novo para o segundo uso');
-same(pays(['Greed', 'Guilt'], stock({ Guilt: 3 }), true).ok, false, 'a reforja gasta o que o resto da receita usaria');
-
-const lack = (...a) => lg.coverRecipe(...a).lack;
-same(lack(['Ire', 'Ire', 'Greed'], stock({ Ire: 1 }), false), [false, true, true], 'falta a segunda Ire e a Greed');
-same(lack(['Ire', 'Guilt', 'Greed'], stock({ Ire: 9, Guilt: 9, Greed: 9 }), false), [false, false, false], 'nada falta');
-same(lack(['Greed', 'Ire', 'Contempt'], stock({ Ire: 1, Guilt: 3 }), true), [false, false, true], 'a que a reforja faz não falta');
-same(lack(['Paranoia', 'Guilt', 'Guilt'], stock({ Guilt: 5, Greed: 1 }), true), [true, false, false], 'reforja que não fecha não gasta o estoque');
-same(lack(['Ire', 'Nope', 'Ire'], stock({ Ire: 2 }), false), [false, true, false], 'emoção desconhecida falta');
 
 const recipes = [
   { id: 1, name: 'Beta', stats: ['10% increased Fire Damage'], recipe: ['Guilt', 'Ire', 'Ire'] },
@@ -64,10 +32,19 @@ const recipes = [
   { id: 3, name: 'Gamma', stats: ['Minions have 10% increased Attack Speed'], recipe: ['Ire', 'Ire', 'Ire'] },
   { id: 4, name: 'Delta', stats: ['Minion Life is increased'], recipe: ['Contempt', 'Contempt', 'Contempt'] },
 ];
-const st = stock({ Ire: 3, Guilt: 1 });
-same(lg.rankAnoints(recipes, st, false, false).map((r) => [r.anoint.name, r.ok]), [['Gamma', true], ['Alpha', true], ['Beta', true], ['Delta', false]], 'todas, com as que não dá para fazer');
-same(payable(recipes, st, false, false).map((r) => r.anoint.name), ['Gamma', 'Alpha', 'Beta'], 'ordem crescente');
-same(payable(recipes, st, false, true).map((r) => r.anoint.name), ['Alpha', 'Beta', 'Gamma'], 'ordem decrescente, empate por nome');
+const names = (desc) => lg.sortAnoints(recipes, desc).map((r) => r.name);
+same(names(false), ['Gamma', 'Alpha', 'Beta', 'Delta'], 'mais baratas, empate por nome');
+same(names(true), ['Delta', 'Alpha', 'Beta', 'Gamma'], 'mais caras, empate por nome');
+same(recipes[0].name, 'Beta', 'ordenar não muda a lista original');
+
+const own = { version: '1_0', recipes };
+const pob = (version, list = recipes.slice(1)) => ({ version, recipes: list });
+ok(lg.newestList(own, null) === own, 'sem PoB2: lista do app');
+ok(lg.newestList(own, pob('0_5')) === own, 'PoB2 antigo não troca a lista');
+ok(lg.newestList(own, pob('1_0')) === own, 'mesma árvore: lista do app');
+ok(lg.newestList(own, pob('1_1', [])) === own, 'árvore nova sem receitas não troca');
+same(lg.newestList(own, pob('1_10')).version, '1_10', 'árvore mais nova do PoB2');
+same(lg.newestList({ version: '1_9', recipes }, pob('1_10')).version, '1_10', '1_10 vem depois de 1_9');
 
 same(lg.statWords('Damage Penetrates 15% Cold Resistance.'), ['Damage', 'Penetrates', 'Cold', 'Resistance'], 'palavras com maiúscula');
 const dict = lg.buildDictionary(recipes);
@@ -87,7 +64,6 @@ same([cycle([], []), cycle(['Fire'], []), cycle([], ['Fire'])], [{ want: ['Fire'
 same(lg.shortEmotion('Concentrated Liquid Fear'), 'Fear', 'nome curto em inglês');
 same(lg.shortEmotion('Liquid Envy'), 'Envy', 'nome curto sem prefixo');
 same(lg.shortEmotion('Medo Líquido Concentrado'), 'Medo', 'nome curto em português');
-same(lg.EMOTION_GROUPS.flatMap((g) => g.emotions), lg.EMOTIONS, 'os grupos têm as treze, na mesma ordem');
 same(lg.passiveImage('Art/2DArt/SkillIcons/passives/ColdDamagenode.dds'), 'icons/passives/colddamagenode.jpg', 'imagem da passiva');
 same(lg.passiveImage(''), '', 'passiva sem imagem');
 ok(lg.matchesText('Fast Acting Toxins', ['Damaging Ailments'], 'acting toxins'), 'busca por nome');
@@ -109,34 +85,34 @@ same(lg.anointSearch('A+B (x)'), '^(A\\+B.\\(x\\))$', 'caracteres de regex escap
 same(lg.anointSearch('   '), '', 'nome vazio');
 same(lg.anointSearch('x'.repeat(300)), '', 'longa demais para o jogo');
 
-// Real recipes from the player's PoB2 (skipped when it is not installed).
+const real = JSON.parse(fs.readFileSync('renderer/public/data/instills.json', 'utf8'));
+ok(real.recipes.length > 900, `instills do app: ${real.recipes.length}`);
+same(new Set(real.recipes.map((r) => r.id)).size, real.recipes.length, 'sem passiva repetida');
+ok(real.recipes.every((r) => r.name && r.stats.length && r.recipe.length === 3 && r.recipe.every((e) => lg.emotionIndex(e) >= 0)), 'nome, efeito e três emoções conhecidas');
+ok(real.recipes.every((r) => lg.anointSearch(r.name)), 'toda passiva cabe na busca do jogo');
+same(new Set(real.recipes.map((r) => r.recipe.join())).size, real.recipes.length, 'cada mistura, na ordem, dá uma passiva só');
+const noFile = [...new Set(real.recipes.map((r) => lg.passiveImage(r.icon)))].filter((f) => f && !fs.existsSync(path.join('renderer/public', f)));
+ok(noFile.length <= 1, `imagens que faltam (rodar npx electron dataParser/build-passive-icons.cjs): ${noFile.join(', ')}`);
+const asc = lg.sortAnoints(real.recipes, false);
+ok(asc.every((r, i) => !i || lg.recipeCost(asc[i - 1].recipe) <= lg.recipeCost(r.recipe)), 'crescente de verdade');
+const realDict = lg.buildDictionary(real.recipes);
+ok(realDict.size > 100 && realDict.has('Damage'), `dicionário real: ${realDict.size}`);
+const chipsReal = lg.keywordChips(asc.map((r) => r.stats), realDict, lg.EMPTY_FILTER);
+ok(chipsReal.length > 20 && chipsReal[0].count >= chipsReal[chipsReal.length - 1].count, 'chips reais ordenados');
+
+// The app's list against the player's PoB2 (skipped when it is not installed).
 const treeRoot = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Path of Building Community (PoE2)', 'TreeData');
 const versions = fs.existsSync(treeRoot) ? fs.readdirSync(treeRoot).filter((d) => /^\d+_\d+$/.test(d) && fs.existsSync(path.join(treeRoot, d, 'tree.json'))) : [];
 versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-if (versions.length) {
+if (versions[0] === real.version) {
   const tree = JSON.parse(fs.readFileSync(path.join(treeRoot, versions[0], 'tree.json'), 'utf8'));
-  const real = Object.values(tree.nodes)
+  const line = (name, recipe) => name + ':' + recipe.join();
+  const now = Object.values(tree.nodes)
     .filter((n) => Array.isArray(n.recipe) && n.recipe.length === 3)
-    .map((n) => ({ id: Number(n.skill), name: n.name || '', stats: (n.stats || []).map(String), recipe: n.recipe.map(String), icon: String(n.icon || '') }));
-  ok(real.length > 800, `receitas reais: ${real.length}`);
-  ok(real.every((r) => r.recipe.every((e) => lg.emotionIndex(e) >= 0)), 'toda emoção das receitas é conhecida');
-  ok(real.every((r) => lg.anointSearch(r.name)), 'toda unção cabe na busca do jogo');
-  const all = stock(Object.fromEntries(lg.EMOTIONS.map((e) => [e, 3])));
-  same(payable(real, all, false, false).length, real.length, '3 de cada pagam todas');
-  same(payable(real, stock({}), true, false).length, 0, 'sem estoque nada');
-  const noFile = [...new Set(real.map((r) => lg.passiveImage(r.icon)))].filter((f) => f && !fs.existsSync(path.join('renderer/public', f)));
-  ok(noFile.length <= 1, `imagens que faltam (rodar npx electron dataParser/build-passive-icons.cjs): ${noFile.join(', ')}`);
-  const lots = stock({ Ire: 500 });
-  const viaReforge = payable(real, lots, true, false);
-  ok(viaReforge.length > 0 && viaReforge.every((r) => r.anoint.recipe.every((e) => ['Ire', 'Guilt', 'Greed'].includes(e))), 'só Ire chega no máximo a Greed (dois níveis)');
-  const asc = payable(real, all, false, false);
-  ok(asc.every((r, i) => !i || asc[i - 1].cost <= r.cost), 'crescente de verdade');
-  const realDict = lg.buildDictionary(real);
-  ok(realDict.size > 100 && realDict.has('Damage'), `dicionário real: ${realDict.size}`);
-  const chipsReal = lg.keywordChips(asc.map((r) => r.anoint.stats), realDict, lg.EMPTY_FILTER);
-  ok(chipsReal.length > 20 && chipsReal[0].count >= chipsReal[chipsReal.length - 1].count, 'chips reais ordenados');
-  console.log(`PoB2 ${versions[0]}: ${real.length} receitas, ${realDict.size} palavras-chave`);
-} else console.log('PoB2 não instalado: só os casos sintéticos.');
+    .map((n) => line(n.name, n.recipe));
+  same(real.recipes.map((r) => line(r.name, r.recipe)).sort(), now.sort(), 'lista do app igual ao PoB2 (rodar npm run instills:data)');
+  console.log(`PoB2 ${versions[0]}: ${now.length} receitas, ${realDict.size} palavras-chave`);
+} else console.log('PoB2 desta árvore não instalado: só a lista do app.');
 
 console.log(`${checked} verificações, ${errors} erro(s)`);
 process.exit(errors ? 1 : 0);

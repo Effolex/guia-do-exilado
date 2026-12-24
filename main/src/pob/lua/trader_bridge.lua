@@ -54,6 +54,26 @@ local IGNORED_PSEUDO = {
 
 local _queryModsCache = nil
 
+-- Stats only a Bloodmarked mod gives (Mageblood's "Legacy of Granite"). The trade site keeps them under "fractured." ids,
+-- so an "explicit." filter finds nothing and only pushes the real belt mods out of the search.
+local function drop_bloodmarked(mods)
+	local sources = type(data) == "table" and data.itemMods or {}
+	local only = {}
+	local function mark(list, value)
+		for _, mod in pairs(type(list) == "table" and list or {}) do
+			for hash in pairs(type(mod.tradeHashes) == "table" and mod.tradeHashes or {}) do only[tostring(hash)] = value end
+		end
+	end
+	mark(sources.Bloodmarked, true)
+	mark(sources.Item, nil)
+	mark(sources.Desecrated, nil)
+	for key, entry in pairs(mods or {}) do
+		local id = type(entry) == "table" and entry.tradeMod and tostring(entry.tradeMod.id)
+		local hash = id and id:match("stat_(%d+)")
+		if hash and only[hash] then mods[key] = nil end
+	end
+end
+
 local function get_query_mods()
 	if _queryModsCache then
 		return _queryModsCache
@@ -65,6 +85,7 @@ local function get_query_mods()
 			message = "Data/QueryMods.lua could not be loaded from PoB2 installation: " .. tostring(mod_data),
 		})
 	end
+	drop_bloodmarked(mod_data.Explicit)
 	_queryModsCache = mod_data
 	return _queryModsCache
 end

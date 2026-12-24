@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
 import { RegexItemPicComponent } from '../stash-search/regex-item-pic.component';
 import { IconComponent } from '../ui/icon.component';
@@ -22,6 +22,9 @@ export class MapsPanelComponent {
   protected readonly state = inject(MapsState);
   protected readonly maps = inject(MapInfoService);
   private readonly i18n = inject(I18n);
+
+  // The names sit at the end of the scrolling area; the count stays in view next to Copy.
+  protected readonly leftOut = computed(() => this.state.search().noToken.length + this.state.search().cut.length);
 
   // The marks live in the profiles, so clearing them asks first.
   protected clear(): void {

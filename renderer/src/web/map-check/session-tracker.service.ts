@@ -100,7 +100,7 @@ export class SessionTrackerService {
   }
 
   mapName(mapId: string): string {
-    const m = this.maps.maps().find((x) => x.id === mapId);
+    const m = this.maps.maps().find((x) => x.id === mapId || x.aliases?.includes(mapId));
     return m ? this.data.gameName(m.name, 'areas') : mapId;
   }
 

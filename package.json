@@ -116,6 +116,7 @@
     "icons:extra": "node dataParser/import-poe2db-icons.mjs",
     "icons:gems": "node dataParser/import-gem-icons.mjs",
     "gems:catalog": "node dataParser/build-gem-catalog.mjs",
+    "instills:data": "node dataParser/build-instills.mjs",
     "gems:1.0": "node dataParser/import-gems-1.0.mjs",
     "items:catalog": "node dataParser/build-item-catalog.mjs",
     "icons:bases": "node dataParser/build-base-icons.mjs",

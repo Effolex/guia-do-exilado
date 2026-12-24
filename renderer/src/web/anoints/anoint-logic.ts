@@ -20,17 +20,6 @@ export const EMOTION_ITEMS: Readonly<Record<string, string>> = {
   Contempt: 'Potent Liquid Contempt',
 };
 
-export const EMOTION_GROUPS: readonly { id: string; emotions: readonly string[] }[] = [
-  { id: 'diluted', emotions: ['Ire', 'Guilt', 'Greed'] },
-  { id: 'liquid', emotions: ['Paranoia', 'Envy', 'Disgust', 'Despair'] },
-  { id: 'concentrated', emotions: ['Fear', 'Suffering', 'Isolation'] },
-  { id: 'potent', emotions: ['Melancholy', 'Ferocity', 'Contempt'] },
-];
-
-// Reforging only targets emotions below index 10, so the Potent ones are never made (and Ire has nothing before it).
-const REFORGE_BELOW = 10;
-const REFORGE_COST = 3;
-export const MAX_COUNT = 99_999;
 // The game's search field limit.
 const SEARCH_MAX = 250;
 
@@ -41,17 +30,6 @@ export interface AnointData {
   recipe: string[];
   // Path of the game picture, as PoB2 gives it.
   icon?: string;
-}
-
-export type Stock = Readonly<Record<string, number>>;
-
-export interface AnointResult {
-  anoint: AnointData;
-  cost: number;
-  ok: boolean;
-  reforges: number;
-  // One entry per recipe part: true = missing.
-  lack: readonly boolean[];
 }
 
 export interface KeywordFilter {
@@ -66,19 +44,6 @@ export function emotionIndex(name: string): number {
   return EMOTIONS.indexOf(name);
 }
 
-export function clampCount(value: unknown): number {
-  const n = Math.floor(Number(value));
-  return Number.isFinite(n) ? Math.max(0, Math.min(MAX_COUNT, n)) : 0;
-}
-
-export function normalizeStock(stock: Record<string, unknown> | null | undefined): Record<string, number> {
-  return Object.fromEntries(EMOTIONS.map((e) => [e, clampCount(stock?.[e])]));
-}
-
-export function stockTotal(stock: Stock): number {
-  return EMOTIONS.reduce((sum, e) => sum + clampCount(stock[e]), 0);
-}
-
 // Each emotion weighs 3^(its place), so one rarer emotion outweighs any cheaper recipe part.
 export function recipeCost(recipe: readonly string[]): number {
   return recipe.reduce((sum, e) => {
@@ -87,49 +52,28 @@ export function recipeCost(recipe: readonly string[]): number {
   }, 0);
 }
 
-// Makes one emotion from three of the one before, topped up from two places before (never deeper). Null when it does not fit.
-function reforgeOne(left: readonly number[], c: number): { left: number[]; reforges: number } | null {
-  if (c >= REFORGE_BELOW) return null;
-  const next = [...left];
-  const at = (i: number) => (i >= 0 ? next[i] : 0);
-  let reforges = 1;
-  while (at(c - 1) < REFORGE_COST) {
-    if (at(c - 2) < REFORGE_COST) return null;
-    next[c - 1] += 1;
-    next[c - 2] -= REFORGE_COST;
-    reforges++;
-  }
-  next[c - 1] -= REFORGE_COST;
-  return { left: next, reforges };
+export function sortAnoints(anoints: readonly AnointData[], descending: boolean): AnointData[] {
+  const sign = descending ? -1 : 1;
+  return anoints
+    .map((anoint) => ({ anoint, cost: recipeCost(anoint.recipe) }))
+    .sort((a, b) => sign * (a.cost - b.cost) || a.anoint.name.localeCompare(b.anoint.name))
+    .map((x) => x.anoint);
 }
 
-// Walks the recipe in order; a missing part spends nothing, so the others still count.
-export function coverRecipe(recipe: readonly string[], stock: Stock, reforge: boolean): { lack: boolean[]; reforges: number } {
-  let left = EMOTIONS.map((e) => clampCount(stock[e]));
-  let reforges = 0;
-  const lack = recipe.map((name) => {
-    const c = emotionIndex(name);
-    if (c < 0) return true;
-    if (left[c] > 0) {
-      left[c] -= 1;
-      return false;
-    }
-    const made = reforge ? reforgeOne(left, c) : null;
-    if (!made) return true;
-    left = made.left;
-    reforges += made.reforges;
-    return false;
-  });
-  return { lack, reforges };
+export interface AnointList {
+  version: string;
+  recipes: AnointData[];
 }
 
-// Every passive, payable or not.
-export function rankAnoints(anoints: readonly AnointData[], stock: Stock, reforge: boolean, descending: boolean): AnointResult[] {
-  const out = anoints.map((anoint): AnointResult => {
-    const { lack, reforges } = coverRecipe(anoint.recipe, stock, reforge);
-    return { anoint, cost: recipeCost(anoint.recipe), ok: !lack.includes(true), reforges, lack };
-  });
-  return out.sort((a, b) => (descending ? b.cost - a.cost : a.cost - b.cost) || a.anoint.name.localeCompare(b.anoint.name));
+// "1_0" before "1_1" before "1_10".
+function treeOrder(version: string): number {
+  const [major, minor] = version.split('_').map(Number);
+  return (major || 0) * 1000 + (minor || 0);
+}
+
+// The app's own list, unless the player's PoB2 already has a newer tree.
+export function newestList(own: AnointList, pob: AnointList | null | undefined): AnointList {
+  return pob?.recipes.length && treeOrder(pob.version) > treeOrder(own.version) ? pob : own;
 }
 
 // "Diluted Liquid Ire" -> "Ire", "Ira Líquida Diluída" -> "Ira".

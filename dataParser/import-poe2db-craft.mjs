@@ -102,13 +102,17 @@ const text = (html) =>
     .replace(/[ \t]+/g, ' ')
     .trim();
 
-// PoE2DB leaves internal stat lines and "[Shown|Link]" markup in augment effects.
-const cleanEffect = (t) =>
+// PoE2DB leaves internal stat lines in some effects.
+const noInternal = (t) =>
   t
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => !/^(local |display )/i.test(l))
-    .join('\n')
+    .join('\n');
+
+// ... and "[Shown|Link]" markup in the augments.
+const cleanEffect = (t) =>
+  noInternal(t)
     .replace(/\[([^\]|]+)\|[^\]]+\]/g, '$1')
     .trim();
 
@@ -150,8 +154,8 @@ function modRow(r, pt, src) {
     lvl: Number(r.Level),
     w: Number(r.DropChance),
     tags: tagsOf(r).filter((t) => !/_mod$/.test(t)),
-    en: text(r.str),
-    pt: pt ? text(pt.str) : '',
+    en: noInternal(text(r.str)),
+    pt: pt ? noInternal(text(pt.str)) : '',
   };
   if (src === 'normal') out.name = { en: r.Name, pt: pt?.Name ?? r.Name };
   // PoE2DB writes a bare number 1 (real weights come as strings) when it has no weight for the modifier.
@@ -417,6 +421,9 @@ async function coeWeights(cls, title) {
 export function checkCraftData(data) {
   if (!data?.mods?.length) throw new Error(`${data?.slug}: nenhum modificador lido, arquivo mantido como estava`);
   if (!data.bases?.length) throw new Error(`${data.slug}: nenhuma base lida, arquivo mantido como estava`);
+  // Right after a league the class page may lack whole groups of modifiers (the 1.0 shields came without attributes and armour).
+  const wearable = data.group === 'armour' || ['shield', 'buckler', 'focus'].includes(data.kind);
+  if (wearable && !data.mods.some((m) => /to (Strength|Dexterity|Intelligence|all Attributes)/.test(m.en))) throw new Error(`${data.slug}: página incompleta (sem atributos), arquivo mantido como estava`);
 }
 
 async function build(cls) {

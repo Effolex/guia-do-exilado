@@ -326,10 +326,19 @@ for (const round of [false, true])
   reads(['Area contains 2 additional Abysses'], '302');
   reads(['Area contains an additional Incubator Queen'], '306');
   reads(['Natural Rare Monsters in Area have 1 extra Abyssal Modifier'], '311');
+  reads(['Monsters inflict 1 Grasping Vine on Hit'], '315');
+  reads(['Área contém 3 Abismos adicionais'], '302');
+  reads(['Área contém 1 Rainhas Incubadoras adicionais'], '306');
+  reads(['Fossos Abissais na área sempre têm recompensas'], '310');
+  reads(['Monstros infligem 1 Vinhas Constringentes ao atingir'], '315');
+  const cycling = card(stone(['Players and their Minions deal no damage for 3 out of every 10 seconds']), none, D).mp.mods[0];
+  check(cycling.id === '313' && cycling.value === '3/10', `card: 313 com os dois números (lido: ${cycling.value})`);
   reads(['Players have -20% more Cooldown Recovery Rate'], '057');
   reads(['Abysses in Map spawn 30% increased Monsters'], '303');
   reads(['Abyssal Monsters in Map have increased Difficulty and Reward for each closed Pit'], '309');
 }
+
+for (const id of ['302', '303', '304', '306', '309', '310', '311', '312', '313', '314', '315', '316', '317']) check(current.some((d) => d.id === id && d.ptPatterns?.length), `${id} sem texto em português`);
 
 // 10. Portuguese client: the card translates to the trade site's English (only with the app's trade cache on this PC).
 const tradeDir = process.env.APPDATA && path.join(process.env.APPDATA, 'guia-do-exilado', 'price-data');

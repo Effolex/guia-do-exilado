@@ -49,9 +49,6 @@ const tradeRequestsIpc = require('../trade/trade-requests-ipc.cjs');
 // --- slot: whiteboard ---
 const { keepToolbarFields } = require('../whiteboard/whiteboard-data.cjs');
 
-// --- slot: anoints ---
-const anointsIpc = require('../anoints/anoints-ipc.cjs');
-
 // The page waits for its first save: a part that fails must not refuse it and leave the window blank.
 function guarded(part, run) {
   try {
@@ -102,12 +99,6 @@ function registerAppIpc() {
 
     // --- slot: whiteboard ---
     if (next.whiteboard && typeof next.whiteboard === 'object') next.whiteboard = keepToolbarFields(next.whiteboard, prev?.whiteboard);
-
-    // --- slot: anoints ---
-    // A save built just before the omnikey count arrived keeps the new count.
-    if (next.anoints && typeof next.anoints === 'object' && anointsIpc.staleStock(next.anoints.stock)) {
-      next.anoints = { ...next.anoints, stock: prev?.anoints?.stock ?? {} };
-    }
 
     shared.config = next;
     shared.configStore.write(shared.config);

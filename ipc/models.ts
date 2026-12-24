@@ -265,8 +265,7 @@ export interface AppConfig {
   layouts: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean; turns?: Record<string, { r: number; f: boolean }> };
 
   // --- slot: anoints ---
-  // reforge = count emotions made from 3 of the previous one.
-  anoints: { stock: Record<string, number>; reforge: boolean; sortDesc: boolean };
+  anoints: { sortDesc: boolean };
 
   // --- slot: gems ---
   gems: { enabled: boolean; pos?: { x: number; y: number } | null; pinned?: boolean };

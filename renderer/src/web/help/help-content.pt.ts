@@ -347,7 +347,6 @@ export const HELP_PT: HelpSection[] = [
           '**Equipamentos e outros itens**: atalhos para a Wiki, o PoE2DB e o Craft of Exile. Com uma build no Upgrader, aparece também o botão para buscar um upgrade.',
           '**Waystones**: a avaliação do mapa, explicada na seção Mapas.',
           '**Gemas**: os grupos de gemas da sua build, na etapa do seu nível. Use [[hk:gemSetPrev]] e [[hk:gemSetNext]] para trocar de grupo e clique numa gema para buscá-la no jogo.',
-          '**Emoções (Liquid Ire e as outras)**: a quantidade vai direto para a ferramenta Instill.',
         ],
       },
       { t: 'h', text: 'Outros painéis' },
@@ -472,7 +471,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Instill' },
       {
         t: 'p',
-        text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Em **Todas** você vê também o que falta para as outras. **Buscar no jogo** acha a passiva para você.',
+        text: 'Procure uma passiva pelo nome ou pelo efeito e veja as três emoções que ela pede. A ordem importa: siga os números 1, 2 e 3. **Buscar no jogo** acha a passiva para você.',
       },
       { t: 'h', text: 'Alarmes e Notas' },
       {

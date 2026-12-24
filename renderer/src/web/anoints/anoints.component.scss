@@ -3,15 +3,10 @@
 :host {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 18.5rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 12px;
-}
-app-anoint-stock {
-  align-self: start;
+  display: flex;
 }
 .list {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -54,6 +49,12 @@ app-anoint-stock {
     font-size: var(--fs-sm);
   }
 }
+.count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
 .seg2 {
   flex: none;
   display: flex;
@@ -82,12 +83,6 @@ app-anoint-stock {
     &:focus-visible {
       outline: 2px solid var(--copper);
     }
-  }
-  i {
-    margin-left: 3px;
-    font-style: normal;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.75;
   }
 }
 .legend {
@@ -144,7 +139,7 @@ app-anoint-stock {
   &:hover {
     @include rx.thumb-visible;
   }
-  li {
+  > li {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -194,39 +189,40 @@ app-anoint-stock {
     font-size: var(--fs-xs);
   }
 }
-.tag {
-  flex: none;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  &.have {
-    color: var(--ok);
-  }
-  &.reforge {
-    color: var(--edge);
-  }
-  &.missing {
-    color: var(--danger);
-  }
-}
 .recipe {
   flex: none;
-  display: flex;
-  gap: 3px;
-}
-.part {
-  border-radius: 8px;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
+  display: grid;
+  // Same columns in every row, so the eye goes straight down.
+  grid-template-columns: repeat(3, 7.6rem);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px 8px 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #171513;
+  }
+  i {
+    color: var(--copper-2);
+    font-size: var(--fs-xs);
+    font-style: normal;
+    font-weight: 700;
+  }
   img {
-    display: block;
+    flex: none;
     object-fit: contain;
   }
-  &.lack {
-    outline: 1px dashed var(--danger);
-    outline-offset: -1px;
-    img {
-      opacity: 0.7;
-    }
+  span {
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
   }
 }
 .go {
@@ -238,11 +234,25 @@ app-anoint-stock {
   flex: none;
 }
 
-@container anoint-list (max-width: 760px) {
+@container anoint-list (max-width: 980px) {
   .go span {
     display: none;
   }
-  .rows li {
+  .rows > li {
     gap: 9px;
+  }
+  .recipe {
+    grid-template-columns: repeat(3, 4.9rem);
+    li {
+      position: relative;
+      flex-direction: column;
+      gap: 1px;
+      padding: 4px 3px;
+    }
+    i {
+      position: absolute;
+      top: 3px;
+      left: 6px;
+    }
   }
 }

@@ -1,5 +1,3 @@
-<app-anoint-stock class="card" />
-
 <section class="card list">
   @if (loading()) {
     <p class="wait-line">{{ 'anoints.loading' | t }}</p>
@@ -11,10 +9,7 @@
         <app-icon name="search" [size]="16" />
         <input type="search" [placeholder]="'anoints.searchPh' | t" [ngModel]="search()" (ngModelChange)="setSearch($event)" />
       </label>
-      <div class="seg2" role="group">
-        <button [class.on]="scope() === 'can'" [attr.aria-pressed]="scope() === 'can'" (click)="setScope('can')">{{ 'anoints.scope.can' | t }} <i>{{ canCount() }}</i></button>
-        <button [class.on]="scope() === 'all'" [attr.aria-pressed]="scope() === 'all'" (click)="setScope('all')">{{ 'anoints.scope.all' | t }} <i>{{ matched().length }}</i></button>
-      </div>
+      <span class="count">{{ 'anoints.count' | t: { n: results().length } }}</span>
       <app-select [compact]="true" [sort]="false" [label]="'anoints.sort' | t" [options]="sortOptions()" [value]="sortDesc() ? 'desc' : 'asc'" (valueChange)="setSort($event === 'desc')" />
     </div>
 
@@ -40,50 +35,45 @@
       }
     </div>
 
-    @if (preview()) {
-      <p class="note">{{ 'anoints.preview' | t }}</p>
-    }
+    <p class="note"><app-icon name="info" [size]="16" /> {{ 'anoints.order' | t }}</p>
     @if (namesPt()) {
       <p class="note">{{ 'anoints.namesEnglish' | t }}</p>
     }
 
     @if (!results().length) {
-      <p class="empty">{{ emptyKey() | t }}</p>
+      <p class="empty">{{ 'anoints.noMatch' | t }}</p>
     } @else {
       <ul class="rows" #rows>
-        @for (r of visible(); track r.anoint.id) {
+        @for (a of visible(); track a.id) {
           <li>
             <span class="pic">
-              @if (picture(r); as src) {
+              @if (picture(a); as src) {
                 <img [src]="src" alt="" loading="lazy" (error)="noPicture(src)" />
               } @else {
                 <app-icon name="drop" [size]="22" />
               }
             </span>
             <div class="body">
-              <b>{{ r.anoint.name }}</b>
-              @for (s of r.anoint.stats; track $index) {
+              <b>{{ a.name }}</b>
+              @for (s of a.stats; track $index) {
                 <span>{{ s }}</span>
               }
             </div>
-            @if (status(r); as st) {
-              <span class="tag" [class]="st.kind">{{ st.text }}</span>
-            }
-            <span class="recipe">
-              @for (e of r.anoint.recipe; track $index) {
-                <span class="part" [class.lack]="total() && r.lack[$index]" [title]="partTitle(r, $index)">
+            <ol class="recipe">
+              @for (e of a.recipe; track $index) {
+                <li [title]="emotionName(e)">
+                  <i>{{ $index + 1 }}</i>
                   @if (emotionIcon(e)) {
-                    <img [src]="emotionIcon(e)" [alt]="partTitle(r, $index)" width="32" height="32" loading="lazy" />
-                  } @else {
-                    {{ emotionName(e) }}
+                    <img [src]="emotionIcon(e)" alt="" width="32" height="32" loading="lazy" />
                   }
-                </span>
+                  <span>{{ emotionShort(e) }}</span>
+                </li>
               }
-            </span>
-            <button class="btn small go" (click)="searchInGame(r)" [title]="'anoints.clickTitle' | t" [attr.aria-label]="('anoints.search' | t) + ': ' + r.anoint.name">
+            </ol>
+            <button class="btn small go" (click)="searchInGame(a)" [title]="'anoints.clickTitle' | t" [attr.aria-label]="('anoints.search' | t) + ': ' + a.name">
               <app-icon name="search" [size]="15" /> <span>{{ 'anoints.search' | t }}</span>
             </button>
-            <button class="icon-btn" (click)="hide(r.anoint.id, $event)" [title]="'anoints.hide' | t" [attr.aria-label]="('anoints.hide' | t) + ': ' + r.anoint.name">
+            <button class="icon-btn" (click)="hide(a.id, $event)" [title]="'anoints.hide' | t" [attr.aria-label]="('anoints.hide' | t) + ': ' + a.name">
               <app-icon name="eyeOff" [size]="16" />
             </button>
           </li>

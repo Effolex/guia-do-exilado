@@ -40,5 +40,8 @@
     <app-maps-regex-box />
   </div>
 
+  @if (leftOut(); as n) {
+    <p class="left" role="status">{{ (n === 1 ? 'rxb.leftOne' : 'rxb.leftMany') | t: { n } }}</p>
+  }
   <footer class="pf"><app-maps-actions class="acts" /></footer>
 </aside>

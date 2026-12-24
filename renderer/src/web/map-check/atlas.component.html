@@ -28,7 +28,7 @@
             <button class="pick" (click)="pick(r.map.id)" [attr.aria-pressed]="open()?.id === r.map.id">
               <img [src]="icon(r.topLevel)" alt="" loading="lazy" />
               <span class="txt">
-                <span class="nm">{{ r.map.name }}</span>
+                <span class="nm">{{ name(r.map) }}</span>
                 <span class="sub">{{ times(r.count) }}@if (tracker.current()?.id === r.map.id) { · <span class="here">{{ 'atlas.here' | t }}</span>}</span>
               </span>
               <span class="v">{{ clock(r.avg) }}</span>
@@ -42,7 +42,7 @@
               <button class="pick" (click)="pick(m.id)" [attr.aria-pressed]="open()?.id === m.id">
                 <span class="noimg"><app-icon name="map" [size]="18" /></span>
                 <span class="txt">
-                  <span class="nm">{{ m.name }}</span>
+                  <span class="nm">{{ name(m) }}</span>
                   <span class="sub">
                     @if (tracker.current()?.id === m.id) {
                       <span class="here">{{ 'atlas.here' | t }}</span>
@@ -69,7 +69,7 @@
   <div class="right">
     <section class="box hero">
       <div class="bx-h">
-        <h3 [title]="'atlas.note' | t">{{ open()?.name ?? ('atlas.title' | t) }}</h3>
+        <h3 [title]="'atlas.note' | t">@if (open(); as m) { {{ name(m) }} } @else { {{ 'atlas.title' | t }} }</h3>
         <span class="notes">
           @if (open(); as m) {
             <span class="boss"><app-icon name="skull" [size]="15" /> {{ boss(m) }}</span>
@@ -172,7 +172,7 @@
               <tbody>
                 @for (r of mapTable(); track r.map.id) {
                   <tr class="go-map" (click)="openRow(r.map.id)">
-                    <td class="it"><img [src]="icon(r.topLevel)" alt="" loading="lazy" /><button class="open-map">{{ r.map.name }}</button></td>
+                    <td class="it"><img [src]="icon(r.topLevel)" alt="" loading="lazy" /><button class="open-map">{{ name(r.map) }}</button></td>
                     <td class="tab">{{ boss(r.map) }}</td>
                     <td class="n">
                       @if (r.deathRuns) {

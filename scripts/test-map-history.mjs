@@ -131,5 +131,34 @@ test('dia e hora no idioma do app', () => {
   assert.equal(h.dayLabel(i18n('pt-BR'), Date.now()), 'hist.today');
 });
 
+const { mergeMaps, readWorldMaps } = await import('../dataParser/import-atlas-maps.mjs');
+const { maps: ATLAS, skipped: SKIPPED } = JSON.parse(fs.readFileSync('renderer/public/data/atlas-maps.json', 'utf8'));
+
+test('áreas com o mesmo nome são um mapa só, com o id que já estava salvo', () => {
+  const lua = (id, name, isMap = true) => `\nworldAreas["${id}"] = {\n\tname = "${name}",\n\tbaseName = "${name}",\n\tisMap = ${isMap},\n}`;
+  const world = readWorldMaps([lua('MapMarooned', 'Sandspit'), lua('MapSandspit', 'Sandspit'), lua('MapSandspit_NoBoss', 'Sandspit'), lua('MapDocks', 'Docks'), lua('MapHideoutX', 'X'), lua('Map_HildaCampsite', 'Y'), lua('G1_1', 'Z', false)].join(''));
+  assert.deepEqual(mergeMaps(world, [{ id: 'sandspit', name: 'Sandspit', boss: 'b' }, { id: 'old', name: 'Old', boss: null }], { docks: 'd' }), [
+    { id: 'docks', name: 'Docks', boss: 'd' },
+    { id: 'old', name: 'Old', boss: null },
+    { id: 'sandspit', name: 'Sandspit', boss: 'b', aliases: ['marooned'] },
+  ]);
+});
+
+test('lista de mapas sem id nem nome repetido, com os da 1.0', () => {
+  const ids = ATLAS.flatMap((m) => [m.id, ...(m.aliases ?? [])]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(new Set(ATLAS.map((m) => m.name)).size, ATLAS.length);
+  for (const id of ['ashlands', 'docks', 'spring_', 'uberboss_ironcitadel']) assert.ok(ids.includes(id), id);
+});
+
+// Against the installed PoB2: a new league brings maps the app would silently leave out.
+const areasFile = path.join(process.env.APPDATA ?? '', 'Path of Building Community (PoE2)', 'Data', 'WorldAreas.lua');
+if (fs.existsSync(areasFile)) {
+  test('todo mapa do PoB2 está na lista (rodar dataParser/import-atlas-maps.mjs)', () => {
+    const ids = new Set([...SKIPPED, ...ATLAS.flatMap((m) => [m.id, ...(m.aliases ?? [])])]);
+    assert.deepEqual(readWorldMaps(fs.readFileSync(areasFile, 'utf8')).filter((a) => !ids.has(a.id)).map((a) => a.id), []);
+  });
+}
+
 console.log(errors ? `${errors} erro(s) em ${checked} verificações` : `OK: ${checked} verificações do Histórico de mapas e das Sessões`);
 process.exit(errors ? 1 : 0);

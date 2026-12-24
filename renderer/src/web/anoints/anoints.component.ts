@@ -11,7 +11,7 @@ import { SelectComponent, type SelectOption } from '../ui/select.component';
 import {
   EMOTION_ITEMS,
   type AnointData,
-  type AnointResult,
+  type AnointList,
   type WordPicks,
   anointSearch,
   buildDictionary,
@@ -19,23 +19,19 @@ import {
   keywordFilter,
   matchesKeywords,
   matchesText,
-  normalizeStock,
+  newestList,
   passiveImage,
-  rankAnoints,
-  stockTotal,
+  shortEmotion,
+  sortAnoints,
 } from './anoint-logic';
-import { ANOINT_SAMPLES } from './anoint-samples';
-import { AnointStockComponent } from './anoint-stock.component';
 import { AnointWordsComponent } from './anoint-words.component';
-
-type Scope = 'can' | 'all';
 
 const PAGE = 40;
 const TOAST_MS = 2600;
 
 @Component({
   selector: 'app-anoints',
-  imports: [FormsModule, TPipe, IconComponent, SelectComponent, AnointStockComponent, AnointWordsComponent],
+  imports: [FormsModule, TPipe, IconComponent, SelectComponent, AnointWordsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './anoints.component.html',
   styleUrl: './anoints.component.scss',
@@ -49,12 +45,8 @@ export class AnointsComponent {
 
   protected readonly loading = signal(true);
   protected readonly error = signal('');
-  protected readonly preview = signal(false);
   private readonly recipes = signal<readonly AnointData[]>([]);
 
-  private readonly stock = computed(() => normalizeStock(this.cfg.config().anoints?.stock));
-  protected readonly total = computed(() => stockTotal(this.stock()));
-  private readonly reforge = computed(() => this.cfg.config().anoints?.reforge === true);
   protected readonly sortDesc = computed(() => this.cfg.config().anoints?.sortDesc === true);
   protected readonly namesPt = computed(() => this.data.namesMode() === 'pt');
   protected readonly sortOptions = computed<SelectOption[]>(() => [
@@ -68,27 +60,20 @@ export class AnointsComponent {
   protected readonly hidden = signal<ReadonlySet<number>>(new Set());
   protected readonly shown = signal(PAGE);
   protected readonly toast = signal('');
-  private readonly pickedScope = signal<Scope | null>(null);
   private readonly brokenPictures = signal<ReadonlySet<string>>(new Set());
   private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly dictionary = computed(() => buildDictionary(this.recipes()));
-  private readonly ranked = computed(() => rankAnoints(this.recipes(), this.stock(), this.reforge(), this.sortDesc()));
-  private readonly anyPayable = computed(() => this.ranked().some((r) => r.ok));
-  // Until the player picks, the list opens on what there is to show.
-  protected readonly scope = computed<Scope>(() => this.pickedScope() ?? (this.anyPayable() ? 'can' : 'all'));
+  private readonly sorted = computed(() => sortAnoints(this.recipes(), this.sortDesc()));
   private readonly filter = computed(() => keywordFilter(this.picks().want, this.picks().avoid, this.needAll()));
 
-  protected readonly matched = computed(() => {
+  protected readonly results = computed(() => {
     const f = this.filter();
     const q = this.search();
     const hide = this.hidden();
-    return this.ranked().filter((r) => !hide.has(r.anoint.id) && matchesKeywords(r.anoint.stats, f) && matchesText(r.anoint.name, r.anoint.stats, q));
+    return this.sorted().filter((a) => !hide.has(a.id) && matchesKeywords(a.stats, f) && matchesText(a.name, a.stats, q));
   });
-  private readonly payable = computed(() => this.matched().filter((r) => r.ok));
-  protected readonly canCount = computed(() => this.payable().length);
-  protected readonly results = computed(() => (this.scope() === 'can' ? this.payable() : this.matched()));
   protected readonly visible = computed(() => this.results().slice(0, this.shown()));
 
   // Text search and "any" do not change the words.
@@ -96,17 +81,10 @@ export class AnointsComponent {
     const f = this.filter();
     const base = { ...f, any: [] };
     const hide = this.hidden();
-    const onlyPayable = this.scope() === 'can';
-    const stats = this.ranked()
-      .filter((r) => (r.ok || !onlyPayable) && !hide.has(r.anoint.id) && matchesKeywords(r.anoint.stats, base))
-      .map((r) => r.anoint.stats);
+    const stats = this.sorted()
+      .filter((a) => !hide.has(a.id) && matchesKeywords(a.stats, base))
+      .map((a) => a.stats);
     return keywordChips(stats, this.dictionary(), f);
-  });
-
-  protected readonly emptyKey = computed(() => {
-    if (this.scope() === 'all' || this.anyPayable()) return 'anoints.noMatch';
-    if (!this.total()) return 'anoints.noStock';
-    return this.reforge() ? 'anoints.noneAffordable' : 'anoints.noneTryReforge';
   });
 
   constructor() {
@@ -119,18 +97,14 @@ export class AnointsComponent {
   }
 
   private async loadRecipes(): Promise<void> {
-    this.loading.set(true);
     try {
-      const res = await this.pob.anointRecipes();
-      if (res.ok && res.data) {
-        this.recipes.set(res.data.recipes);
-        this.error.set('');
-      } else if ((res as { code?: string }).code === 'APP_ONLY') {
-        this.recipes.set(ANOINT_SAMPLES);
-        this.preview.set(true);
-      } else this.error.set(this.pob.pob2ErrorText(res as { code?: string }));
+      const own: AnointList = await fetch('data/instills.json').then((r) => r.json());
+      this.recipes.set(own.recipes);
+      this.loading.set(false);
+      const pob = await this.pob.anointRecipes().catch(() => null);
+      this.recipes.set(newestList(own, pob?.ok ? pob.data : null).recipes);
     } catch {
-      this.error.set(this.i18n.t('pob2.readFailed'));
+      this.error.set(this.i18n.t('anoints.loadFailed'));
     } finally {
       this.loading.set(false);
     }
@@ -144,34 +118,17 @@ export class AnointsComponent {
     return this.icons.get(EMOTION_ITEMS[e] ?? e);
   }
 
-  protected picture(r: AnointResult): string {
-    const src = passiveImage(r.anoint.icon);
+  protected emotionShort(e: string): string {
+    return shortEmotion(this.emotionName(e));
+  }
+
+  protected picture(a: AnointData): string {
+    const src = passiveImage(a.icon);
     return this.brokenPictures().has(src) ? '' : src;
   }
 
   protected noPicture(src: string): void {
     this.brokenPictures.set(new Set([...this.brokenPictures(), src]));
-  }
-
-  protected partTitle(r: AnointResult, i: number): string {
-    const name = this.emotionName(r.anoint.recipe[i]);
-    return this.total() && r.lack[i] ? this.i18n.t('anoints.lackOf', { name }) : name;
-  }
-
-  // Nothing counted yet: every part would be missing, so the row says nothing.
-  protected status(r: AnointResult): { kind: string; text: string } | null {
-    if (!this.total()) return null;
-    if (!r.ok) {
-      const n = r.lack.filter(Boolean).length;
-      return { kind: 'missing', text: this.i18n.t(n === 1 ? 'anoints.lackOne' : 'anoints.lackMany', { n }) };
-    }
-    if (r.reforges) return { kind: 'reforge', text: this.i18n.t(r.reforges === 1 ? 'anoints.reforgeOne' : 'anoints.reforgeMany', { n: r.reforges }) };
-    return this.scope() === 'all' ? { kind: 'have', text: this.i18n.t('anoints.haveAll') } : null;
-  }
-
-  protected setScope(scope: Scope): void {
-    this.pickedScope.set(scope);
-    this.restart();
   }
 
   protected setSort(desc: boolean): void {
@@ -216,11 +173,11 @@ export class AnointsComponent {
     this.shown.set(this.shown() + PAGE);
   }
 
-  protected async searchInGame(r: AnointResult): Promise<void> {
-    const text = anointSearch(r.anoint.name);
+  protected async searchInGame(a: AnointData): Promise<void> {
+    const text = anointSearch(a.name);
     if (!text) return;
     const res = await bridge.anoints.searchInGame(text);
-    if (res.ok) return this.say(this.i18n.t('anoints.pasted', { name: r.anoint.name }));
+    if (res.ok) return this.say(this.i18n.t('anoints.pasted', { name: a.name }));
     if (res.reason === 'busy') return;
     if (res.reason === 'no-game') return this.say(this.i18n.t('anoints.noGame'));
     this.say(this.i18n.t(res.reason === 'app-only' ? 'pob2.appOnly' : 'anoints.searchFailed'));

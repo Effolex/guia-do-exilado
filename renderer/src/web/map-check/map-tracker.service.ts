@@ -5,6 +5,8 @@ export interface AtlasMap {
   id: string;
   name: string;
   boss: string | null;
+  // Other area ids of the same map.
+  aliases?: string[];
 }
 
 export interface MapRun {
@@ -38,7 +40,7 @@ export class MapTrackerService {
   private log = inject(LogWatcherService);
 
   readonly maps = signal<AtlasMap[]>([]);
-  private readonly byId = computed(() => new Map(this.maps().map((m) => [m.id, m])));
+  private readonly byId = computed(() => new Map(this.maps().flatMap((m) => [m.id, ...(m.aliases ?? [])].map((id) => [id, m] as const))));
 
   readonly runs = signal<MapRun[]>(this.load());
   readonly current = signal<AtlasMap | null>(null);
@@ -48,7 +50,11 @@ export class MapTrackerService {
   constructor() {
     void fetch('data/atlas-maps.json')
       .then((r) => r.json())
-      .then((d: { maps: AtlasMap[] }) => this.maps.set(d.maps))
+      .then((d: { maps: AtlasMap[] }) => {
+        this.maps.set(d.maps);
+        // Runs saved under an id that is now another name of the same map.
+        this.runs.update((l) => l.map((r) => ({ ...r, mapId: this.byId().get(r.mapId)?.id ?? r.mapId })));
+      })
       .catch(() => undefined);
 
     effect(() => {

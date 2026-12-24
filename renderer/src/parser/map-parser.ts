@@ -101,18 +101,19 @@ export function parseMap(
     const flipped = lines.map(flippedNorm);
     const at = (part: string) => norms.findIndex((n, i) => lineMatches(n, part) || (!!flipped[i] && lineMatches(flipped[i], part)));
     // The definition that explains the most lines wins: "Area contains # additional Abysses" alone is 302, but it is also the last line of 304.
-    let best: { def: MapModDef; idx: number[] } | null = null;
+    let best: { def: MapModDef; pat: string[]; idx: number[] } | null = null;
     for (const def of defs) {
-      for (const pat of def.patterns) {
+      // A Portuguese line the trade site does not know arrives untranslated.
+      for (const pat of [...def.patterns, ...(def.ptPatterns ?? [])]) {
         if (best && pat.length <= best.idx.length) continue;
         const idx = pat.map(at);
         if (idx.some((i) => i < 0)) continue;
-        best = { def, idx };
+        best = { def, pat, idx };
       }
     }
     if (best) {
-      const { def, idx } = best;
-      const value = idx.map((i) => numbers(lines[i])[0] ?? '').filter(Boolean).join('/');
+      const { def, pat, idx } = best;
+      const value = idx.flatMap((i, k) => numbers(lines[i]).slice(0, Math.max(1, pat[k].split('#').length - 1))).join('/');
       if (!info.ids.includes(def.id)) info.ids.push(def.id);
       if (!hidden(def.id)) {
         const prev = found.get(def.id);

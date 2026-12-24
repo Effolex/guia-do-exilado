@@ -396,7 +396,7 @@ const electron = {
 const ipc = requireMain('app/ipc.cjs', {
   electron,
   real: ['app/shared.cjs', 'app/lang.cjs', 'app/security.cjs'],
-  stubs: { 'windowing/overlays.cjs': { overlayWindows: () => [] }, 'anoints/anoints-ipc.cjs': { staleStock: () => false } },
+  stubs: { 'windowing/overlays.cjs': { overlayWindows: () => [] } },
   calls,
 });
 const shared = require('../main/src/app/shared.cjs');

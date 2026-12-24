@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { DEAD, activeFilter, capital, clock, dayLabel, filterRuns, finishedRuns, hourLabel, lastVsAvg, levelChips, mapRows, runChart, runStats, waystoneIcon } from './history-view';
@@ -18,6 +19,7 @@ export class AtlasComponent {
   private i18n = inject(I18n);
   private injector = inject(Injector);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private data = inject(DataService);
   protected readonly tracker = inject(MapTrackerService);
 
   protected readonly query = signal('');
@@ -96,6 +98,10 @@ export class AtlasComponent {
     return n === 1 ? this.i18n.t('atlas.times.one') : this.i18n.t('atlas.times', { n });
   }
 
+  protected name(m: AtlasMap): string {
+    return this.data.gameName(m.name, 'areas');
+  }
+
   protected boss(m: AtlasMap): string {
     return m.boss ? bossLabel(m.boss) : this.i18n.t('atlas.noBoss');
   }
@@ -127,7 +133,7 @@ export class AtlasComponent {
 
   private matches(m: AtlasMap): boolean {
     const q = this.query().trim().toLowerCase();
-    return !q || m.name.toLowerCase().includes(q) || (m.boss ?? '').toLowerCase().includes(q);
+    return !q || m.name.toLowerCase().includes(q) || this.name(m).toLowerCase().includes(q) || (m.boss ?? '').toLowerCase().includes(q);
   }
 
   private toTop(): void {

@@ -120,7 +120,7 @@ export class MyCharacterComponent {
     const gems = d.missingSkills.length + d.missingSupports.reduce((n, s) => n + s.supports.length, 0);
     const skills = [...d.missingSkills, ...d.missingSupports.map((s) => s.skill)];
     const rows: DiffRow[] = [
-      { id: 'gems', label: 'character.diff.gems', count: gems, bad: true, icon: 'gem', img: skills.map((s) => this.gems.icon(s)).find(Boolean), names: skills.join(', ') },
+      { id: 'gems', label: 'character.diff.gems', count: gems, bad: true, icon: 'gem', img: skills.map((s) => this.gems.icon(s)).find(Boolean), names: this.gemNames(skills) },
     ];
     if (d.hasTree) {
       rows.push(
@@ -153,5 +153,9 @@ export class MyCharacterComponent {
   protected async remove(): Promise<void> {
     this.confirmRemove.set(false);
     await this.pob.clearCharacter();
+  }
+
+  protected gemNames(names: readonly string[]): string {
+    return names.map((n) => this.gems.name(n)).join(', ');
   }
 }

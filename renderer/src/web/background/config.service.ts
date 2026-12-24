@@ -26,7 +26,7 @@ const DEFAULT_CONFIG: AppConfig = {
   layouts: { enabled: true, pos: null, pinned: false },
   // New sections and keys need no migration: merge() fills them in.
   // --- slot: anoints ---
-  anoints: { stock: {}, reforge: false, sortDesc: false },
+  anoints: { sortDesc: false },
 
   // --- slot: gems ---
   gems: { enabled: true, pos: null, pinned: false },
