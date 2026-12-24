@@ -32,10 +32,10 @@ const withLoadouts = (names, version) => {
     .replace(items, each(items))
     .replace(config, each(config));
 };
-const newest = fs
+const [newest, older] = fs
   .readdirSync(path.join(pobPath, 'TreeData'))
   .filter((v) => /^\d+_\d+$/.test(v))
-  .sort((a, b) => Number(b.split('_')[0]) - Number(a.split('_')[0]) || Number(b.split('_')[1]) - Number(a.split('_')[1]))[0];
+  .sort((a, b) => Number(b.split('_')[0]) - Number(a.split('_')[0]) || Number(b.split('_')[1]) - Number(a.split('_')[1]));
 
 const worker = new PobWorker(dir, () => {});
 let failed = false;
@@ -74,6 +74,15 @@ try {
     fs.writeFileSync(buildPath, withLoadouts(['Mapa', 'Chefe'], version).replace(/(<ItemSet [^>]*title=")Chefe"/, '$1Boss"'));
     const half = await worker.loadBuild({ pobPath, buildPath, context: 'MAP', itemSet: '', treeSet: '', loadout: 'Chefe' });
     assert.equal(half.code, 'LOADOUT_NOT_FOUND', 'conjunto pela metade avisa, em vez de misturar');
+  }
+  // PoB2 names the loadout of an older tree "[0_5] Mapa"; the sets were given that name by hand.
+  const prefixed = path.join(dir, 'prefixed.xml');
+  fs.writeFileSync(prefixed, withLoadouts(['Mapa', 'Chefe'], older).replace(/(<(?:ItemSet|ConfigSet) [^>]*title=")/g, `$1[${older}] `));
+  for (const [loadout, active, i] of [['Chefe', 'Chefe', 2], ['Mapa', 'Mapa', 1]]) {
+    const r = await worker.loadBuild({ pobPath, buildPath: prefixed, context: 'MAP', itemSet: '', treeSet: '', loadout });
+    assert.ok(r.ok, `"[${older}] ${loadout}" abre: ${r.code}`);
+    const { loadouts, tree_sets, item_sets } = r.data.presets;
+    assert.deepEqual([loadouts.loadouts.map((l) => l.name), loadouts.active, tree_sets.active_index, Number(item_sets.active_id)], [['Mapa', 'Chefe'], active, i, i], `"[${older}] ${loadout}"`);
   }
   // The build as it is, with one of each: a tree of an older game version used to show up twice, as "Default" and "[0_5] Default".
   const plain = path.join(dir, 'plain.xml');

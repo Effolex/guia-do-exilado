@@ -914,7 +914,7 @@ local function tree_id_by_title(tree_tab, name)
 end
 
 -- Fallback for PoB2 builds without GetLoadoutByName/SetActiveLoadout; a loadout needs all its sets to resolve.
-function M.resolve_loadout_compat(build_mode, name)
+local function resolve_by_name(build_mode, name)
 	local native = type(build_mode.GetLoadoutByName) == "function" and type(build_mode.SetActiveLoadout) == "function"
 	if native then
 		-- PoB breaks on a "{2}" that none of its sets has any more.
@@ -985,6 +985,17 @@ function M.resolve_loadout_compat(build_mode, name)
 		skillSetId = skill_id,
 		configSetId = config_id,
 	}, native and "native" or "legacy"
+end
+
+function M.resolve_loadout_compat(build_mode, name)
+	local loadout, api = resolve_by_name(build_mode, name)
+	if loadout or api ~= "not_found" then return loadout, api end
+	-- The sets may carry the whole name PoB gives to a tree of an older game version ("[0_5] Mapa").
+	local tree_tab = build_mode.treeTab
+	local id = tree_id_by_title(tree_tab, name)
+	local full = id and type(tree_tab.GetSpecList) == "function" and tree_tab:GetSpecList()[id]
+	if not full or full == name then return nil, api end
+	return resolve_by_name(build_mode, full)
 end
 
 function M.activate_loadout_compat(build_mode, loadout, api)
