@@ -26,6 +26,22 @@ const craft = (slug) => {
   return [...d.mods, ...(d.desecrated ?? [])];
 };
 
+// A class without a Craft table (waystones, tablets) is not asked for: each request was a console error.
+{
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(url);
+    return { ok: true, json: async () => JSON.parse(fs.readFileSync(path.join(root, 'renderer/public', url), 'utf8')) };
+  };
+  const { classTiers, allClasses } = await import(web + 'item-check/mod-tiers-data.ts');
+  same([await classTiers('Waystones'), await classTiers('Overseer_Tablet')], [null, null], 'classe sem tabela');
+  same(asked, ['data/craft/index.json'], 'só o índice é pedido');
+  ok((await classTiers('Rings')) !== null, 'anel tem tabela');
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/craft/index.json'), 'utf8'));
+  same((await allClasses()).length, index.classes.length, 'todas as classes');
+  same(asked.length, index.classes.length + 1, 'cada arquivo uma vez');
+}
+
 // Keys: the game line and the Craft line meet.
 same(mt.lineKey('+92 to maximum Life'), mt.lineKey('+(80—99) to maximum Life'), 'chave igual para valor e faixa');
 same(mt.lineKey('Adds 1 to 5 Lightning damage to Attacks'), mt.lineKey('Adds (1—2) to (4—6) Lightning damage to Attacks'), 'chave com dois números');

@@ -6,6 +6,7 @@ import { I18n } from '../../i18n/i18n';
 import { PriceDataService } from './price-data.service';
 import { buildExchangeQuery, exchangeMinimum, exchangeSiteUrl } from './pathofexile-bulk';
 import { buildSearchQuery, searchSiteUrl, statIds } from './pathofexile-trade';
+import { siteErrorKey } from './site-error';
 import { type Listing, type PricePlan } from '../filters/interfaces';
 import type { BulkRow, ExchangeResult, FetchedItem, ListingRow, NinjaRef } from './price.models';
 import { DIV_FROM, PAGE_SIZE, fullDate, groupListings, needMorePages, normalizedPrice, sellerStatus, timeAgo, toListingRows } from './listing-rows';
@@ -259,8 +260,10 @@ export class PriceService {
     return r.toLocaleString(this.i18n.lang() === 'en' ? 'en-US' : 'pt-BR');
   }
 
-  private fail(r: { error: string; retry?: number; code?: string }): void {
-    this.error.set(r.error);
+  // The site's own text stays in debug.log (written by the main process).
+  private fail(r: { error: string; retry?: number; status?: number; code?: string }): void {
+    const key = siteErrorKey(r);
+    this.error.set(key ? this.i18n.t(key) : r.error);
     this.retry.set(r.retry ?? 0);
     this.errorCode.set(r.code ?? '');
   }

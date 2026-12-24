@@ -41,7 +41,7 @@ export class ItemTilesComponent {
       { id: 'wiki', icon: 'book', label: this.i18n.t('item.tile.wiki'), enabled: !!main },
       { id: 'db', icon: 'database', label: 'PoE2DB', enabled: !!main },
       { id: 'mods', icon: 'scroll', label: this.i18n.t('item.tile.mods'), enabled: !!modsPage },
-      { id: 'sim', icon: 'sliders', label: this.i18n.t('item.tile.simulator'), enabled: ['Normal', 'Magic', 'Rare'].includes(it.rarity) },
+      ...(this.state.simulable() ? [{ id: 'sim', icon: 'sliders', label: this.i18n.t('item.tile.simulator'), enabled: true }] : []),
       { id: 'craft', icon: 'hammer', label: 'Craft of Exile', enabled: true },
     ];
     if (this.cfg.config().pob?.enabled) list.push({ id: 'upgrade', icon: 'search', label: this.i18n.t('item.tile.upgrade'), enabled: true });

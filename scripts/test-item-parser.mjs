@@ -112,6 +112,11 @@ test('Arco: propriedades sem "(augmented)", runas, fraturado, profanado e criado
   assert.equal(it.mods[8].tier, undefined);
 });
 
+test('mod criado e depois fraturado ("Fractured Crafted"): vale a fratura, como no site', () => {
+  const it = parseItem(['Item Class: Boots', 'Rarity: Rare', 'Test Boots', 'Mail Sabatons', '--------', 'Item Level: 82', '--------', '{ Fractured Crafted Suffix Modifier "of the Polar Bear" (Tier: 3) — Elemental, Cold, Resistance }', '+31(31-35)% to Cold Resistance (fractured)'].join('\n'));
+  assert.deepEqual([it.mods[0].kind, it.mods[0].origin, it.mods[0].tier], ['suffix', 'fractured', 3]);
+});
+
 test('Pillar: corrompido, melhoria de corrupção, "Requires: 9 Dexterity" e nota ignorada', () => {
   const it = parseItem(byName('items/pillar-of-the-caged-god.txt'));
   assert.deepEqual([it.corrupted, it.twiceCorrupted, it.levelReq], [true, false, undefined]);
@@ -446,7 +451,12 @@ if (!translate) {
       const it = parseItem(translate(f));
       assert.equal(modTexts(it)[0][0], 'Adds Ritual Altars to a Map', n);
     }
-    assert.ok(modTexts(parseItem(translate(byName('itens-pt-21-12#6')))).flat().includes('32% increased Gold found in Map (Gold Piles)'));
+    assert.ok(modTexts(parseItem(translate(byName('itens-pt-21-12#6')))).flat().includes('32% increased Gold found in Map'));
+  });
+
+  test('tábua rara cheia: 2 prefixos e 2 sufixos no máximo', () => {
+    const it = parseItem(translate(byName('itens-pt-21-12#6')));
+    assert.deepEqual([it.itemClass, it.rarity, it.maxAffixes], ['Tablet', 'Rare', 2]);
   });
 
   test('único PT com "Você não pode usar este item": nome e base traduzidos', () => {
@@ -457,7 +467,7 @@ if (!translate) {
   test('Pragmatismo PT: "+3 espaços de patuá" traduzido', () => {
     const f = byName('itens-pt-21-12#10');
     assert.equal(untranslatedMods(f, translate(f)), 0);
-    assert.ok(modTexts(parseItem(translate(f))).flat().includes('+3 Charm Slot (Global)'));
+    assert.ok(modTexts(parseItem(translate(f))).flat().includes('+3 Charm Slots'));
   });
 
   test('mágicos PT: base da lista do trade ("Espada Longa Ornada") e moeda de Prospero ("Moeda" → Coin)', () => {

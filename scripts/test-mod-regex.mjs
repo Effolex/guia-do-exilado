@@ -268,6 +268,25 @@ for (const id of ['rings', 'foci', 'crossbows']) {
   checked++;
   if (!singular.test('Ritual Altars in Map allow rerolling Favours an additional time')) fail(`tábua singular: "${singular.source}"`);
 }
+// With 1 the game writes the singular, and a unique tablet shows its story text.
+{
+  const tokens = modTokens(load('tablet'), 'pt');
+  const rx = (key) => new RegExp(tokens.term(key), 'i');
+  const cases = [
+    ['Map has #% increased chance to contain Shrines', ['Mapa tem uma chance de conter altares aumentada em 40%'], ['Mapa tem 1 modificador aleatório adicional']],
+    ['Map has # additional random Modifiers', ['Mapa tem 1 modificador aleatório adicional'], []],
+    ['Expeditions contain # Vaal Relics in Map', ['Expedições contêm 1 Relíquia Vaal no mapa', 'Expedições contêm 2 Relíquias Vaal no mapa'], []],
+    ['Expeditions contain # buried Strongboxes in Map', ['Expedições contêm 1 caixa-forte enterrada no mapa', 'Expedições contêm 2 caixas-forte enterradas no mapa'], []],
+    ['Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute', [], ['Uma instrução simples que purificará uma região inteira,']],
+    ['Map Bosses grant #% increased Experience', [], ['este mundo, moldá-lo como bem entendessem. Meu povo tinha a mesma ambição..."']],
+    ['Wombgifts have #% chance to drop one Level higher in Map', [], ['O poço sempre esteve lá.']],
+    ['Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised', ['Fendas Instáveis no mapa geram 1 monstro raro adicional quando estabilizadas'], ['Por um breve e glorioso período, os Precursores puderam']],
+  ];
+  for (const [key, finds, misses] of cases) {
+    for (const l of finds) if ((checked++, !rx(key).test(l))) fail(`tábua pt: "${rx(key).source}" não acha "${l}"`);
+    for (const l of misses) if ((checked++, rx(key).test(l))) fail(`tábua pt: "${rx(key).source}" acende "${l}"`);
+  }
+}
 // Portuguese wordings not confirmed in game: the token must find both.
 {
   const tokens = modTokens(load('relic'), 'pt');

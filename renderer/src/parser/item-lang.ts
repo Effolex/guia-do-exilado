@@ -1,4 +1,5 @@
 // Translates item text copied on a Portuguese client into the English format the parsers read; untranslatable lines stay as they came.
+import { PT_WORDINGS, type Wording } from './stat-wordings-pt';
 
 export interface PtDicts {
   statPtToEn: StatMap;
@@ -51,7 +52,11 @@ export function statKey(text: string): string {
     .toLowerCase();
 }
 
-export function buildStatMap(ptStats: { entries: { id: string; text: string }[] }[], enStats: { entries: { id: string; text: string }[] }[]): StatMap {
+export function buildStatMap(
+  ptStats: { entries: { id: string; text: string }[] }[],
+  enStats: { entries: { id: string; text: string }[] }[],
+  wordings: readonly Wording[] = PT_WORDINGS,
+): StatMap {
   const enById = new Map<string, string>();
   for (const g of enStats) for (const e of g.entries) enById.set(e.id, e.text);
   const out: StatMap = new Map();
@@ -61,6 +66,7 @@ export function buildStatMap(ptStats: { entries: { id: string; text: string }[] 
     if (!list.some((c) => c.pt === pt && c.en === en)) list.push({ pt, en });
     out.set(k, list);
   };
+  for (const [pt, en] of wordings) add(pt, en);
   // The site adds a note the item does not show ("(Pilhas de ouro)", "(Global)").
   const note = / \((?!local\))[^#()]+\)$/i;
   const noted = new Map<string, { pt: string; en: string }[]>();
@@ -320,7 +326,8 @@ function translateHeader(raw: string): string {
   return `{ ${origin ? origin + ' ' : ''}${kind}${name}${tier}${tags} }`;
 }
 
-const WEAPON_CLASS = /^Item Class: (Bows|Crossbows|Spears|Flails|Daggers|Claws|Quarterstaves|Talismans|(One|Two) Hand (Maces|Swords|Axes))$/;
+const WEAPON_CLASS = /^Item Class: (Bows|Crossbows|Spears|Flails|Daggers|Claws|Quarterstaves|Talismans|Traps|Quivers|(One|Two) Hand (Maces|Swords|Axes))$/;
+const leadingSign = (text: string): string => /^[ㅤ\s]*([+-])/.exec(text)?.[1] ?? '';
 const WEAPON_LEECH = /^Leeches #% of Physical Damage as /;
 
 function translateModLine(line: string, d: PtDicts, weapon = false): string {
@@ -345,13 +352,17 @@ function translateModLine(line: string, d: PtDicts, weapon = false): string {
   if (!found) return '';
   // The same Portuguese text is one mod on weapons and another on rings and gloves.
   const onWeapon = weapon ? found.filter((c) => WEAPON_LEECH.test(c.en)) : [];
-  const cands = onWeapon.length ? onWeapon : found;
+  // "+5%" and "-5%" are "more" and "less" in English: the text with the same sign goes first.
+  const sign = leadingSign(text);
+  const sameSign = (c: StatCand) => Number(!!sign && leadingSign(c.pt) === sign);
+  const cands = [...(onWeapon.length ? onWeapon : found)].sort((a, b) => sameSign(b) - sameSign(a));
   let filled = '';
   for (const c of cands) {
     const m = candRegex(c).exec(text.trim());
     if (!m) continue;
     // "-#" in Portuguese has an inverted meaning ("-7% de dano" = "7% less Damage"): the number goes in without the sign.
     const inverted = /-#/.test(c.pt);
+    if (sign === '+' && leadingSign(c.pt) === '-') continue;
     let i = 1;
     filled = c.en.replace(/\+?#/g, () => {
       const t = m[i++];

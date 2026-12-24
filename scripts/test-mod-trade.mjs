@@ -53,6 +53,15 @@ const sel = (p) => ({ ...emptySelection('rings'), ...p });
 const q = (p, ctx = {}) => buildModTradeQuery('tablet', sel(p), { data: tablet, stats, ...ctx });
 const inner = (p, ctx) => q(p, ctx).query.query;
 
+test('altar adicional: mínimo 2 só vai para o site no Supervisor', () => {
+  const key = 'Map contains # additional Shrines';
+  const min = (base) => {
+    const r = buildModTradeQuery('tablet', sel({ bases: [base], mods: { [key]: 2 } }), { data: tablet, stats: new Map([[key, [A]]]) });
+    return r.query.query.stats.flatMap((g) => g.filters).find((f) => f.id === A.id).value?.min;
+  };
+  assert.deepEqual([min('Overseer Tablet'), min('Ritual Tablet')], [2, undefined]);
+});
+
 test('mesmo id no quero e no não quero: o não quero sai; "pelo menos" conta ids distintos', () => {
   const shared = new Map([[k1, [A]], [k2, [A]], [k3, [B]]]);
   const r = buildModTradeQuery('tablet', sel({ mods: { [k1]: 0, [k3]: 0 }, avoid: [k2] }), { data: tablet, stats: shared });

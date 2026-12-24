@@ -2,13 +2,14 @@ import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { modifiersPage, parseItem } from '../../parser/item-parser';
 import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
+import { canSimulate } from '../craft/craft-import';
 import { I18n } from '../i18n/i18n';
 import { MapInfoService } from '../map-check/map-info.service';
 import { mapVerdict, statTiles } from '../map-check/map-verdict';
 import { ItemLangService } from './item-lang.service';
 import { copiedHead } from './item-text';
 import { tierView } from './item-tiers-view';
-import { classTiers, craftSlug } from './mod-tiers-data';
+import { classTiers, craftIndex, craftSlug } from './mod-tiers-data';
 
 @Injectable()
 export class ItemInfoState {
@@ -29,6 +30,12 @@ export class ItemInfoState {
     return it && this.cfg.config().itemInfo.tiers !== false ? craftSlug(modifiersPage(it)) : '';
   });
   private readonly index = resource({ params: () => this.slug() || undefined, loader: ({ params }) => classTiers(params) });
+
+  private readonly craftClasses = resource({ loader: () => craftIndex().then((ix) => ix?.classes ?? []) });
+  readonly simulable = computed(() => {
+    const it = this.item();
+    return !!it && canSimulate(it, this.craftClasses.value() ?? []);
+  });
 
   // Tier and roll of each modifier; null = nothing to show or turned off.
   readonly tierView = computed(() => {

@@ -187,7 +187,8 @@ export function checkQuery(label, q, simple, plan) {
   assert.equal(query.stats[0].type, 'and');
   const seen = [];
   for (const [i, group] of query.stats.entries()) {
-    assert.ok(['and', 'count'].includes(group.type), `${label}: grupo ${group.type}`);
+    assert.ok(['and', 'count', 'not'].includes(group.type), `${label}: grupo ${group.type}`);
+    if (group.type === 'not') assert.deepEqual([i > 0, group.filters.map((f) => f.id)], [true, ['implicit.stat_3663551379']], `${label}: grupo not`);
     if (group.type === 'count') {
       assert.ok(i > 0 && (!simple || twinSets.has(group.filters.map((f) => f.id).sort().join())), `${label}: grupo count na busca simples`);
       assert.deepEqual(group.value, { min: 1 });

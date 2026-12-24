@@ -1,6 +1,10 @@
 import { TRADE_SEARCH_BASE } from '../../background/trade-site';
 import { tradeSearchUrl } from '../../background/trade-link';
+import { CANNON_BASE } from '../filters/item-classes';
 import type { Listing, NumFilter, PricePlan, RarityOption, StatFilter } from '../filters/interfaces';
+
+// "Cannot load or fire Ammunition"
+const CANNON_STAT = 'implicit.stat_3663551379';
 
 const STATUS: Record<Listing, string> = { securable: 'securable', available: 'available', online: 'online', any: 'any' };
 
@@ -35,6 +39,7 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
     query['type'] = plan.baseType;
   } else if (plan.category) {
     set('type_filters', 'category', { option: plan.category });
+    if (plan.category === 'weapon.crossbow' && !plan.baseType?.includes(CANNON_BASE)) (query['stats'] as unknown[]).push({ type: 'not', filters: [{ id: CANNON_STAT, value: {}, disabled: false }] });
   }
   const range = (v: NumFilter, withMax = true): Record<string, number> => {
     const r: Record<string, number> = {};

@@ -11,8 +11,8 @@ export interface RegexBase {
 
 export interface RegexModData {
   bases: RegexBase[];
-  // dec: indexes of lines whose values can have decimals ("5.86%").
-  mods: { gen: number; en: string[]; pt: string[]; max: number; subs: string[]; dec?: number[]; alt?: { en: string; pt: string }[] }[];
+  // dec: indexes of lines whose values can have decimals ("5.86%"); caps: types where the modifier rolls lower than `max`.
+  mods: { gen: number; en: string[]; pt: string[]; max: number; subs: string[]; dec?: number[]; alt?: { en: string; pt: string }[]; caps?: Record<string, number> }[];
   extra: { en: string[]; pt: string[] };
   // Every base search must include it so it does not hit other items.
   word?: { en: string; pt: string };
@@ -34,6 +34,8 @@ export interface StatLine {
   dec: boolean;
   // Other wordings of the same stat (the singular: "an additional Abyss").
   alt: { en: string; pt: string }[];
+  // Highest value on each type.
+  maxBySub: Record<string, number>;
 }
 
 /** The game search works line by line, so hybrid modifiers become their individual lines. */
@@ -43,11 +45,13 @@ export function statLines(data: RegexModData): StatLine[] {
     m.en.forEach((en, i) => {
       const cur = out.get(en);
       const dec = !!m.dec?.includes(i);
+      const maxBySub = Object.fromEntries(m.subs.map((s) => [s, i === 0 ? Math.max(m.caps?.[s] ?? m.max, cur?.maxBySub[s] ?? 0) : 0]));
       if (!cur) {
-        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [] });
+        out.set(en, { key: en, en, pt: m.pt[i] ?? en, gen: m.gen, max: i === 0 ? m.max : 0, subs: [...m.subs], dec, alt: i === 0 ? (m.alt ?? []) : [], maxBySub });
         return;
       }
       cur.dec ||= dec;
+      if (i === 0) cur.maxBySub = { ...cur.maxBySub, ...maxBySub };
       if (i === 0) cur.max = Math.max(cur.max, m.max);
       cur.subs = cur.subs.length && m.subs.length ? [...new Set([...cur.subs, ...m.subs])] : [];
     });

@@ -7,7 +7,7 @@
 .est2 {
   display: grid;
   flex: none;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: 11px;
   align-items: center;
   margin: 0 0 8px;
@@ -20,8 +20,9 @@
 .est2 .eh {
   display: flex;
   grid-column: 2;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 8px;
   line-height: 17px;
   white-space: nowrap;
   font-size: 11px;

@@ -143,6 +143,16 @@ test('ao trocar o tipo, escolhas que não rolam nele são removidas (desejadas e
   assert.equal(pruneSelection(p, keys), p, 'sem mudança devolve o mesmo objeto');
 });
 
+test('altares e caixas-forte adicionais: mínimo 2 só vale no Supervisor', () => {
+  for (const key of ['Map contains # additional Shrines', 'Map contains # additional Strongboxes', 'Map contains # additional Essences']) {
+    const max = (bases) => possibleLines(tablet, sel({ bases })).find((l) => l.key === key).max;
+    assert.deepEqual([max([]), max(['Overseer Tablet']), max(['Ritual Tablet']), max(['Ritual Tablet', 'Overseer Tablet'])], [2, 2, 1, 2], key);
+    const text = (bases, min) => search(sel({ bases, mods: { [key]: min } })).text;
+    assert.equal(text(['Ritual Tablet'], 2), text(['Ritual Tablet'], 0));
+    assert.notEqual(text(['Overseer Tablet'], 2), text(['Overseer Tablet'], 0));
+  }
+});
+
 // Real items copied from the game (debug-itens.log), as the stash search sees them.
 const ABYSS_1_USE = 'Item Class: Tablet\nRarity: Unique\nUnforeseen Consequences\nAbyss Tablet\nItem Level: 80\nAdds Abysses to a Map\n1 use remaining\nMap contains 15 additional Abysses\nMap is overrun by the Abyssal';
 const RITUAL_10_USES = 'Item Class: Tablet\nRarity: Rare\nCelestial Challenge\nRitual Tablet\nItem Level: 81\nAdds Ritual Altars to a Map\n10 uses remaining\n5% increased Pack Size in Map\nMonsters have 10% increased Effectiveness\nRerolling Favours at Ritual Altars in Map costs 25% reduced Tribute\nDeferring Favours at Ritual Altars in Map costs 21% reduced Tribute';

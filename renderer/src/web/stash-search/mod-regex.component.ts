@@ -3,11 +3,12 @@ import { bridge } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import type { SavedString } from '../background/models';
+import { plainText } from '../background/plain-text';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent, SelectOption } from '../ui/select.component';
 import { CLASS_ICON } from './regex';
 import { RegexBase, StatLine, hasMin, modTokens, statLines } from './mod-regex';
-import { possibleLines, rarityOptions, selectionSearch, needsBothSides } from './mod-search';
+import { minOf, possibleLines, rarityOptions, selectionSearch, needsBothSides } from './mod-search';
 import { ModKind, ModRegexStore, ModSelection, emptySelection } from './mod-regex.store';
 import { ModTradeService } from './mod-trade.service';
 import { BASE_CLASSES, BASE_CLASS_IDS } from './base-classes';
@@ -101,9 +102,9 @@ export class ModRegexComponent {
   protected readonly hasAttrs = computed(() => this.kind() === 'base' && !!this.data()?.bases.some((b) => b.sub));
   protected readonly usedAttrs = computed(() => ATTRS.filter((a) => this.data()?.bases.some((b) => b.sub === a)));
   protected readonly baseList = computed(() => {
-    const q = this.baseQuery().trim().toLowerCase();
+    const q = plainText(this.baseQuery().trim());
     const attr = this.sel().attr;
-    return (this.data()?.bases ?? []).filter((b) => (!attr || b.sub === attr) && (!q || this.name(b).toLowerCase().includes(q)));
+    return (this.data()?.bases ?? []).filter((b) => (!attr || b.sub === attr) && (!q || plainText(this.name(b)).includes(q)));
   });
   private readonly chosenBases = computed(() => (this.data()?.bases ?? []).filter((b) => this.sel().bases.includes(b.en)));
 
@@ -176,10 +177,10 @@ export class ModRegexComponent {
   }
 
   private readonly shownLines = computed(() => {
-    const q = this.modQuery().trim().toLowerCase();
+    const q = plainText(this.modQuery().trim());
     const only = this.onlyMarked();
     return this.possible()
-      .filter((l) => (!q || l.en.toLowerCase().includes(q) || l.pt.toLowerCase().includes(q)) && (!only || this.stateOf(l.key)))
+      .filter((l) => (!q || plainText(l.en).includes(q) || plainText(l.pt).includes(q)) && (!only || this.stateOf(l.key)))
       .sort((a, b) => this.statName(a).localeCompare(this.statName(b), this.lang()));
   });
 
@@ -298,10 +299,10 @@ export class ModRegexComponent {
   protected readonly chips = computed<PanelChip[]>(() => {
     const s = this.sel();
     const base = this.kind() === 'base';
-    const keys = new Set(this.possible().map((l) => l.key));
+    const keys = new Map(this.possible().map((l) => [l.key, l]));
     return [
       ...this.chosenBases().map((b): PanelChip => ({ id: `b:${b.en}`, name: base ? this.name(b) : this.typeName(b), state: 'base' })),
-      ...Object.keys(s.mods).filter((k) => keys.has(k)).map((k): PanelChip => ({ id: `m:${k}`, name: this.keyName(k), state: 'want', min: s.mods[k] })),
+      ...Object.keys(s.mods).flatMap((k) => keys.get(k) ?? []).map((l): PanelChip => ({ id: `m:${l.key}`, name: this.keyName(l.key), state: 'want', min: minOf(s, l) })),
       ...s.avoid.filter((k) => keys.has(k)).map((k): PanelChip => ({ id: `m:${k}`, name: this.keyName(k), state: 'avoid' })),
     ];
   });

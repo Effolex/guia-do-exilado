@@ -22,6 +22,16 @@ const NEGATED: [RegExp, string][] = [
 // Key of a trade site stat text ("+#% to Fire Resistance" -> "#% to fire resistance").
 export const tradeKey = (t: string): string => t.replace(/\+#/g, '#').replace(/\s+/g, ' ').trim().toLowerCase();
 
+// Same for the item and the site.
+export function normalizeStat(text: string): { key: string; values: number[] } {
+  const values: number[] = [];
+  const t = text.replace(/[+-]?\d+(?:\.\d+)?/g, (m) => {
+    values.push(parseFloat(m));
+    return '#';
+  });
+  return { key: tradeKey(t), values };
+}
+
 export type StatIndex = Map<string, Map<string, { id: string; text: string }>>;
 
 // The site has "Has # Charm Slot" in singular; the item has "Has 2 Charm Slots": if not found, tries with each word in singular.

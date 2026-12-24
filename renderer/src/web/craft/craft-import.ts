@@ -20,6 +20,9 @@ export function importCandidates(p: Pick<ParsedItem, 'itemClass' | 'base'>, clas
 
 export const canImport = (p: ParsedItem): boolean => !!RARITY[p.rarity] && !!p.base;
 
+// Tablets, waystones, relics and flasks have no class in the simulator.
+export const canSimulate = (p: ParsedItem, classes: Parameters<typeof importCandidates>[1]): boolean => canImport(p) && importCandidates(p, classes).length > 0;
+
 const partText = (p: ModPart): string => p.text ?? p.shown ?? String(p.value ?? '');
 const lineKey = (m: ItemMod): string => m.lines.map((l) => l.map(partText).join('')).join('\n').replace(/\d+(?:\.\d+)?/g, '#');
 const rolled = (m: ItemMod): number[] => m.lines.flat().filter((p) => p.min !== undefined && p.value !== undefined).map((p) => p.value!);

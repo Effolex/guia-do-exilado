@@ -1,7 +1,7 @@
 // Kept by hand from EE2's stats.ndjson: data dataParser/import-ee2-fixed-stats.mjs does not generate yet.
 import type { StatWording } from './stat-wordings';
 
-// Stats where a lower number on the trade site is better: EE2 "better": -1 (or 1 with "inverted"), searched with a maximum.
+// Stats where a lower number on the trade site is better: EE2 "better": -1 (or 1 with "inverted"), searched with a maximum. Freedom of Faith's Tribute cost is ours.
 const LOWER_IS_BETTER = new Set([
   'stat_3423694372', // #% chance to be inflicted with Bleeding when Hit
   'stat_3639275092', // #% increased Attribute Requirements
@@ -21,9 +21,11 @@ const LOWER_IS_BETTER = new Set([
   'stat_3801067695', // #% increased effect of Shock on you
   'stat_1345835998', // Deferring Favours at Ritual Altars in Map costs #% increased Tribute
   'stat_2267564181', // Require # additional enemies to be Surrounded
+  'stat_1228222525', // Favours at Ritual Altars in Area costs #% increased Tribute
   'stat_2282052746', // Rerolling Favours at Ritual Altars in Map costs #% increased Tribute
   'stat_396200591', // Skills have # seconds to Cooldown
   'stat_2905515354', // You take #% of damage from Blocked Hits
+  'stat_3694078435', // You take #% of damage from Blocked Hits while Blocking
 ]);
 
 export const lowerIsBetter = (tradeId: string): boolean => LOWER_IS_BETTER.has(/stat_\d+/.exec(tradeId)?.[0] ?? '');

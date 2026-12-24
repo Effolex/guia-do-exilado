@@ -141,6 +141,40 @@ if (g.names.get('Chaos Orb') !== 'Orbe do Caos') fail(`moeda Chaos Orb → ${g.n
   if (quality !== 'Maximum Quality is 50(40)%') fail(`faixa de um número só: "${quality}"`);
 }
 
+// Game wordings the site lists in another form (singular or plural, "mais devagar", "-5%"): same line as the English client.
+{
+  const item = (cls, line) => lang.translateItemText(`Classe do Item: ${cls}\nRaridade: Raro\nTeste\n--------\n${line}`, dicts).split('\n').pop();
+  const forms = [
+    ['Tábua', 'Mapa contém 3(2-3) baús raros adicionais', 'Map contains 3(2-3) additional Rare Chests'],
+    ['Tábua', 'Altares ritualísticos no mapa permitem recriar favores mais 3(1-3) vezes', 'Ritual Altars in Map allow rerolling Favours 3(1-3) additional times'],
+    ['Tábua', 'Altares ritualísticos no mapa permitem recriar favores mais uma vez', 'Ritual Altars in Map allow rerolling Favours an additional time'],
+    ['Tábua', 'Mapa contém 1 altar adicional', 'Map contains an additional Shrine'],
+    ['Tábua', 'Mapa contém 2(1-2) essências adicionais', 'Map contains 2(1-2) additional Essences'],
+    ['Tábua', 'A névoa de Delírio no mapa se dissipa 28(30-20)% mais devagar', 'Delirium Fog in Map dissipates 28(30-20)% slower'],
+    ['Tábua', 'Expedições contêm 1 Relíquia Vaal no mapa', 'Expeditions contain 1 Vaal Relic in Map'],
+    ['Cintos', '-30% de dano de ataque físico mínimo', '30% less minimum Physical Attack Damage'],
+    ['Cintos', '+30(20-30)% de dano de ataque físico máximo', '+30(20-30)% more maximum Physical Attack Damage'],
+    ['Armadilhas', '8.64(8-8.9)% do dano de ataques físicos é roubado como mana', 'Leeches 8.64(8-8.9)% of Physical Damage as Mana'],
+    ['Aljavas', '8.64(8-8.9)% do dano de ataques físicos é roubado como mana', 'Leeches 8.64(8-8.9)% of Physical Damage as Mana'],
+    ['Luvas', '8.64(8-8.9)% do dano de ataques físicos é roubado como mana', 'Leech 8.64(8-8.9)% of Physical Attack Damage as Mana'],
+  ];
+  for (const [cls, line, want] of forms) {
+    checked++;
+    const got = item(cls, line);
+    if (got !== want) fail(`${cls}: "${line}" virou "${got}"`);
+  }
+  const shown = [
+    ['Has 2 Charm Slots', 'implicit.stat_1416292992', 'Tem 2 espaços de patuá'],
+    ['Hits with this Weapon Impale Frozen Enemies 5 times', 'explicit.stat_2380815789', 'Os ataques com esta arma empalam inimigos congelados 5 vezes'],
+    ['Adds Abysses to a Map\n10 uses remaining', 'implicit.stat_2369421690', 'Adiciona Abismos a um mapa\nRestam 10 utilizações'],
+  ];
+  for (const [text, id, want] of shown) {
+    checked++;
+    const got = game.gameStat(text, id, g);
+    if (got !== want) fail(`"${text}" apareceu como "${got}"`);
+  }
+}
+
 // A hostile clipboard text must not freeze the window.
 {
   checked++;

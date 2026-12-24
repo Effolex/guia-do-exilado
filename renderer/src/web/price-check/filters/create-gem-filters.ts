@@ -11,6 +11,8 @@ export function createGemPlan(item: ParsedItem, base: PricePlan): PricePlan {
     return {
       ...base,
       gem: item.name,
+      // Lineage gems have no instant buyout listings.
+      listing: item.lineage ? 'online' : undefined,
       fixedLabel: cls,
       baseType: null,
       subtitle: '',

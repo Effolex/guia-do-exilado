@@ -84,8 +84,8 @@ export function pseudoFilters(stats: StatFilter[], range: number, unique = false
   const out: StatFilter[] = [];
   const push = (id: string, text: string, v: number, enabled: boolean, from: StatFilter[], b: { lo: number; hi: number }, hidden?: boolean) => {
     if (unique && (!enabled || b.hi <= b.lo)) return;
-    const r = unique ? uniqueRange(v, range, b) : withRange(v, range);
-    out.push({ key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: v, enabled, min: r.min, max: r.max, ...(unique ? { ...b, ranged: true } : {}), ...(hidden ? { hidden } : {}), ...(scored ? { score: totalScore(from), sources: from.map((s) => s.tradeId) } : {}) });
+    const r = unique ? uniqueRange(v, range, b) : withRange(v, range, b);
+    out.push({ key: id, kind: 'stat', tradeId: id, tag: 'pseudo', text, value: v, enabled, min: r.min, max: r.max, ...b, ...(unique ? { ranged: true } : {}), ...(hidden ? { hidden } : {}), ...(scored ? { score: totalScore(from), sources: from.map((s) => s.tradeId) } : {}) });
     if (enabled) for (const x of from) x.hidden = true; // an unchecked pseudo does not hide the original mods
   };
   const spread = (k: keyof typeof sum) => ({ lo: low[k], hi: high[k] });
@@ -100,21 +100,29 @@ export function pseudoFilters(stats: StatFilter[], range: number, unique = false
   if (unique) return out;
   // Per element total: only the strongest element, if unique; hidden and unchecked.
   const el = { fire: 0, cold: 0, lightning: 0 };
+  const elLow = { ...el };
+  const elHigh = { ...el };
   for (const s of stats) {
     if (s.kind !== 'stat' || s.value === null || !RES[s.key]) continue;
     const all = /all (elemental )?resistances/.test(s.key);
-    for (const k of Object.keys(el) as (keyof typeof el)[]) if (all || s.key.includes(k)) el[k] += s.value;
+    for (const k of Object.keys(el) as (keyof typeof el)[]) {
+      if (!all && !s.key.includes(k)) continue;
+      el[k] += s.value;
+      elLow[k] += s.lo ?? s.value;
+      elHigh[k] += s.hi ?? s.value;
+    }
   }
   const sorted = (Object.entries(el) as [keyof typeof el, number][]).sort((a, b) => b[1] - a[1]);
   if (sorted[0][1] > 0 && sorted[0][1] !== sorted[1][1]) {
     const [k, v] = sorted[0];
-    const r = withRange(v, range);
-    out.push({ key: `pseudo.pseudo_total_${k}_resistance`, kind: 'stat', tradeId: `pseudo.pseudo_total_${k}_resistance`, tag: 'pseudo', text: `+${v}% total to ${k[0].toUpperCase() + k.slice(1)} Resistance`, value: v, enabled: false, hidden: true, min: r.min, max: r.max });
+    const b = { lo: elLow[k], hi: elHigh[k] };
+    const r = withRange(v, range, b);
+    out.push({ key: `pseudo.pseudo_total_${k}_resistance`, kind: 'stat', tradeId: `pseudo.pseudo_total_${k}_resistance`, tag: 'pseudo', text: `+${v}% total to ${k[0].toUpperCase() + k.slice(1)} Resistance`, value: v, enabled: false, hidden: true, min: r.min, max: r.max, ...b });
   }
   // All attributes equal (and the item has "to all Attributes"): a single pseudo.
   if (sum.str > 0 && sum.str === sum.dex && sum.dex === sum.int && stats.some((s) => s.key === '# to all attributes')) {
-    const r = withRange(sum.str, range);
-    out.push({ key: 'pseudo.pseudo_total_all_attributes', kind: 'stat', tradeId: 'pseudo.pseudo_total_all_attributes', tag: 'pseudo', text: `+${sum.str} total to all Attributes`, value: sum.str, enabled: false, min: r.min, max: r.max });
+    const r = withRange(sum.str, range, spread('str'));
+    out.push({ key: 'pseudo.pseudo_total_all_attributes', kind: 'stat', tradeId: 'pseudo.pseudo_total_all_attributes', tag: 'pseudo', text: `+${sum.str} total to all Attributes`, value: sum.str, enabled: false, min: r.min, max: r.max, ...spread('str') });
     return out;
   }
   // Attributes: only the ones the item has and not small next to the highest; unchecked.

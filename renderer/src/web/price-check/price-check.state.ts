@@ -15,6 +15,7 @@ import { GameTextService } from './game-text.service';
 import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
 import { itemHead } from './header/item-head';
 import { CATALYSTS, applyCatalyst, catalystAmounts, type CatalystType } from './item-editor/price-catalyst';
+import { emptySockets } from './item-editor/empty-sockets';
 import { socketedAugments } from './item-editor/price-extraction';
 import { PriceDataService, type AnointData, type Augment } from './trade/price-data.service';
 import { PriceService } from './trade/price.service';
@@ -97,6 +98,12 @@ export class PriceCheckState {
   readonly augAll = signal<Augment[]>([]);
   readonly augPicked = signal('');
   readonly augQuery = signal('');
+  // Socketed runes can only be told apart with the list loaded.
+  readonly emptySockets = computed(() => {
+    const it = this.item();
+    if (!it || (!this.augAll().length && it.mods.some((m) => m.kind === 'rune'))) return 0;
+    return emptySockets(it, this.augAll());
+  });
 
   private readonly augPrices = signal<Map<string, number>>(new Map());
 
@@ -214,6 +221,7 @@ export class PriceCheckState {
     this.tiersOf = tiersOf;
     const plan = this.withDefaults(buildPlan(parsed, this.data, this.rangePct(), 'pseudo', tiersOf));
     this.plan.set(plan);
+    if (plan.listing && this.listing() === 'securable') this.listing.set(plan.listing);
     // Lines the site did not recognise go to debug.log, so a player's report shows which mod failed.
     const fresh = plan.unmatched.filter((text) => !this.loggedUnmatched.has(text));
     fresh.forEach((text) => this.loggedUnmatched.add(text));

@@ -100,16 +100,43 @@ const TABLET_EXTRA = {
     'Chefes de mapa são perseguidos por Espíritos Azmeri',
     'Chefes de mapa têm # modificador adicional',
     'Mapa está infestado pelos abissais',
+    'Uma instrução simples que purificará uma região inteira,',
+    'tornando-a segura e gentil para viajantes cansados.',
+    'O estalo do chicote,',
+    'a ira do dízimo...',
+    'a pressão da bota.',
+    'Quando a escuridão chega, rogamos pela luz.',
+    'Quando a escuridão é tudo que existe,',
+    'rogamos pela morte.',
+    'Por um breve e glorioso período, os Precursores puderam',
+    'remodelar o mundo conforme desejassem.',
+    'Escuridão e luz, e apenas matas entre lá e cá. Conforme',
+    'a floresta desaparece, a caçada crepuscular se inicia.',
+    '"Eu vejo um padrão nessas torres. Quem quer que fossem os Precursores, eles buscavam dominar',
+    'este mundo, moldá-lo como bem entendessem. Meu povo tinha a mesma ambição..."',
+    'O poço não era nada.',
+    'Os precursores cavaram fundo demais.',
+    'O poço sempre esteve lá.',
+    '"Se tivessem concluído a rede de torres,',
+    'o mundo poderia ter sido transformado..."',
+    'Em sua loucura absoluta, Xesht espalha',
+    'as hordas para causar dor e ruína.',
   ],
 };
 // poe2db shows the plural template; the game shows the singular (fixed at 1).
 const TABLET_SINGULAR = {
   'Expeditions contain # Additional Bosses encased in ice in Map': { en: 'Expeditions contain # Additional Boss encased in ice in Map', pt: 'Expedições contêm # chefe encapsulado no gelo adicional no mapa' },
+  'Map has # additional random Modifiers': { en: 'Map has # additional random Modifier', pt: 'Mapa tem # modificador aleatório adicional' },
 };
 
 // Singular the game shows at 1 while the range goes higher (the Portuguese one is not confirmed in game).
 const TABLET_ALT = {
   'Ritual Altars in Map allow rerolling Favours # additional times': { en: 'Ritual Altars in Map allow rerolling Favours an additional time', pt: 'Altares ritualísticos no mapa permitem recriar favores mais uma vez' },
+  'Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised': { en: 'Unstable Breaches in Map spawn an additional Rare Monster when Stabilised', pt: 'Fendas Instáveis no mapa geram # monstro raro adicional quando estabilizadas' },
+  'The first # unearthed Runic Monsters will be Rare Monsters in Map': { en: 'The first unearthed Runic Monster will be a Rare Monster in Map', pt: 'O primeiro monstro rúnico desenterrado será um monstro raro no mapa' },
+  'Expeditions contain # Additional Verisium Sentries in Map': { en: 'Expeditions contain # Additional Verisium Sentry in Map', pt: 'Expedições contêm # Sentinela de Verísio adicional no mapa' },
+  'Expeditions contain # buried Strongboxes in Map': { en: 'Expeditions contain # buried Strongbox in Map', pt: 'Expedições contêm # caixa-forte enterrada no mapa' },
+  'Expeditions contain # Vaal Relics in Map': { en: 'Expeditions contain # Vaal Relic in Map', pt: 'Expedições contêm # Relíquia Vaal no mapa' },
 };
 // poe2db shows a whole range, the game rolls decimals ("4.91%").
 const TABLET_DECIMAL = ['Favours Rerolled at Ritual Altars in Map have #% chance to cost no Tribute'];
@@ -301,6 +328,12 @@ function ptName(en) {
 }
 const implicitOf = (html) => shown(/<div class="implicitMod">.{0,1500}?<div class="separator">/s.exec(html)?.[0] ?? '');
 
+// Types where a shared modifier rolls lower ("# additional Shrines": 2 only on the Overseer Tablet).
+function lowerTypes(max, top) {
+  const caps = Object.fromEntries(Object.entries(top).filter(([, n]) => n < max));
+  return Object.keys(caps).length ? { caps } : null;
+}
+
 async function build(id, pages) {
   const dropped = new Set();
   const bases = new Map();
@@ -341,8 +374,9 @@ async function build(id, pages) {
       // Rows without game text show the internal stat name ("some stat +% [#]").
       if (!enLines.length || enLines.some((l) => /^[a-z]/.test(l))) return;
       const key = `${gen}|${enLines.join('|')}`;
-      const cur = mods.get(key) ?? { gen, en: enLines, pt: p ? lines(p.str).map(template) : [], max: 0, subs: new Set() };
+      const cur = mods.get(key) ?? { gen, en: enLines, pt: p ? lines(p.str).map(template) : [], max: 0, subs: new Set(), top: {} };
       cur.max = Math.max(cur.max, maxOf(raw[0]));
+      if (sub) cur.top[sub] = Math.max(cur.top[sub] ?? 0, maxOf(raw[0]));
       const dec = decimals(raw);
       if (dec.length) cur.dec = [...new Set([...(cur.dec ?? []), ...dec])];
       if (sub) cur.subs.add(sub);
@@ -352,7 +386,7 @@ async function build(id, pages) {
   if (dropped.size) console.log(`${id}: not on the trade site, left out: ${[...dropped].join(', ')}`);
   const data = {
     bases: [...bases.values()],
-    mods: [...mods.values()].map((m) => ({ ...m, subs: [...m.subs] })),
+    mods: [...mods.values()].map(({ top, ...m }) => ({ ...m, subs: [...m.subs], ...(id === 'tablet' && lowerTypes(m.max, top)) })),
     extra: { en: [...extra.en], pt: [...extra.pt] },
     affixes: { en: [...affixes.en].sort(), pt: [...affixes.pt].sort() },
     ...(WORD[id] && { word: WORD[id] }),

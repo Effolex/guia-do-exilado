@@ -51,16 +51,6 @@ export interface StaticEntry {
   group: string;
 }
 
-// Same for the item and the site.
-export function normalizeStat(text: string): { key: string; values: number[] } {
-  const values: number[] = [];
-  const t = text.replace(/[+-]?\d+(?:\.\d+)?/g, (m) => {
-    values.push(parseFloat(m));
-    return '#';
-  });
-  return { key: tradeKey(t), values };
-}
-
 @Injectable({ providedIn: 'root' })
 export class PriceDataService {
   readonly loaded = signal(false);
