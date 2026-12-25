@@ -35,7 +35,7 @@ export class PriceEstimateComponent {
     const total = this.bulkMode() ? this.svc.bulk().length : this.svc.total();
     const close = s.basis === 'similar' ? s.near : s.basis === 'price' ? s.n : 0;
     // poe.ninja is shown next to it but never changes the price or the confidence: its average of a unique is often far off.
-    return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'low' };
+    return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'few' };
   });
 
   // The price in the main currencies: worth at least 1 divine = divine and chaos; at least 1 chaos = chaos and exalted; less = exalted.

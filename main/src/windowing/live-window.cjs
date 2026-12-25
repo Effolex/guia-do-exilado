@@ -19,7 +19,9 @@ const PLACE_FY = 0.32;
 const MIN_SIZE = 120;
 const MAX_SIZE = 1400;
 // Content size in page pixels; the window is this times the zoom. awayHidden = hidden only because the game lost focus.
-const liveState = { visible: false, booting: false, awayHidden: false, width: 380, height: 220, panel: false, payload: null, pendingDing: false };
+const liveState = { visible: false, booting: false, awayHidden: false, width: 458, height: 240, panel: false, payload: null, pendingDing: false };
+
+let readPayload = () => null;
 
 function createLiveWindow() {
   overlayDrag.unpin(KIND); // a pin from a previous session does not carry over
@@ -124,6 +126,8 @@ function closeLive() {
   if (!liveState.visible) return;
   liveState.visible = false;
   drag.cancel();
+  // Lazy: price-tip.cjs loads the price window, which is not needed to close the card.
+  require('./price-tip.cjs').hideLiveTip();
   if (shared.liveWin && !shared.liveWin.isDestroyed()) shared.liveWin.hide();
   overlayDrag.unpin(KIND);
 }
@@ -140,6 +144,8 @@ function updateLive(payload, { show = false, ding = false } = {}) {
 // F8: the list of searches; pressed again (or Esc) closes it.
 function toggleLivePanel() {
   if (liveState.visible && liveState.panel) return closeLive();
+  // Nothing was sent yet when no search was used since the app opened.
+  liveState.payload = readPayload() ?? liveState.payload;
   liveState.panel = true;
   openLive({ auto: false, ding: false }).catch((err) => dlog('busca ao vivo: lista falhou', { msg: err.message }));
 }
@@ -150,6 +156,7 @@ function setLiveGameFocus(focused) {
     liveState.visible = false;
     liveState.awayHidden = true;
     drag.cancel();
+    require('./price-tip.cjs').hideLiveTip();
     if (shared.liveWin && !shared.liveWin.isDestroyed()) shared.liveWin.hide();
   } else if (focused && liveState.awayHidden && hasContent()) {
     openLive({ auto: true, ding: false }).catch((err) => dlog('busca ao vivo: card falhou', { msg: err.message }));
@@ -162,7 +169,8 @@ function resizeLiveWindow() {
   if (liveState.visible) placeLiveWindow();
 }
 
-function registerLiveWindowIpc({ onClose }) {
+function registerLiveWindowIpc({ onClose, payload }) {
+  readPayload = payload;
   ipcMain.on('live:card-close', () => {
     closeLive();
     onClose();

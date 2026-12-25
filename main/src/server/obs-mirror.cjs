@@ -9,6 +9,7 @@ const shared = require('../app/shared.cjs');
 const { DRAG_MS, RENDERER_DIR, DEV_URL } = require('../app/constants.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const overlays = require('../windowing/overlays.cjs');
+const { gameBounds } = require('../windowing/game-place.cjs');
 const widgets = require('../windowing/widgets.cjs');
 
 const TICK_MS = 200;
@@ -87,6 +88,8 @@ function solidBackground(win) {
 // HUD, timer and notes show whenever on; other windows only while on screen. Focus is checked apart (focusAllows).
 function obsPlace(win) {
   if (!win || win.isDestroyed() || !isAppPage(win)) return null;
+  // Trade requests show buyers' names and prices: never on stream.
+  if (win === shared.treqWin) return null;
   const kind = widgetKind(win);
   if (win === shared.hudWin) {
     if (!hudWanted()) return null;
@@ -132,7 +135,7 @@ function obsPushWindow(win) {
   const now = Date.now();
   if (now - st.pushAt < DRAG_MS) return;
   st.pushAt = now;
-  sendLayer(st, place, st.z, screen.getPrimaryDisplay().bounds);
+  sendLayer(st, place, st.z, originOf(place));
 }
 
 function hook(win) {
@@ -182,21 +185,35 @@ function obsCursor(on) {
   }
 }
 
+// Asked this many times with no frame: written once to debug.log (the window is not recording).
+const ASKS_LOGGED = 3;
+
 function setRec(win, st, on) {
   const now = Date.now();
   if (st.on === on) {
     if (on && !st.got && now - st.askedAt > ASK_AGAIN_MS) {
       st.askedAt = now;
+      st.asks = (st.asks || 0) + 1;
+      if (st.asks === ASKS_LOGGED) dlog('obs: janela sem quadro', { w: st.name, url: pageName(win) });
       overlays.send(win, 'obs:app-view', true);
     }
     return;
   }
-  Object.assign(st, { on, got: false, askedAt: now });
+  Object.assign(st, { on, got: false, askedAt: now, asks: 0, errLogged: false });
   if (win === shared.mainWin) {
     obsCursor(on);
     dlog('obs-app', { ligado: on });
-  }
+  } else if (on) dlog('obs-janela', { w: st.name, url: pageName(win) });
   overlays.send(win, 'obs:app-view', on);
+}
+
+// Only the route (price, live...), never a full address.
+function pageName(win) {
+  try {
+    return new URL(win.webContents.getURL()).hash.replace(/^#\/?/, '').split(/[?/]/)[0].slice(0, 30);
+  } catch {
+    return '';
+  }
 }
 
 function startObs() {
@@ -231,10 +248,26 @@ function layerOrder(wins) {
   });
 }
 
+// The monitor the game was last seen on: its size is the one of the picture.
+let gameScreen = null;
+
+function obsScreen() {
+  const game = gameBounds();
+  if (game) gameScreen = screen.getDisplayMatching(game).bounds;
+  return gameScreen || screen.getPrimaryDisplay().bounds;
+}
+
+// A window left on the main monitor while the game is on another one is still drawn where it is on its own.
+function originOf(place) {
+  const main = screen.getPrimaryDisplay().bounds;
+  const own = screen.getDisplayMatching(place.bounds).bounds;
+  return own.x === main.x && own.y === main.y ? main : gameScreen || main;
+}
+
 function obsMirrorTick() {
   if (!shared.obs?.running) return;
   try {
-    const d = screen.getPrimaryDisplay().bounds;
+    const d = obsScreen();
     const connected = shared.obs.hasClients;
     if (connected) shared.obs.setScreen(d.width, d.height);
     const wins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && isAppPage(w));
@@ -252,7 +285,7 @@ function obsMirrorTick() {
         st.sent = '';
         return;
       }
-      if (connected) sendLayer(st, place, order[i], d);
+      if (connected) sendLayer(st, place, order[i], originOf(place));
     });
     for (const [id, st] of recs) {
       if (seen.has(id)) continue;
@@ -270,9 +303,16 @@ function registerObsIpc() {
     const win = BrowserWindow.fromWebContents(e.sender);
     const st = win && recs.get(win.id);
     if (!st?.on) return;
+    // Re-asked every second while it fails: written once per recording.
+    if (typeof payload.error === 'string') {
+      if (!st.errLogged) dlog('obs: gravação falhou', { w: st.name, msg: payload.error.slice(0, 160) });
+      st.errLogged = true;
+      return;
+    }
     shared.obs.publishApp(st.name, String(payload.base || ''), payload.event);
     if (payload.event?.type === 2 && !st.got) {
       st.got = true;
+      if (win !== shared.mainWin) dlog('obs: primeiro quadro', { w: st.name });
       obsMirrorTick();
     }
   });

@@ -1,33 +1,10 @@
 :host {
   display: block;
+  height: 100%;
 }
 
 .guides-body {
   padding: var(--space-lg) var(--page-x) var(--space-xl);
-}
-
-.lib {
-  display: grid;
-  // A wider window adds columns instead of stretching the cards.
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: var(--space-md);
-  margin-top: var(--space-md);
-  align-items: stretch;
-}
-
-.empty {
-  grid-column: 1 / -1;
-  margin: 24px 0;
-  text-align: center;
-  color: var(--muted);
-}
-
-.lib-note {
-  margin: var(--space-lg) 0 0;
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--fs-sm);
 }
 
 .rtop {
@@ -74,10 +51,12 @@
 }
 
 .hero {
+  position: relative;
   width: 100%;
   overflow: hidden;
   border-radius: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-line);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
   // The image is cropped, never stretched.
   aspect-ratio: 24 / 5;
 }
@@ -121,6 +100,9 @@
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .meta .meta-actions button:hover {
@@ -156,9 +138,10 @@
   gap: var(--space-md);
   margin: var(--space-sm) 0 var(--space-md);
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-line);
   border-radius: 14px;
-  background: #15110d;
+  background: linear-gradient(180deg, rgba(36, 32, 28, 0.6), rgba(22, 19, 16, 0.6));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.04), 0 10px 28px rgba(0, 0, 0, 0.25);
 }
 
 .creator small {
@@ -181,31 +164,14 @@
   gap: 10px;
 }
 
-.creator .ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  cursor: pointer;
-}
-
-.creator .ghost:hover {
-  border-color: var(--copper-dim);
-}
-
-.creator .ghost svg {
+.creator .btn svg {
   fill: currentColor;
 }
 
-.creator .ghost.yt {
+.creator .btn.yt {
   color: #ff4a3a;
 }
 
-.creator .ghost.tw {
+.creator .btn.tw {
   color: #b38bff;
 }

@@ -1,6 +1,6 @@
 @if (state.plan(); as p) {
   @let showRange = p.mode === 'search' && p.stats.length && !p.fixedRange;
-  @if (showRange || canQuality() || state.canAuto()) {
+  @if (showRange || canQuality() || state.canAuto() || state.hiddenCount()) {
     <div class="rmode">
       @if (showRange) {
         <button class="rm" [class.on]="!state.isAuto() && state.isExact()" (click)="setExact(true)" [title]="'price.rangeExactHint' | t"><i></i>{{ 'price.rangeExact' | t }}</button>
@@ -8,6 +8,9 @@
       }
       @if (state.canAuto()) {
         <button class="rm" [class.on]="state.isAuto()" [disabled]="state.autoBusy()" (click)="state.setMode(state.isAuto() && !showRange ? (state.isExact() ? 'exact' : 'broad') : 'auto')" [title]="'price.rangeAutoHint' | t"><i></i>{{ 'price.rangeAuto' | t }}</button>
+      }
+      @if (state.hiddenCount()) {
+        <button class="hid" [class.on]="state.showHidden()" (click)="state.showHidden.set(!state.showHidden())">{{ 'price.hidden' | t }} ({{ state.hiddenCount() }})</button>
       }
       @if (canQuality()) {
         <span class="qed" [title]="'price.simQuality' | t">
@@ -30,7 +33,7 @@
           <button class="wcur" [class.on]="watchCur() === c" (click)="watchCur.set(c)" [title]="'price.currency.' + c | t" [attr.aria-pressed]="watchCur() === c">{{ 'live.cur.' + c | t }}</button>
         }
         <span class="grow"></span>
-        <button class="go" [disabled]="watchBusy()" (click)="startWatch()">{{ 'live.start' | t }}</button>
+        <button class="go" [disabled]="watchBusy()" [attr.aria-busy]="watchBusy() || null" (click)="startWatch()">{{ 'live.start' | t }}</button>
       </div>
       <p class="w-msg" [class.bad]="watchMsg()?.bad" [class.good]="watchMsg() && !watchMsg()!.bad">{{ watchMsg()?.text || ('live.startHint' | t) }}</p>
     </div>
@@ -48,7 +51,7 @@
       <button class="trade" [class.on]="watchOpen()" (click)="toggleWatch()" [title]="'live.watchHint' | t">{{ 'live.watch' | t }}</button>
     }
     @if (svc.tradeUrl()) {
-      <button class="trade" (click)="state.openTrade()" [title]="'price.openSiteHint' | t">{{ 'price.openSite' | t }} ↗</button>
+      <button class="trade site" (click)="state.openTrade()" [title]="'price.openSiteHint' | t"><app-icon name="cart" [size]="15" [stroke]="1.9" /> {{ 'price.openSite' | t }}</button>
     }
     <button class="go" [class.hot]="state.dirty()" (click)="state.search()" [disabled]="svc.busy()">
       {{ (svc.busy() ? 'price.searching' : 'price.search') | t }}

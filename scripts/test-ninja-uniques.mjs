@@ -1,8 +1,11 @@
 // Usage: npm run test:ninja-uniques
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import Module, { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const electron = { net: {}, app: { getPath: () => '' }, session: {}, BrowserWindow: class {} };
+const load = Module._load;
+Module._load = (id, ...rest) => (id === 'electron' ? electron : load(id, ...rest));
 const { TradeClient, TradeError } = require('../main/src/trade/trade.cjs');
 
 let errors = 0;
@@ -72,8 +75,85 @@ await test('categoria desconhecida não pede nada', async () => {
   assert.equal(t.urls.length, 0);
 });
 
-// Real numbers of 2026-12-23: Standard is quoted in Exalted.
+const currency = (id, primaryValue, totalChange, data) => ({ id, primaryValue, sparkline: { totalChange, data } });
 const STANDARD = {
+  core: { primary: 'exalted', rates: { divine: 0.0625, chaos: 0.25 } },
+  items: [{ id: 'exalted', name: 'Exalted Orb' }, { id: 'divine', name: 'Divine Orb' }, { id: 'chaos', name: 'Chaos Orb' }],
+  lines: [currency('exalted', 1, -80, [0, -80]), currency('divine', 16, -50, [0, -50]), currency('chaos', 4, 200, [0, 200])],
+};
+// One answer per page type, like the real site.
+const pages = (byType) => {
+  const t = client(null);
+  t.http = async (url) => {
+    t.urls.push(url);
+    return byType[new URL(url).searchParams.get('type')];
+  };
+  return t;
+};
+
+await test('liga cotada em Exalted: tudo sai em Divine', async () => {
+  const r = await pages({ Currency: STANDARD }).ninja('Standard', 'Currency');
+  assert.equal(r.primary, 'divine');
+  assert.deepEqual(r.rates, { exalted: 16, chaos: 4 });
+  assert.equal(r.lines.divine.value, 1);
+  assert.equal(r.lines.exalted.value, 0.0625);
+  assert.equal(r.lines.chaos.value, 0.25);
+});
+
+await test('liga cotada em Exalted: a variação também é contra o Divine', async () => {
+  const r = await pages({ Currency: STANDARD }).ninja('Standard', 'Currency');
+  // Divine halved, Chaos tripled (both in Exalted): against the Divine, Chaos went up 6 times and Exalted twice.
+  assert.equal(r.lines.chaos.change, 500);
+  assert.deepEqual(r.lines.chaos.spark, [0, 500]);
+  assert.equal(r.lines.exalted.change, 100);
+  assert.deepEqual(r.lines.exalted.spark, [0, 100]);
+});
+
+await test('liga cotada em Exalted: as outras páginas usam a mesma conta', async () => {
+  const rune = { core: STANDARD.core, items: [{ id: 'r', name: 'Masterwork Rune' }], lines: [currency('r', 48, 50, [0, 50])] };
+  const uniques = { core: STANDARD.core, lines: [{ detailsId: 'x', name: 'X', baseType: 'Y', primaryValue: 32, sparkLine: { totalChange: 0, data: [0, 0] } }] };
+  const t = pages({ Currency: STANDARD, Runes: rune, UniqueWeapons: uniques });
+  const r = await t.ninja('Standard', 'Runes');
+  assert.equal(r.lines.r.value, 3);
+  assert.equal(r.lines.r.change, 200);
+  assert.deepEqual(r.rates, { exalted: 16, chaos: 4 });
+  const u = await t.ninja('Standard', 'UniqueWeapons');
+  assert.equal(u.lines.x.value, 2);
+  assert.equal(u.lines.x.change, 100);
+  assert.equal(t.urls.filter((x) => /type=Currency/.test(x)).length, 1);
+});
+
+await test('sem taxa do Divine nada vira preço em Divine', async () => {
+  const page = { core: { primary: 'exalted', rates: { chaos: 0.25 } }, items: STANDARD.items, lines: [currency('exalted', 1, 0, []), currency('chaos', 4, 0, [])] };
+  const r = await pages({ Currency: page }).ninja('Nova', 'Currency');
+  assert.deepEqual(r.lines, {});
+  assert.deepEqual(r.rates, {});
+  assert.deepEqual(Object.keys(r.unpriced).sort(), ['chaos', 'divine', 'exalted']);
+});
+
+await test('liga cotada em Divine: valores iguais e o Divine sem variação própria', async () => {
+  const page = { core: { primary: 'divine', rates: { exalted: 300, chaos: 25 } }, items: STANDARD.items, lines: [currency('divine', 1, -14.78, [-27, -14.78]), currency('exalted', 0.003325, -31.49, [-16, -31.49])] };
+  const t = pages({ Currency: page });
+  const r = await t.ninja('Conquerors of Wraeclast', 'Currency');
+  assert.deepEqual(r.rates, { exalted: 300, chaos: 25 });
+  assert.equal(r.lines.exalted.value, 0.003325);
+  assert.equal(r.lines.exalted.change, -31.49);
+  // The site quotes the Divine's own line in another currency.
+  assert.equal(r.lines.divine.change, null);
+  assert.deepEqual(r.lines.divine.spark, []);
+  assert.equal(t.urls.length, 1);
+});
+
+await test('sem internet: o aviso fala do poe.ninja, não do site de trade', async () => {
+  const { net } = electron;
+  net.fetch = async () => { throw new Error('offline'); };
+  const t = Object.create(TradeClient.prototype);
+  Object.assign(t, { hostBlockedUntil: new Map(), gates: {}, userAgent: () => 'x', log: () => {} });
+  await assert.rejects(() => t.http('https://poe.ninja/x'), /poe\.ninja/);
+});
+
+// Real numbers of 2026-12-23: Standard is quoted in Exalted.
+const REAL_STANDARD = {
   core: { primary: 'exalted', rates: { divine: 0.04745, chaos: 0.2368 } },
   items: [{ id: 'exalted', name: 'Exalted Orb' }, { id: 'divine', name: 'Divine Orb' }, { id: 'chaos', name: 'Chaos Orb' }],
   lines: [
@@ -84,8 +164,8 @@ const STANDARD = {
 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} != ${b}`);
 
-await test('liga cotada em exalted é convertida para divine', async () => {
-  const r = await client(STANDARD).ninja('Standard', 'Currency');
+await test('números reais da Standard (23/12/2026) saem em divine', async () => {
+  const r = await client(REAL_STANDARD).ninja('Standard', 'Currency');
   assert.equal(r.primary, 'divine');
   near(r.lines.exalted.value, 0.04745);
   near(r.lines.divine.value, 1);
@@ -93,11 +173,6 @@ await test('liga cotada em exalted é convertida para divine', async () => {
   near(r.rates.exalted, 21.07);
   near(r.rates.chaos, 4.99);
   assert.equal(r.rates.divine, undefined);
-});
-
-await test('sem a cotação do divine não há preço, em vez de preço errado', async () => {
-  const r = await client({ ...STANDARD, core: { primary: 'exalted', rates: { chaos: 0.2368 } } }).ninja('Standard', 'Currency');
-  assert.deepEqual([r.rates, r.lines], [{}, {}]);
 });
 
 const NINJA_LEAGUES = { economyLeagues: [{ name: 'Conquerors of Wraeclast', indexed: true, hardcore: false }, { name: 'Standard', indexed: false, hardcore: false }] };

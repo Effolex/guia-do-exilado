@@ -53,6 +53,8 @@ export function isCandidate(s: StatFilter, kind: AutoKind): boolean {
   if (kind === 'preset') return s.enabled && s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && s.origin !== 'corrupted';
   if (s.kind === 'prop') return s.enabled && s.value !== null;
   if (s.kind !== 'stat' || !s.tradeId || s.value === null || s.option !== undefined) return false;
+  // The steps below only know minimums: a modifier where lower is better keeps the state and the maximum of the plan.
+  if (s.lowerBetter) return false;
   if (s.tag === 'pseudo') return s.enabled;
   return CANDIDATE_TAGS.has(s.tag) && s.origin !== 'corrupted';
 }
@@ -97,7 +99,7 @@ export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 
   if (plan.unique) {
     const stats = plan.stats.map((s, i) => {
       if (on.has(i)) return { ...s, enabled: true };
-      if (ranked.has(i)) return { ...s, enabled: true, min: s.lo ?? null, max: null };
+      if (ranked.has(i)) return { ...s, enabled: true, min: s.lowerBetter ? null : (s.lo ?? null), max: s.lowerBetter ? (s.hi ?? null) : null };
       return isUniqueOwnMod(s) && s.option === undefined ? { ...s, enabled: true } : s;
     });
     return { ...plan, stats, countGroup: undefined };
@@ -121,7 +123,7 @@ function ladderPlan(plan: PricePlan, core: number[], props: number[], order: num
   const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
   if (min === null) return { ...plan, stats, countGroup: undefined };
   const keys = core.map((i) => plan.stats[i].key);
-  const softMin = soft ? Object.fromEntries(core.map((i) => [plan.stats[i].key, withRange(plan.stats[i].value!, SOFT_PCT).min])) : undefined;
+  const softMin = soft ? Object.fromEntries(core.map((i) => [plan.stats[i].key, withRange(plan.stats[i].value!, SOFT_PCT).min ?? 0])) : undefined;
   return { ...plan, stats, countGroup: { min, keys, soft: softMin } };
 }
 
@@ -157,7 +159,8 @@ export function compareKeys(plan: PricePlan, learned?: LearnedWeights): CompareK
   const unique = !!plan.unique;
   return rankCandidates(plan, learned)
     .map((i) => plan.stats[i])
-    .filter((s) => s.value !== null && s.value > 0)
+    // The comparison reads a bigger number as a better listing.
+    .filter((s) => s.value !== null && s.value > 0 && !s.lowerBetter)
     .map((s) => ({ key: s.key, value: s.value!, weight: autoScore(s, unique, learned) }));
 }
 

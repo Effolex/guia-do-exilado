@@ -239,6 +239,18 @@ await test('único: nenhum mod sai da busca; os fora do topo ficam em qualquer r
   assert.ok(none.stats.filter((x) => x.key !== 'rune').every((x) => x.enabled));
 });
 
+await test('mod em que menos é melhor: máximo em vez de mínimo, fora da comparação', () => {
+  const low = { key: 'low', lowerBetter: true, value: 20, min: null, max: 20 };
+  const u = plan([stat({ ...low, ranged: true, lo: 15, hi: 30, roll: 0.6 }), stat({ key: 'glob', ranged: true, value: 12, lo: 9, hi: 12, roll: 1 })], { unique: { name: 'X', type: 'Y' } });
+  const any = planWithTop(u, rankCandidates(u), 0).stats[0];
+  assert.deepEqual([any.enabled, any.min, any.max], [true, null, 30]);
+  assert.deepEqual(compareKeys(u).map((k) => k.key), ['glob']);
+  const rare = plan([stat({ ...low, tier: 1, enabled: true }), stat({ key: 'a', tier: 1 })]);
+  const order = rankCandidates(rare);
+  assert.deepEqual(order, [1]);
+  assert.deepEqual([planWithTop(rare, order, 0).stats[0].enabled, planWithTop(rare, order, 0).stats[0].max], [true, 20]);
+});
+
 await test('único: anúncio com mod que o item não tem é outra variação e fica fora da conta', () => {
   const u = morior();
   const ck = compareKeys(u);
