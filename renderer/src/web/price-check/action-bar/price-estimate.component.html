@@ -20,7 +20,7 @@
         <span class="evn">{{ ev.id === 'divine' ? 'div' : svc.core() === 'exalted' ? 'ex' : 'c' }}</span>
       }
     </div>
-    <div class="ei">{{ 'price.basis.' + est.basis | t }}</div>
+    <div class="ei">{{ (est.basis === 'closest' && !est.better && !est.similar ? 'price.basis.below' : 'price.basis.' + est.basis) | t }}</div>
     @if (est.basis !== 'price') {
       <div class="ei">{{ 'price.likeness' | t: { better: est.better, similar: est.similar, worse: est.worse } }}</div>
     }

@@ -22,6 +22,9 @@ export function impliedRarity(plan: PricePlan): RarityOption {
 // `simple`: without "special OR normal" groups (each counts as 2 filters); used after "Query is too complex".
 
 export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOption?: string, simple = false): unknown {
+  // "All present, some near the value" asks for each filter twice: with the origin groups on top the site always refuses it.
+  // The normal id also finds fractured and desecrated modifiers (checked on the site, 26/12/2026).
+  if (plan.countGroup?.soft) simple = true;
   // Unchecked filters stay in the search as disabled so the player can re-enable them on the site.
   const withDisabled = !simple;
   const filters: Record<string, { filters: Record<string, unknown> }> = {};
@@ -84,13 +87,13 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   set('trade_filters', 'collapse', { option: 'true' });
 
   const list = (query['stats'] as { filters: unknown[] }[])[0].filters;
-  const inCount = new Set(plan.countGroup?.keys ?? []);
+  const inCount = new Set(plan.countGroup?.ids ?? []);
   const softMin = plan.countGroup?.soft;
   for (const member of plan.stats) {
     let s = member;
-    if (inCount.has(s.key) && s.kind === 'stat') {
+    if (s.kind === 'stat' && inCount.has(s.tradeId)) {
       // A member of the "count" group: alone it is not required, unless the group also asks for it at a lower value.
-      const soft = softMin?.[s.key];
+      const soft = softMin?.[s.tradeId];
       if (soft === undefined) continue;
       s = { ...s, enabled: true, min: soft, max: null };
     }
@@ -125,7 +128,7 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   }
   // Automatic search: "at least N of these" (every id of a filter goes in; an item carries only one of them).
   if (plan.countGroup) {
-    const members = plan.stats.filter((s) => s.kind === 'stat' && inCount.has(s.key));
+    const members = plan.stats.filter((s) => s.kind === 'stat' && inCount.has(s.tradeId));
     const filters = members.flatMap((s) => {
       const value: Record<string, number | string> = {};
       if (s.min !== null) value['min'] = s.min;

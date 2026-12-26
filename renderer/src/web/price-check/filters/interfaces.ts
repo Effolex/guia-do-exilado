@@ -151,9 +151,9 @@ export interface PricePlan {
   statsIgnored?: boolean;
   preset: PricePreset;
   canBase: boolean;
-  // Automatic search: at least `min` of these filters (by key) in one "count" group, each at its own minimum.
+  // Automatic search: at least `min` of these filters (by trade id) in one "count" group, each at its own minimum.
   // With `soft`, each of them must also be on the item at least at that lower value (so one may be weaker, none missing).
-  countGroup?: { min: number; keys: string[]; soft?: Record<string, number> };
+  countGroup?: { min: number; ids: string[]; soft?: Record<string, number> };
   // i18n key; `reasonArg` replaces {cls}.
   reason?: string;
   reasonArg?: string;

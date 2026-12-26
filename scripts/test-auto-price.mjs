@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import './item-fixtures.mjs'; // registers the hook that resolves the app's extensionless TypeScript imports
 
-const { USELESS_WEIGHT, autoEligible, autoKind, autoTune, compareKeys, variantKeys, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
+const { USELESS_WEIGHT, autoEligible, autoKind, autoTune, compareKeys, variantKeys, withTotals, rankCandidates, planWithTop, suggestPrice, likeness, likenessScore, AUTO_MAX_PROBES } = await import('../renderer/src/web/price-check/filters/auto-price.ts');
 const { valueWeight, relativeWeights, weightScope } = await import('../renderer/src/web/price-check/filters/learned-weights.ts');
 const { listingValues } = await import('../renderer/src/web/price-check/trade/listing-values.ts');
 const { buildSearchQuery } = await import('../renderer/src/web/price-check/trade/pathofexile-trade.ts');
@@ -91,7 +91,7 @@ const ring = () =>
 // Fake site: answers by the shape of the search.
 const shape = (p) => {
   const on = p.stats.filter((s) => s.enabled && !s.hidden).map((s) => s.key);
-  return { on, min: p.countGroup?.min ?? null, soft: !!p.countGroup?.soft, keys: p.countGroup?.keys ?? [] };
+  return { on, min: p.countGroup?.min ?? null, soft: !!p.countGroup?.soft };
 };
 
 await test('raro: nenhum mod principal sai; primeiro todos, depois todos presentes com um mais fraco', async () => {
@@ -107,9 +107,9 @@ await test('raro: nenhum mod principal sai; primeiro todos, depois todos present
   assert.equal(r.mode, 'soft');
   assert.equal(r.used, 3);
   assert.equal(r.of, 4);
-  assert.deepEqual(r.plan.countGroup.keys.sort(), ['miniondmg', 'minionspeed', 'pseudo.res', 'rarity']);
+  assert.deepEqual(r.plan.countGroup.ids.sort(), ['explicit.miniondmg', 'explicit.minionspeed', 'explicit.rarity', 'pseudo.pseudo_total_elemental_resistance']);
   // all present at 60% of the value, three of them at 85%
-  assert.equal(r.plan.countGroup.soft['pseudo.res'], 48);
+  assert.equal(r.plan.countGroup.soft['pseudo.pseudo_total_elemental_resistance'], 48);
   assert.equal(r.plan.stats.find((x) => x.key === 'pseudo.res').min, 68);
 });
 
@@ -123,15 +123,15 @@ await test('raro: busca com um mais fraco vira AND no valor baixo + grupo count 
   assert.equal(count.filters.find((f) => f.id === 'pseudo.pseudo_total_elemental_resistance').value.min, 68);
 });
 
-await test('raro: sem anúncios nos passos apertados afrouxa até "pelo menos N"; nada chega = o passo que achou mais', async () => {
+await test('raro: sem anúncios nos passos apertados tira o mod menos valioso, nunca "qualquer N"; nada chega = o passo que achou mais', async () => {
   const seen = [];
   const r = await autoTune(ring(), async (p) => {
     const s = shape(p);
-    seen.push(`${s.min}${s.soft ? 's' : ''}`);
-    return s.min === 2 && !s.soft ? 30 : 0;
+    seen.push(s.soft ? `${s.min}s` : s.on.sort().join('+'));
+    return !s.soft && s.on.length === 2 ? 30 : 0;
   });
-  assert.deepEqual(seen, ['null', '3s', '2s', '3', '2']);
-  assert.equal(r.mode, 'count');
+  assert.deepEqual(seen, ['miniondmg+minionspeed+pseudo.res+rarity', '3s', '2s', 'miniondmg+minionspeed+rarity', 'miniondmg+rarity']);
+  assert.equal(r.mode, 'top');
   assert.equal(r.used, 2);
   const few = await autoTune(ring(), async (p) => (shape(p).min === 3 && shape(p).soft ? 2 : 0));
   assert.equal(few.mode, 'soft');
@@ -150,6 +150,70 @@ await test('raro: o preço vem do anúncio próximo ajustado, não do único id�
   assert.equal(s.basis, 'similar');
   assert.equal(s.near, 2);
   assert.ok(s.price > 15 && s.price < 22, `preço ${s.price}`);
+});
+
+// Gold Amulet from a real report (26/12/2026): priced 24 ex from junk without the minion levels; close ones asked for 20 div.
+const RARITY = '#% increased rarity of items found';
+const MINION = '# to level of all minion skills';
+const RES = 'pseudo.pseudo_total_elemental_resistance';
+const amulet = () =>
+  plan(
+    [
+      { key: RES, kind: 'stat', tradeId: RES, tag: 'pseudo', text: '+45% res', value: 45, enabled: false, min: 45, max: null, score: 3.2, sources: ['explicit.allres'] },
+      stat({ key: RARITY, tag: 'implicit', tradeId: 'implicit.rarity', roll: 0.9, value: 19 }),
+      stat({ key: '#% increased armour', tag: 'fractured', tier: 3, roll: 0.2, value: 34 }),
+      stat({ key: RARITY, tradeId: 'explicit.rarity', tier: 1, value: 34 }),
+      stat({ key: '#% increased evasion rating', tag: 'desecrated', tier: 1, roll: 1, value: 50 }),
+      stat({ key: MINION, tradeId: 'explicit.minion', tier: 1, value: 3 }),
+      stat({ key: 'allres', tier: 2, value: 15 }),
+    ],
+    { category: 'accessory.amulet' },
+  );
+
+await test('amuleto: nível de minions, raridade (implícita à parte) e resistência total mandam; defesas globais não', async () => {
+  const p = withTotals(amulet());
+  assert.deepEqual(compareKeys(p).slice(0, 4).map((k) => k.key), [MINION, RARITY, 'implicit:' + RARITY, RES]);
+  const calls = [];
+  const r = await autoTune(p, async (q) => (calls.push(q), 0));
+  assert.deepEqual(shape(calls[0]).on.sort(), [RARITY, RARITY, MINION, RES].sort());
+  for (const q of calls) {
+    // every step asks for the +3, never for one level less
+    const body = buildSearchQuery({ ...q, filters: FILTERS }, 'securable');
+    const minion = body.query.stats[0].filters.find((f) => f.id === 'explicit.minion' && !f.disabled);
+    assert.equal(minion.value.min, 3);
+  }
+  // one weaker: the implicit and the explicit rarity are two members, each with its own value
+  const soft = calls.find((q) => q.countGroup).countGroup;
+  assert.equal(new Set(soft.ids).size, 4);
+  assert.ok(soft.soft['implicit.rarity'] < 19 && soft.soft['explicit.rarity'] > 19);
+  assert.ok(r);
+});
+
+await test('amuleto: o preço sai dos anúncios próximos de 20 div', () => {
+  const v = (imp, rarity, res, evasion = 0) => ({ ['implicit:' + RARITY]: imp, [RARITY]: rarity, [MINION]: 3, [RES]: res, '#% increased evasion rating': evasion });
+  const rows = [
+    { div: 20, instant: true, values: v(20, 34, 38) },
+    { div: 22, instant: true, values: v(19, 34, 60, 31) },
+    { div: 39, instant: true, values: v(19, 31, 39) },
+  ];
+  const s = suggestPrice(rows, compareKeys(withTotals(amulet())), { now: NOW });
+  assert.equal(s.basis, 'similar');
+  assert.ok(s.price > 18 && s.price < 26, `preço ${s.price}`);
+});
+
+await test('busca recusada por excesso de filtros: segue para um passo menor; limite do site: para', async () => {
+  let n = 0;
+  const r = await autoTune(ring(), async () => (++n < 4 ? 'refused' : 12));
+  assert.equal(r.mode, 'top');
+  assert.equal(r.used, 3);
+  n = 0;
+  await autoTune(ring(), async () => (++n === 1 ? 0 : null));
+  assert.equal(n, 2);
+});
+
+await test('único: o implícito lido do anúncio não vira outra variação', () => {
+  const s = suggestPrice([{ div: 3, values: { def: 361, 'implicit:x': 5 } }], [{ key: 'def', value: 361, weight: 1 }], { now: NOW, variant: ['def'] });
+  assert.equal(s.other, 0);
 });
 
 // A plan with its own preset (flask): the filters the preset checked, dropped from the weakest when listings are few.

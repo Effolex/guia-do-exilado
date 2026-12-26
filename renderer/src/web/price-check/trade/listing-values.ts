@@ -1,3 +1,4 @@
+import { filterKey } from '../filters/auto-price';
 import type { StatFilter } from '../filters/interfaces';
 import { pseudoFilters } from '../filters/pseudo/pseudo-mods';
 import { value } from '../filters/util';
@@ -29,7 +30,8 @@ export function listingValues(it: TradeItem, match: Matcher, itemClass: string):
       const hit = match(text, types, ctx);
       const v = hit ? value(hit.values) : null;
       if (!hit || v === null) continue;
-      if (tag !== 'implicit') out[hit.key] = (out[hit.key] ?? 0) + v;
+      const key = filterKey({ key: hit.key, tag });
+      out[key] = (out[key] ?? 0) + v;
       stats.push({ key: hit.key, kind: 'stat', tradeId: '', tag, text, value: v, enabled: false, min: null, max: null });
     }
   }

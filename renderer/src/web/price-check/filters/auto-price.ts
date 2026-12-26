@@ -28,6 +28,15 @@ export const USELESS_WEIGHT = 0.4;
 // Filters scoring at least this are the item's core: the search never leaves one out by its own choice.
 const CORE_SCORE = 1;
 
+// The implicit can share its text with an explicit modifier (rarity on a Gold Amulet): apart, each is its own filter.
+export const filterKey = (s: Pick<StatFilter, 'key' | 'tag'>): string => (s.tag === 'implicit' ? 'implicit:' + s.key : s.key);
+// One level less is another item, not a weaker roll: never loosened.
+const SKILL_LEVEL = /^# to level of all .*skills$/;
+const RARITY = /^#% increased rarity of items found$/;
+// Global defences on an amulet: listings with top tiers of both sell for a few exalted (trade, 26/12/2026).
+const AMULET_DEFENCE = /^#% increased (armour|evasion rating)$/;
+const MINOR_SCORE = 0.5;
+
 // Every item searched by its listings; the exchange (currency, runes...) has no filters to pick, only the price to suggest.
 export function autoEligible(plan: PricePlan): boolean {
   return plan.mode === 'search';
@@ -68,24 +77,50 @@ function isUniqueOwnMod(s: StatFilter): boolean {
 // Higher = sets the price more. Tier 1 is the best tier of a modifier; the roll (0..1) breaks ties inside the tier.
 // A researched weight wins over the guess.
 export function autoScore(s: StatFilter, unique = false, learned?: LearnedWeights): number {
-  const w = learned?.[s.key];
+  const w = learned?.[filterKey(s)];
   if (w !== undefined) return w < USELESS_WEIGHT ? 0.2 : Math.min(4, 1 + w) + 0.2 * (s.roll ?? 0.5);
   if (unique) return 1 + 2 * (s.roll ?? 0.5);
   if (s.kind === 'prop') return s.propKey && DPS_PROPS.has(s.propKey) ? 3 : s.propKey === 'spirit' ? 2.5 : 1.5;
   if (s.tag === 'pseudo') return /movement_speed$/.test(s.tradeId) ? 3 : 2;
   const t = s.tier;
   const base = t == null ? 1 : t <= 1 ? 2.2 : t === 2 ? 1.8 : t === 3 ? 1.2 : t === 4 ? 0.8 : 0.4;
-  return base + 0.3 * (s.roll ?? 0.5);
+  const wanted = SKILL_LEVEL.test(s.key) ? 1.2 : RARITY.test(s.key) ? 0.5 : 0;
+  return base + wanted + 0.3 * (s.roll ?? 0.5);
+}
+
+// The explicit modifier with the same text as this implicit: together they make the total the buyer looks at.
+function explicitTwin(plan: PricePlan, s: StatFilter): StatFilter | undefined {
+  if (s.tag !== 'implicit' || s.hidden || !s.tradeId || s.value === null || s.option !== undefined || s.lowerBetter) return undefined;
+  return plan.stats.find((x) => x !== s && x.key === s.key && x.tag !== 'implicit' && x.tag !== 'pseudo' && isCandidate(x, 'mods'));
+}
+
+// autoScore with what only the whole item tells: its type and the implicit that adds to an explicit modifier.
+function scoreIn(plan: PricePlan, s: StatFilter, learned?: LearnedWeights): number {
+  const score = autoScore(s, !!plan.unique, learned);
+  if (plan.unique || learned?.[filterKey(s)] !== undefined) return score;
+  if (plan.category === 'accessory.amulet' && AMULET_DEFENCE.test(s.key)) return Math.min(MINOR_SCORE, score);
+  const twin = autoKind(plan) === 'mods' ? explicitTwin(plan, s) : undefined;
+  return twin ? Math.max(score, 0.9 * autoScore(twin, false, learned)) : score;
+}
+
+// The window checks few filters and may leave a total (resistance, life...) off, back to its separate lines. Buyers compare
+// the total, whatever modifiers make it: the automatic search goes back to it.
+const MAIN_TOTALS = /^pseudo\.pseudo_(total_(elemental_resistance|chaos_resistance|life)|increased_movement_speed)$/;
+export function withTotals(plan: PricePlan): PricePlan {
+  if (autoKind(plan) !== 'mods') return plan;
+  const off = plan.stats.filter((s) => s.tag === 'pseudo' && !s.enabled && !s.hidden && !!s.sources?.length && MAIN_TOTALS.test(s.tradeId));
+  if (!off.length) return plan;
+  const inside = new Set(off.flatMap((s) => s.sources!));
+  return { ...plan, stats: plan.stats.map((s) => (off.includes(s) ? { ...s, enabled: true } : inside.has(s.tradeId) ? { ...s, enabled: false, hidden: true } : s)) };
 }
 
 // Indexes into plan.stats, best first.
 export function rankCandidates(plan: PricePlan, learned?: LearnedWeights): number[] {
-  const unique = !!plan.unique;
   const kind = autoKind(plan);
   return plan.stats
     .map((s, i) => ({ i, s }))
-    .filter(({ s }) => isCandidate(s, kind))
-    .sort((a, b) => autoScore(b.s, unique, learned) - autoScore(a.s, unique, learned) || a.i - b.i)
+    .filter(({ s }) => isCandidate(s, kind) || (kind === 'mods' && !!explicitTwin(plan, s)))
+    .sort((a, b) => scoreIn(plan, b.s, learned) - scoreIn(plan, a.s, learned) || a.i - b.i)
     .map(({ i }) => i);
 }
 
@@ -106,7 +141,7 @@ export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 
   }
   const others = order.slice(k).filter((i) => plan.stats[i].kind === 'stat');
   const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
-  const countGroup = rest > 0 && others.length >= rest ? { min: rest, keys: others.map((i) => plan.stats[i].key) } : undefined;
+  const countGroup = rest > 0 && others.length >= rest ? { min: rest, ids: others.map((i) => plan.stats[i].tradeId) } : undefined;
   return { ...plan, stats, countGroup };
 }
 
@@ -116,15 +151,15 @@ export const LADDER_TARGET = 5;
 const SOFT_PCT = 40;
 
 // Core modifiers checked (near the item's value), minor ones unchecked, properties checked. `min` = how many of the
-// core ones must be near the value ("count" group); `soft` = the others must still be there, at a lower value.
-function ladderPlan(plan: PricePlan, core: number[], props: number[], order: number[], min: number | null, soft: boolean): PricePlan {
+// core ones must be near the value ("count" group); the others must still be there, at a lower value.
+function ladderPlan(plan: PricePlan, core: number[], props: number[], order: number[], min: number | null): PricePlan {
   const on = new Set([...core, ...props]);
   const ranked = new Set(order);
   const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
   if (min === null) return { ...plan, stats, countGroup: undefined };
-  const keys = core.map((i) => plan.stats[i].key);
-  const softMin = soft ? Object.fromEntries(core.map((i) => [plan.stats[i].key, withRange(plan.stats[i].value!, SOFT_PCT).min ?? 0])) : undefined;
-  return { ...plan, stats, countGroup: { min, keys, soft: softMin } };
+  const softOf = (s: StatFilter): number => (SKILL_LEVEL.test(s.key) ? s.value! : (withRange(s.value!, SOFT_PCT).min ?? 0));
+  const soft = Object.fromEntries(core.map((i) => [plan.stats[i].tradeId, softOf(plan.stats[i])]));
+  return { ...plan, stats, countGroup: { min, ids: core.map((i) => plan.stats[i].tradeId), soft } };
 }
 
 /** A filter the listings are compared on: the key is the same in `listingValues` (stat text key, pseudo id or "prop:x"). */
@@ -137,8 +172,8 @@ export interface CompareKey {
 export interface AutoResult {
   plan: PricePlan;
   // 'all': every core modifier near the item's value. 'soft': all present, `used` of them near the value.
-  // 'count': at least `used` of them near the value. 'top': only the `used` best ones (uniques: the others at any roll).
-  mode: 'all' | 'soft' | 'count' | 'top';
+  // 'top': only the `used` best ones (uniques: the others at any roll).
+  mode: 'all' | 'soft' | 'top';
   used: number;
   of: number;
   total: number;
@@ -156,18 +191,18 @@ export function variantKeys(plan: PricePlan): string[] | undefined {
 }
 
 export function compareKeys(plan: PricePlan, learned?: LearnedWeights): CompareKey[] {
-  const unique = !!plan.unique;
   return rankCandidates(plan, learned)
     .map((i) => plan.stats[i])
     // The comparison reads a bigger number as a better listing.
     .filter((s) => s.value !== null && s.value > 0 && !s.lowerBetter)
-    .map((s) => ({ key: s.key, value: s.value!, weight: autoScore(s, unique, learned) }));
+    .map((s) => ({ key: filterKey(s), value: s.value!, weight: scoreIn(plan, s, learned) }));
 }
 
-// `probe` returns the site's listing count for a plan, or null when the search failed (limit, network): tuning stops there.
+// `probe` returns the site's listing count for a plan, null when the search failed (limit, network): tuning stops there;
+// 'refused' = too many filters for the site: a later step, with fewer, may still pass.
 export async function autoTune(
   plan: PricePlan,
-  probe: (p: PricePlan) => Promise<number | null>,
+  probe: (p: PricePlan) => Promise<number | null | 'refused'>,
   opts: { target?: number; ladderTarget?: number; maxProbes?: number; learned?: LearnedWeights; relaxPct?: number } = {},
 ): Promise<AutoResult | null> {
   const target = opts.target ?? AUTO_TARGET;
@@ -176,37 +211,44 @@ export async function autoTune(
   const n = order.length;
   if (!n) return null;
   const compare = compareKeys(plan, opts.learned);
-  const relaxedPlan = applyRange(plan, opts.relaxPct ?? AUTO_RELAX_PCT);
+  const loosened = applyRange(plan, opts.relaxPct ?? AUTO_RELAX_PCT);
+  const relaxedPlan = { ...loosened, stats: loosened.stats.map((s) => (SKILL_LEVEL.test(s.key) && s.value !== null ? { ...s, min: s.value } : s)) };
   let probes = 0;
   let failed = false;
   const ask = async (p: PricePlan): Promise<number | null> => {
     if (failed || probes >= maxProbes) return null;
     probes++;
     const t = await probe(p);
+    if (t === 'refused') return null;
     if (t === null) failed = true;
     return t;
   };
   const done = (p: PricePlan, used: number, total: number, relaxed: boolean, rest = 0): AutoResult => ({ plan: p, mode: used === n ? 'all' : 'top', used, of: n, total, probes, relaxed, rest, compare });
 
   // A rare or magic piece: no core modifier is dropped by guessing. The site is asked for listings that have them all,
-  // then all with one weaker, then with one missing... and the first step with enough listings is the comparison.
+  // then all with one weaker, then without the least valuable one... and the first step with enough listings is the
+  // comparison. Never "any N of them": the cheapest listings would be the ones missing the modifier that sets the price.
   if (autoKind(plan) === 'mods') {
-    const scoreOf = (i: number) => autoScore(plan.stats[i], false, opts.learned);
+    const scoreOf = (i: number) => scoreIn(plan, plan.stats[i], opts.learned);
     const core = order.filter((i) => plan.stats[i].kind === 'stat' && scoreOf(i) >= CORE_SCORE);
     const props = order.filter((i) => plan.stats[i].kind !== 'stat');
     const c = core.length;
     if (c + props.length > 0) {
-      const steps: { min: number | null; soft: boolean }[] = [{ min: null, soft: false }];
-      if (c >= 2) steps.push({ min: c - 1, soft: true });
-      if (c >= 4) steps.push({ min: c - 2, soft: true });
-      if (c >= 2) steps.push({ min: c - 1, soft: false });
-      if (c >= 3) steps.push({ min: c - 2, soft: false });
-      if (c >= 6) steps.push({ min: Math.ceil(c / 2), soft: false });
+      // `top`: how many of the core ones (best first) are asked for; `soft`: how many of them near the value.
+      const steps: { top: number; soft: number | null }[] = [{ top: c, soft: null }];
+      if (c >= 2) steps.push({ top: c, soft: c - 1 });
+      if (c >= 4) steps.push({ top: c, soft: c - 2 });
+      if (c >= 2) steps.push({ top: c - 1, soft: null });
+      if (c >= 3) steps.push({ top: c - 2, soft: null });
+      if (c >= 6) steps.push({ top: Math.ceil(c / 2), soft: null });
       const tried: { plan: PricePlan; total: number; step: (typeof steps)[number] }[] = [];
       for (const step of steps) {
-        const p = ladderPlan(relaxedPlan, core, props, order, step.min, step.soft);
+        const p = ladderPlan(relaxedPlan, core.slice(0, step.top), props, order, step.soft);
         const t = await ask(p);
-        if (t === null) break;
+        if (t === null) {
+          if (failed) break;
+          continue;
+        }
         tried.push({ plan: p, total: t, step });
         if (t >= (opts.ladderTarget ?? LADDER_TARGET)) break;
       }
@@ -214,8 +256,8 @@ export async function autoTune(
       // Enough listings: the last step. Otherwise the tightest step that found the most.
       const last = tried[tried.length - 1];
       const pick = last.total >= (opts.ladderTarget ?? LADDER_TARGET) ? last : tried.reduce((a, b) => (b.total > a.total ? b : a));
-      const mode = pick.step.min === null ? 'all' : pick.step.soft ? 'soft' : 'count';
-      return { plan: pick.plan, mode, used: pick.step.min ?? c, of: c, total: pick.total, probes, relaxed: true, rest: 0, compare };
+      const mode = pick.step.soft !== null ? 'soft' : pick.step.top === c ? 'all' : 'top';
+      return { plan: pick.plan, mode, used: pick.step.soft ?? pick.step.top, of: c, total: pick.total, probes, relaxed: true, rest: 0, compare };
     }
   }
 
@@ -349,7 +391,7 @@ const MAX_UP = 1.5;
 const MAX_DOWN = 0.6;
 const CLOSEST = 3;
 
-const isPseudoOrProp = (key: string): boolean => key.startsWith('pseudo.') || key.startsWith('prop:');
+const isPseudoOrProp = (key: string): boolean => /^(pseudo\.|prop:|implicit:)/.test(key);
 
 export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], opts: { now?: number; variant?: string[] } = {}): PriceSuggestion | null {
   const now = opts.now ?? Date.now();

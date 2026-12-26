@@ -1,4 +1,4 @@
-import type { LearnedWeights } from './auto-price';
+import { filterKey, type LearnedWeights } from './auto-price';
 import type { PricePlan } from './interfaces';
 
 // "Research weights" results, kept on this computer only: per item type (or per unique), how much each modifier sets the price.
@@ -59,7 +59,7 @@ export function saveWeights(scope: string, weights: LearnedWeights, values: Reco
 
 /** The plan's filter values by key, to match researched weights to the item's own values. */
 export function planValues(plan: Pick<PricePlan, 'stats'>): Record<string, number | null> {
-  return Object.fromEntries(plan.stats.map((s) => [s.key, s.value]));
+  return Object.fromEntries(plan.stats.map((s) => [filterKey(s), s.value]));
 }
 
 // Fewer listings than this with the modifier: too few to tell, no weight is saved for it.
