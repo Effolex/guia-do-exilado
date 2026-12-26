@@ -124,11 +124,33 @@
 
 .rmode {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   flex: none;
   gap: 12px;
   margin-top: 8px;
   min-height: 26px;
+}
+
+.loose {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-dim, #a89886);
+  font-size: 13px;
+
+  input {
+    width: 110px;
+    cursor: pointer;
+  }
+
+  // Fixed width: the row does not move while dragging.
+  b {
+    min-width: 42px;
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
 }
 
 .hid {

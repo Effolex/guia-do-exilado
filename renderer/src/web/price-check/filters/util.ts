@@ -62,8 +62,17 @@ export function bounds(parts: ModPart[], values?: number[]): { lo: number; hi: n
 // The game shows at most two.
 const MAX_DECIMALS = 2;
 
+// The search margin the player picks with the slider, in percent.
+export const LOOSE_DEFAULT = 15;
+export const LOOSE_MAX = 50;
+// Up to this margin the value stops at the tier's worst roll; past it the player asked for weaker tiers too.
+export const TIER_FLOOR_PCT = 15;
+// One skill level less is another item, not a weaker roll.
+export const SKILL_LEVEL = /^# to level of all .*skills$/;
+export const marginFor = (key: string, percent: number): number => (SKILL_LEVEL.test(key) ? Math.min(percent, TIER_FLOOR_PCT) : percent);
+
 // Lowers the value the game shows by the percentage, rounding down to its precision (1.5 → 1.3 at 10%).
-// Like EE2, it stops at the tier's worst roll (a fixed +5 stays 5), and a stat where lower is better gets a maximum instead, raised by the percentage.
+// Like EE2, it stops at the tier's worst roll (a fixed +5 stays 5) up to TIER_FLOOR_PCT, and a stat where lower is better gets a maximum instead, raised by the percentage.
 export function withRange(
   v: number,
   percent: number,
@@ -71,6 +80,8 @@ export function withRange(
   lowerBetter = false,
 ): { min: number | null; max: number | null } {
   const f = percent / 100;
+  // Above LOOSE_MAX is the "any roll" of normal items, which keeps the tier's range.
+  if (b && b.hi > b.lo && percent > TIER_FLOOR_PCT && percent <= LOOSE_MAX) b = null;
   if (lowerBetter) return { min: null, max: Math.min(roundLike(v, v + Math.abs(v) * f, Math.ceil), b?.hi ?? Infinity) };
   const reduced = v >= 0 ? v * (1 - f) : v * (1 + f);
   return { min: Math.max(roundLike(v, reduced, Math.floor), b?.lo ?? -Infinity), max: null };

@@ -363,7 +363,7 @@ export interface AppConfig {
   // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
   display: { ultrawide: UltrawideMode };
 
-  price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; /** Leaves the player's own listings out of the results and of the suggested price. */ hideMine: boolean; bestMods: boolean; defaultAll: boolean; auto: boolean; restoreClipboard: boolean };
+  price: { enabled: boolean; league: string; statRange: number; /** Margin below the item's values in the price check search, in percent (0 = exact). */ loose: number; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; /** Leaves the player's own listings out of the results and of the suggested price. */ hideMine: boolean; bestMods: boolean; defaultAll: boolean; auto: boolean; restoreClipboard: boolean };
   pob: PobConfig;
   // Set: Upgrader and the comparator use this character instead of the followed build.
   character?: CharacterConfig;

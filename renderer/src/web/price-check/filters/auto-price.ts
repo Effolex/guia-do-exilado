@@ -1,6 +1,6 @@
 import { applyRange } from './adjust-filters';
 import type { PricePlan, StatFilter } from './interfaces';
-import { withRange } from './util';
+import { LOOSE_DEFAULT, SKILL_LEVEL, withRange } from './util';
 
 // Automatic search for magic, rare and unique items. The modifiers are ranked by how much they usually set the price
 // (or by the weights the player researched on the market), and the trade site is asked how many listings have the best
@@ -11,8 +11,6 @@ import { withRange } from './util';
 export const AUTO_TARGET = 10;
 // Searches the tuning may spend (the site allows 5 every 10 s; a sixth waits for the limit; the final search comes from the cache).
 export const AUTO_MAX_PROBES = 6;
-// The values are loosened by this much before a modifier is dropped.
-export const AUTO_RELAX_PCT = 15;
 // Categories whose own preset already decides every modifier (all count, or only the top tiers): flasks, charms, relics, tablets, waystones.
 const OWN_PRESET = /^(flask\.|sanctum\.|map\.)/;
 const CANDIDATE_TAGS = new Set<StatFilter['tag']>(['explicit', 'fractured', 'desecrated', 'crafted', 'sanctum']);
@@ -30,8 +28,6 @@ const CORE_SCORE = 1;
 
 // The implicit can share its text with an explicit modifier (rarity on a Gold Amulet): apart, each is its own filter.
 export const filterKey = (s: Pick<StatFilter, 'key' | 'tag'>): string => (s.tag === 'implicit' ? 'implicit:' + s.key : s.key);
-// One level less is another item, not a weaker roll: never loosened.
-const SKILL_LEVEL = /^# to level of all .*skills$/;
 const RARITY = /^#% increased rarity of items found$/;
 // Global defences on an amulet: listings with top tiers of both sell for a few exalted (trade, 26/12/2026).
 const AMULET_DEFENCE = /^#% increased (armour|evasion rating)$/;
@@ -147,17 +143,17 @@ export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 
 
 // Comparable listings wanted from a step of the ladder: few, but close to the item, beat many that lack a modifier.
 export const LADDER_TARGET = 5;
-// "All present, one may be weaker": the lower value every core modifier must still have.
-const SOFT_PCT = 40;
+// "All present, one may be weaker": how much further below the search margin that one may be.
+const SOFT_EXTRA_PCT = 25;
 
 // Core modifiers checked (near the item's value), minor ones unchecked, properties checked. `min` = how many of the
 // core ones must be near the value ("count" group); the others must still be there, at a lower value.
-function ladderPlan(plan: PricePlan, core: number[], props: number[], order: number[], min: number | null): PricePlan {
+function ladderPlan(plan: PricePlan, core: number[], props: number[], order: number[], min: number | null, softPct: number): PricePlan {
   const on = new Set([...core, ...props]);
   const ranked = new Set(order);
   const stats = plan.stats.map((s, i) => (ranked.has(i) ? { ...s, enabled: on.has(i) } : s));
   if (min === null) return { ...plan, stats, countGroup: undefined };
-  const softOf = (s: StatFilter): number => (SKILL_LEVEL.test(s.key) ? s.value! : (withRange(s.value!, SOFT_PCT).min ?? 0));
+  const softOf = (s: StatFilter): number => (SKILL_LEVEL.test(s.key) ? s.value! : (withRange(s.value!, softPct).min ?? 0));
   const soft = Object.fromEntries(core.map((i) => [plan.stats[i].tradeId, softOf(plan.stats[i])]));
   return { ...plan, stats, countGroup: { min, ids: core.map((i) => plan.stats[i].tradeId), soft } };
 }
@@ -178,7 +174,7 @@ export interface AutoResult {
   of: number;
   total: number;
   probes: number;
-  // Values loosened by AUTO_RELAX_PCT.
+  // Values loosened by the player's margin.
   relaxed: boolean;
   // "At least N of the others" added.
   rest: number;
@@ -211,7 +207,9 @@ export async function autoTune(
   const n = order.length;
   if (!n) return null;
   const compare = compareKeys(plan, opts.learned);
-  const loosened = applyRange(plan, opts.relaxPct ?? AUTO_RELAX_PCT);
+  // The margin is the player's choice (the slider): every step searches with it.
+  const relaxPct = opts.relaxPct ?? LOOSE_DEFAULT;
+  const loosened = applyRange(plan, relaxPct);
   const relaxedPlan = { ...loosened, stats: loosened.stats.map((s) => (SKILL_LEVEL.test(s.key) && s.value !== null ? { ...s, min: s.value } : s)) };
   let probes = 0;
   let failed = false;
@@ -223,7 +221,7 @@ export async function autoTune(
     if (t === null) failed = true;
     return t;
   };
-  const done = (p: PricePlan, used: number, total: number, relaxed: boolean, rest = 0): AutoResult => ({ plan: p, mode: used === n ? 'all' : 'top', used, of: n, total, probes, relaxed, rest, compare });
+  const done = (p: PricePlan, used: number, total: number, rest = 0): AutoResult => ({ plan: p, mode: used === n ? 'all' : 'top', used, of: n, total, probes, relaxed: relaxPct > 0, rest, compare });
 
   // A rare or magic piece: no core modifier is dropped by guessing. The site is asked for listings that have them all,
   // then all with one weaker, then without the least valuable one... and the first step with enough listings is the
@@ -243,7 +241,7 @@ export async function autoTune(
       if (c >= 6) steps.push({ top: Math.ceil(c / 2), soft: null });
       const tried: { plan: PricePlan; total: number; step: (typeof steps)[number] }[] = [];
       for (const step of steps) {
-        const p = ladderPlan(relaxedPlan, core.slice(0, step.top), props, order, step.soft);
+        const p = ladderPlan(relaxedPlan, core.slice(0, step.top), props, order, step.soft, relaxPct + SOFT_EXTRA_PCT);
         const t = await ask(p);
         if (t === null) {
           if (failed) break;
@@ -257,19 +255,15 @@ export async function autoTune(
       const last = tried[tried.length - 1];
       const pick = last.total >= (opts.ladderTarget ?? LADDER_TARGET) ? last : tried.reduce((a, b) => (b.total > a.total ? b : a));
       const mode = pick.step.soft !== null ? 'soft' : pick.step.top === c ? 'all' : 'top';
-      return { plan: pick.plan, mode, used: pick.step.soft ?? pick.step.top, of: c, total: pick.total, probes, relaxed: true, rest: 0, compare };
+      return { plan: pick.plan, mode, used: pick.step.soft ?? pick.step.top, of: c, total: pick.total, probes, relaxed: relaxPct > 0, rest: 0, compare };
     }
   }
 
-  // 1. Every modifier at the item's values: an item with few of them is often settled here.
-  const exact = await ask(planWithTop(plan, order, n));
-  if (exact === null) return null;
-  if (exact >= target) return done(planWithTop(plan, order, n), n, exact, false);
-  // 2. Every modifier, values loosened: the listing comparison then sorts better and worse rolls.
+  // 1. Every modifier: an item with few of them is often settled here. The listing comparison sorts better and worse rolls.
   const loose = await ask(planWithTop(relaxedPlan, order, n));
-  if (loose === null) return done(planWithTop(plan, order, n), n, exact, false);
-  if (loose >= target) return done(planWithTop(relaxedPlan, order, n), n, loose, true);
-  // 3. Loosened values, the largest k that still reaches the target (more filters never bring more listings).
+  if (loose === null) return null;
+  if (loose >= target) return done(planWithTop(relaxedPlan, order, n), n, loose);
+  // 2. The largest k that still reaches the target (more filters never bring more listings).
   const totals = new Map<number, number>([[n, loose]]);
   let best = 0;
   let lo = 1;
@@ -288,21 +282,20 @@ export async function autoTune(
     // Nothing reached the target: the most modifiers that still had a listing, else the most general search tried.
     const tried = [...totals.entries()].sort((a, b) => b[0] - a[0]);
     const withAny = tried.find(([, t]) => t > 0);
-    if (!withAny && exact > 0) return done(planWithTop(plan, order, n), n, exact, false);
     best = withAny?.[0] ?? tried[tried.length - 1][0];
-    return done(planWithTop(relaxedPlan, order, best), best, totals.get(best) ?? 0, true);
+    return done(planWithTop(relaxedPlan, order, best), best, totals.get(best) ?? 0);
   }
-  // 4. Closer comparables: the best k plus "at least half of the others" (rounded up), when that still reaches the target.
+  // 3. Closer comparables: the best k plus "at least half of the others" (rounded up), when that still reaches the target.
   const left = n - best;
   if (left >= 2 && !plan.unique) {
     const rest = Math.ceil(left / 2);
     const withRest = planWithTop(relaxedPlan, order, best, rest);
     if (withRest.countGroup) {
       const t = await ask(withRest);
-      if (t !== null && t >= target) return done(withRest, best, t, true, rest);
+      if (t !== null && t >= target) return done(withRest, best, t, rest);
     }
   }
-  return done(planWithTop(relaxedPlan, order, best), best, totals.get(best) ?? 0, true);
+  return done(planWithTop(relaxedPlan, order, best), best, totals.get(best) ?? 0);
 }
 
 // ---------- comparing listings with the item ----------

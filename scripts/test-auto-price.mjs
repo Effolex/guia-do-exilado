@@ -273,6 +273,24 @@ await test('pesos pesquisados mudam a ordem', () => {
   assert.equal(keys[0], 'low');
 });
 
+await test('margem do controle: todo passo usa o valor escolhido, 0 = exato, e o nível de habilidade nunca afrouxa', async () => {
+  const minOf = async (relaxPct) => {
+    const calls = [];
+    await autoTune(withTotals(amulet()), async (q) => (calls.push(q), 0), { relaxPct });
+    for (const q of calls) assert.equal(q.stats.find((x) => x.key === MINION).min, 3);
+    const soft = calls.find((q) => q.countGroup).countGroup.soft;
+    // the one that may be weaker is always asked for less than the others
+    assert.ok(soft[RES] < calls[0].stats.find((x) => x.key === RES).min, `margem ${relaxPct}`);
+    return calls[0].stats.find((x) => x.key === RES).min;
+  };
+  assert.equal(await minOf(0), 45);
+  assert.equal(await minOf(15), 38);
+  assert.equal(await minOf(50), 22);
+  let first;
+  await autoTune(flask(), async (q) => ((first ??= q), 50), { relaxPct: 30 });
+  assert.ok(first.stats.every((x) => x.min === 7), 'preset também começa na margem escolhida');
+});
+
 const morior = () =>
   plan(
     [

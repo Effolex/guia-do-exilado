@@ -11,7 +11,7 @@ const { buildPlan } = await import('../renderer/src/web/price-check/filters/crea
 const { createStatFilters } = await import('../renderer/src/web/price-check/filters/create-stat-filters.ts');
 const { createBasePlan } = await import('../renderer/src/web/price-check/filters/create-item-filters.ts');
 const { applyRange } = await import('../renderer/src/web/price-check/filters/adjust-filters.ts');
-const { withRange, uniqueRange, propRange, value, bounds, num, avgRange, nf, typesFor } = await import('../renderer/src/web/price-check/filters/util.ts');
+const { marginFor, withRange, uniqueRange, propRange, value, bounds, num, avgRange, nf, typesFor } = await import('../renderer/src/web/price-check/filters/util.ts');
 const { pseudoFilters } = await import('../renderer/src/web/price-check/filters/pseudo/pseudo-mods.ts');
 const { emptyModifierFilter } = await import('../renderer/src/web/price-check/filters/pseudo/empty-modifiers.ts');
 const { propertyFilters, applyQuality } = await import('../renderer/src/web/price-check/filters/pseudo/item-property.ts');
@@ -70,6 +70,18 @@ test('withRange: exato mantém o valor; amplo baixa 10% arredondando para baixo 
   assert.deepEqual(withRange(-50, BROAD), { min: -55, max: null });
   assert.deepEqual(withRange(0, BROAD), { min: 0, max: null });
   assert.equal(withRange(1.23456, EXACT).min, 1.23); // the game shows at most two decimals
+});
+
+test('withRange: até 15% para no pior roll do tier; acima disso aceita tiers mais fracos; número fixo e item normal não mudam', () => {
+  const tier = { lo: 100, hi: 119 };
+  assert.equal(withRange(110, 10, tier).min, 100);
+  assert.equal(withRange(110, 15, tier).min, 100);
+  assert.equal(withRange(110, 20, tier).min, 88);
+  assert.equal(withRange(110, 50, tier).min, 55);
+  assert.equal(withRange(5, 50, { lo: 5, hi: 5 }).min, 5);
+  assert.equal(withRange(110, 100, tier).min, 100);
+  assert.equal(marginFor('# to level of all minion skills', 50), 15);
+  assert.equal(marginFor('# to maximum life', 50), 50);
 });
 
 test('withRange e uniqueRange: menor é melhor (EE2 better -1) vira máximo, subindo a porcentagem', () => {

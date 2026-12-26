@@ -315,7 +315,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Adjusting the search' },
       {
         t: 'p',
-        text: 'Each modifier can be checked or unchecked, with a minimum and maximum value. Use **Exact** to look for items with the same values as yours or **Broad** to see slightly weaker items. You can also switch the league at the top of the window.',
+        text: 'Each modifier can be checked or unchecked, with a minimum and maximum value. The **Margin** slider sets how strict the search is: on the left, only values equal to or better than yours; to the right, weaker items too. With **Auto** on, the app picks the modifiers and the slider sets only the margin. You can also switch the league at the top of the window.',
       },
       { t: 'h', text: 'Trade account' },
       {

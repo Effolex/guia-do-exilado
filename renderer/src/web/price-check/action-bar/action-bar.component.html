@@ -1,13 +1,15 @@
 @if (state.plan(); as p) {
-  @let showRange = p.mode === 'search' && p.stats.length && !p.fixedRange;
-  @if (showRange || canQuality() || state.canAuto() || state.hiddenCount()) {
+  @if (state.canLoose() || canQuality() || state.canAuto() || state.hiddenCount()) {
     <div class="rmode">
-      @if (showRange) {
-        <button class="rm" [class.on]="!state.isAuto() && state.isExact()" (click)="setExact(true)" [title]="'price.rangeExactHint' | t"><i></i>{{ 'price.rangeExact' | t }}</button>
-        <button class="rm" [class.on]="!state.isAuto() && !state.isExact()" (click)="setExact(false)" [title]="'price.rangeBroadHint' | t: { n: state.broadPct() }"><i></i>{{ 'price.rangeBroad' | t: { n: state.broadPct() } }}</button>
+      @if (state.canLoose()) {
+        <label class="loose" [title]="'price.looseHint' | t">
+          <span>{{ 'price.loose' | t }}</span>
+          <input type="range" min="0" [max]="looseMax" step="5" [value]="state.looseThumb()" [disabled]="!!state.research()" [attr.aria-valuetext]="state.looseShown() + '%'" (input)="state.looseDrag.set(+$any($event.target).value)" (change)="state.setLoose(+$any($event.target).value)" />
+          <b>{{ state.looseShown() ? ('price.looseBy' | t: { n: state.looseShown() }) : ('price.looseExact' | t) }}</b>
+        </label>
       }
       @if (state.canAuto()) {
-        <button class="rm" [class.on]="state.isAuto()" [disabled]="state.autoBusy()" (click)="state.setMode(state.isAuto() && !showRange ? (state.isExact() ? 'exact' : 'broad') : 'auto')" [title]="'price.rangeAutoHint' | t"><i></i>{{ 'price.rangeAuto' | t }}</button>
+        <button class="rm" [class.on]="state.isAuto()" [attr.aria-pressed]="state.isAuto()" [disabled]="state.autoBusy() || !!state.research()" (click)="state.setAuto(!state.isAuto())" [title]="'price.rangeAutoHint' | t"><i></i>{{ 'price.rangeAuto' | t }}</button>
       }
       @if (state.hiddenCount()) {
         <button class="hid" [class.on]="state.showHidden()" (click)="state.showHidden.set(!state.showHidden())">{{ 'price.hidden' | t }} ({{ state.hiddenCount() }})</button>

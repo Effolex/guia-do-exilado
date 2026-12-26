@@ -53,7 +53,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: display ---
   display: { ultrawide: 'auto' },
 
-  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', hideMine: false, bestMods: true, defaultAll: false, auto: true, restoreClipboard: false },
+  price: { enabled: true, league: '', statRange: 10, loose: 15, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', hideMine: false, bestMods: true, defaultAll: false, auto: true, restoreClipboard: false },
   pob: { enabled: false, pobPath: '', activeProfileId: '', profiles: [], overlayPosition: 'cursor' },
   character: { profileId: '', pastedAt: 0, level: null, className: '', ascendancy: '', sourceUrl: '' },
   macros: {

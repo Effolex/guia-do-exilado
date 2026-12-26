@@ -315,7 +315,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Ajustar a busca' },
       {
         t: 'p',
-        text: 'Cada modificador pode ser marcado ou desmarcado, com valor mínimo e máximo. Use **Exata** para buscar itens com os mesmos valores do seu ou **Amplo** para ver itens um pouco mais fracos. Você também pode trocar a liga no topo da janela.',
+        text: 'Cada modificador pode ser marcado ou desmarcado, com valor mínimo e máximo. O controle **Margem** define o quanto a busca é rígida: à esquerda, só valores iguais ou melhores que os do seu item; mais à direita, também itens mais fracos. Com **Auto** ligado, o app escolhe os modificadores e o controle define só a margem. Você também pode trocar a liga no topo da janela.',
       },
       { t: 'h', text: 'Conta do trade' },
       {

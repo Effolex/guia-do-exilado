@@ -9,11 +9,14 @@ import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { tierCount } from '../item-check/mod-tiers';
 import { classTiers, craftSlug } from '../item-check/mod-tiers-data';
+import { applyRange } from './filters/adjust-filters';
 import { buildPlan } from './filters/create-plan';
-import { AUTO_RELAX_PCT, USELESS_WEIGHT, autoEligible, autoTune, compareKeys, filterKey, planWithTop, variantKeys, withTotals, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
+import { USELESS_WEIGHT, autoEligible, autoTune, compareKeys, filterKey, planWithTop, variantKeys, withTotals, rankCandidates, type AutoResult, type CompareKey } from './filters/auto-price';
 import { loadWeights, planValues, relativeWeights, saveWeights, valueWeight, weightScope } from './filters/learned-weights';
 import { CLASS_TO_CATEGORY, canonicalClass } from './filters/item-classes';
 import { buildSearchQuery } from './trade/pathofexile-trade';
+import { applyQuality } from './filters/pseudo/item-property';
+import { LOOSE_DEFAULT, LOOSE_MAX } from './filters/util';
 import type { TierCounter } from './filters/create-stat-filters';
 import { GameTextService } from './game-text.service';
 import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
@@ -29,6 +32,8 @@ import { PAGE_SIZE } from './trade/listing-rows';
 const AUTO_WAIT_S = 11;
 const COUNT_CAP = 10000;
 const RESEARCH_WAIT_S = 60;
+// The search runs this long after the last move of the slider, so adjusting it does not spend the site's limit.
+const LOOSE_WAIT_MS = 800;
 
 // Trade category → poe.ninja unique page.
 function ninjaUniqueType(category: string): string {
@@ -177,42 +182,106 @@ export class PriceCheckState {
     }
   }
 
-  readonly broadPct = computed(() => 10);
-  readonly isExact = computed(() => !!this.cfg.config().price.exact);
-  // Third search mode next to exact and broad: only for items the automatic search covers.
+  // How far below the item's values the search goes, in percent (0 = exact values), kept for the next items.
+  readonly loosePct = computed(() => {
+    const n = Number(this.cfg.config().price.loose ?? LOOSE_DEFAULT);
+    return Number.isFinite(n) ? Math.min(LOOSE_MAX, Math.max(0, n)) : LOOSE_DEFAULT;
+  });
+  // Slider position while it is being dragged: only the number on screen follows it.
+  readonly looseDrag = signal<number | null>(null);
+  readonly looseThumb = computed(() => this.looseDrag() ?? this.loosePct());
+  // Flasks and the base preset accept 2% at most: the number shown is the one the search uses.
+  readonly looseShown = computed(() => Math.min(this.looseThumb(), this.plan()?.maxRange ?? LOOSE_MAX));
+  // Tablets, relics and normal items have a margin of their own.
+  readonly canLoose = computed(() => {
+    const p = this.plan();
+    return p?.mode === 'search' && !!p.stats.length && !p.fixedRange && p.maxRange !== 0 && this.item()?.rarity !== 'Normal';
+  });
+  // Automatic choice of modifiers: only for items it covers.
   readonly canAuto = signal(false);
   readonly isAuto = computed(() => this.canAuto() && this.cfg.config().price.auto !== false);
 
-  // Auto: the modifiers are picked again from the item as it came. Exact/broad: the default filters come back at that range.
-  async setMode(mode: 'exact' | 'broad' | 'auto'): Promise<void> {
+  // On: the modifiers are picked again from the item as it came. Off: the default filters come back.
+  async setAuto(on: boolean): Promise<void> {
     const check = this.checkNo;
-    if (mode === 'auto') {
+    this.dropLooseSearch();
+    if (on) {
       const base = this.autoBase;
       const it = this.item();
       if (!base || !it || this.autoBusy() || this.research()) return;
       this.cfg.patch('price', { auto: true });
       const prev = this.plan()?.filters;
-      const start = prev ? { ...base, filters: { ...base.filters, currency: prev.currency, listed: prev.listed } } : base;
-      this.plan.set(start);
-      await this.autoSearch(start, check, loadWeights(weightScope(base, it.itemClass), planValues(base)));
-      if (check === this.checkNo) await this.search(true);
+      await this.tuneAndSearch(prev ? { ...base, filters: { ...base.filters, currency: prev.currency, listed: prev.listed } } : base, it, check);
       return;
     }
-    this.cfg.patch('price', { auto: false, exact: mode === 'exact' });
+    this.cfg.patch('price', { auto: false });
     const p = this.plan();
     if (!p) return;
     this.rebuild(p.preset === 'base' ? 'base' : 'pseudo');
     await this.search(true);
   }
 
+  private async tuneAndSearch(base: PricePlan, it: ParsedItem, check: number): Promise<void> {
+    const start = this.atMargin(base);
+    this.plan.set(start);
+    if (await this.autoSearch(start, check, loadWeights(weightScope(base, it.itemClass), planValues(base)))) await this.search(true);
+  }
+
+  // The plan with its minimums redone at the current margin; what is checked stays.
+  private atMargin(p: PricePlan): PricePlan {
+    const it = this.item();
+    const next = applyRange(p, this.rangePct());
+    return it && p.simQuality !== null ? applyQuality(next, it, p.simQuality, this.rangePct()) : next;
+  }
+
+  private looseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private dropLooseSearch(): void {
+    clearTimeout(this.looseTimer);
+    this.looseDrag.set(null);
+  }
+
+  // Slider released: saved at once, searched only after it rests.
+  setLoose(pct: number): void {
+    this.looseDrag.set(null);
+    if (pct === this.loosePct()) return;
+    this.cfg.patch('price', { loose: pct });
+    this.dirty.set(true);
+    clearTimeout(this.looseTimer);
+    const check = this.checkNo;
+    this.looseTimer = setTimeout(() => {
+      if (check === this.checkNo) void this.applyLoose(check);
+    }, LOOSE_WAIT_MS);
+  }
+
+  private async applyLoose(check: number): Promise<void> {
+    const p = this.plan();
+    const it = this.item();
+    // The weight research searches again by itself when it ends, already at the new margin.
+    if (!p || !it || this.research()) return;
+    const base = this.autoBase;
+    // The automatic choice is still the one on screen: made again, since another margin brings other listings.
+    if (this.isAuto() && base && (this.auto() || this.autoBusy()) && p.simQuality === base.simQuality) {
+      await this.tuneAndSearch({ ...base, filters: p.filters }, it, check);
+      return;
+    }
+    // Filters picked by hand stay as they are, only their minimums change.
+    this.tuneNo++;
+    this.autoBusy.set(false);
+    this.plan.set(this.atMargin(p));
+    await this.search(true);
+  }
+
   rangePct(): number {
     // Normal item: the price is the base, so defense and damage start at 0 instead of narrowing the search.
     if (this.item()?.rarity === 'Normal') return NORMAL_ITEM_RANGE_PCT;
-    return this.isExact() ? 0 : this.broadPct();
+    return this.loosePct();
   }
 
   // When a newer check starts, older ones give up after each wait.
   private checkNo = 0;
+  // Same for the automatic search: a new one (slider moved) replaces the one still running.
+  private tuneNo = 0;
 
   private lastText = '';
 
@@ -243,6 +312,7 @@ export class PriceCheckState {
   }
 
   private async startCheck(text: string, check: number): Promise<void> {
+    this.dropLooseSearch();
     this.preparing.set(false);
     this.pinned.set(false);
     this.problem.set(null);
@@ -336,8 +406,7 @@ export class PriceCheckState {
       this.variant.set(variantKeys(base));
       if (plan.unique) void this.loadUniqueRef(plan, parsed.itemClass, check);
       if (this.cfg.config().price.auto !== false) {
-        await this.autoSearch(base, check, learned);
-        if (check !== this.checkNo) return;
+        if (!(await this.autoSearch(base, check, learned))) return;
       }
     }
     await this.search();
@@ -365,22 +434,23 @@ export class PriceCheckState {
         this.autoWait.set(left);
         await new Promise((r) => setTimeout(r, 1000));
       }
-      this.autoWait.set(0);
+      if (alive()) this.autoWait.set(0);
     }
     return null;
   }
 
   // Picks the modifiers by asking the site how many listings each set brings; the final search then comes from the cache.
-  private async autoSearch(plan: PricePlan, check: number, learned?: Record<string, number>): Promise<void> {
+  // False when a newer check or a newer automatic search took its place.
+  private async autoSearch(plan: PricePlan, check: number, learned?: Record<string, number>): Promise<boolean> {
     const league = this.svc.league();
     const listing = this.listing();
-    const alive = () => check === this.checkNo;
+    const tune = ++this.tuneNo;
+    const alive = () => check === this.checkNo && tune === this.tuneNo;
     this.autoBusy.set(true);
     try {
       // One wait for the limit at most (a sixth search in 10 s), so the price does not take long.
-      // A normal item is already searched wide open (its range is 100%): loosening must never narrow it.
-      const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned, relaxPct: Math.max(AUTO_RELAX_PCT, this.rangePct()) });
-      if (!alive() || !r) return;
+      const r = await autoTune(plan, (p) => this.probeTotal(p, league, listing, alive, AUTO_WAIT_S), { learned, relaxPct: this.rangePct() });
+      if (!alive() || !r) return alive();
       this.plan.set(r.plan);
       this.auto.set({ mode: r.mode, used: r.used, of: r.of, total: r.total, probes: r.probes, relaxed: r.relaxed, rest: r.rest });
     } catch {
@@ -391,6 +461,7 @@ export class PriceCheckState {
         this.autoWait.set(0);
       }
     }
+    return alive();
   }
 
   // "Research weights": for each modifier at the item's value, how many listings of this type have it and how many of
@@ -463,9 +534,7 @@ export class PriceCheckState {
       this.researchMsg.set({ ok: true, text: this.i18n.t('price.researchDone', { n: Object.keys(weights).length, useless }) + (relative ? ' ' + this.i18n.t('price.researchRelative') : '') });
       this.research.set(null);
       // The search again with the new weights.
-      this.plan.set(base);
-      await this.autoSearch(base, check, learned);
-      if (alive()) await this.search(true);
+      await this.tuneAndSearch(base, it, check);
     } finally {
       if (alive()) this.research.set(null);
     }

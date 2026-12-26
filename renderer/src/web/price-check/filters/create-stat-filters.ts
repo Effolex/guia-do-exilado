@@ -1,5 +1,5 @@
 import type { StatFilter } from './interfaces';
-import { bounds, lineText, typesFor, value, withRange } from './util';
+import { bounds, lineText, marginFor, typesFor, value, withRange } from './util';
 import { CLASS_TO_CATEGORY, canonicalClass } from './item-classes';
 import type { ItemMod, ModPart, ParsedItem } from '../../../parser/item-parser';
 import type { PriceDataService } from '../trade/price-data.service';
@@ -110,7 +110,7 @@ export function createStatFilters(item: ParsedItem, data: PriceDataService, rang
     }
     const v = value(values);
     // Like EE2: tablets and charm slots are searched at the exact value (2 slots must not bring 1-slot belts).
-    const pct = item.itemClass === 'Tablets' || /charm slot/i.test(key) ? 0 : range;
+    const pct = item.itemClass === 'Tablets' || /charm slot/i.test(key) ? 0 : marginFor(key, range);
     const raw = bounds(parts, values);
     // "reduced"/"less" lines are searched as negative "increased"/"more": the tier range turns around too.
     // Like EE2, a fixed number is its own range.
