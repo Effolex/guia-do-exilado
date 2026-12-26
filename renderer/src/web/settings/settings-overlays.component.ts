@@ -54,7 +54,7 @@ type CastlesBlock = 'castles';
 // --- slot: treq ---
 type TreqBlock = 'treq';
 
-type BlockId = 'hud' | 'layouts' | 'item' | 'map' | 'compare' | 'price' | 'alarm' | 'note' | GemsBlock | TreeBlock | StashBlock | RunesBlock | FollowBlock | CastlesBlock | TreqBlock | WhiteboardBlock;
+type BlockId = 'hud' | 'layouts' | 'item' | 'map' | 'compare' | 'price' | 'alarm' | 'note' | 'maptimer' | GemsBlock | TreeBlock | StashBlock | RunesBlock | FollowBlock | CastlesBlock | TreqBlock | WhiteboardBlock;
 interface Block {
   id: BlockId;
   icon: string;
@@ -105,6 +105,7 @@ export class SettingsOverlaysComponent {
     price: { id: 'price', icon: 'coins', title: 'set.ovSize.price' },
     alarm: { id: 'alarm', icon: 'bell', title: 'set.ovAlarm' },
     note: { id: 'note', icon: 'scroll', title: 'set.ovSize.note' },
+    maptimer: { id: 'maptimer', icon: 'compass', title: 'set.ovMapTimer' },
 
     // --- slot: gems ---
     gems: { id: 'gems', icon: 'gem', title: 'gemsov.title' },
@@ -213,7 +214,7 @@ export class SettingsOverlaysComponent {
     this.cfg.patch('pob', { overlayPosition });
   }
 
-  protected resetPosition(kind: 'hud' | 'alarm' | 'note' | 'layouts' | 'gems' | 'runes' | 'follow'): void {
+  protected resetPosition(kind: 'hud' | 'alarm' | 'note' | 'maptimer' | 'layouts' | 'gems' | 'runes' | 'follow'): void {
     if (kind === 'hud') bridge.hud.resetPosition();
     else if (kind === 'layouts') bridge.layouts.resetPosition();
     else if (kind === 'gems') bridge.gems.resetPosition();

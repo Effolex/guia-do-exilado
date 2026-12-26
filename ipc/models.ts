@@ -357,8 +357,9 @@ export interface AppConfig {
   tradeRequests: { card: boolean; notify: boolean; sound: boolean; waitText: string; thanksText: string; pos?: { x: number; y: number } | null; pinned?: boolean };
 
   // --- slot: sessions ---
-  // summary = end-of-session card in the main window when the game closes; idleMin = minutes still before the session ends.
-  sessions: { summary: boolean; idleMin: number };
+  // summary = end-of-session card in the main window when the game closes; idleMin = minutes still before the session ends;
+  // mapTimer = time in the current map over the game.
+  sessions: { summary: boolean; idleMin: number; mapTimer: boolean };
   // --- slot: display ---
   // ultrawide: overlays open inside the centred 16:9 area ('auto' = when the game window is wider than 16:9).
   display: { ultrawide: UltrawideMode };
@@ -493,7 +494,7 @@ export interface HudQuestItem {
   verb: QuestVerb;
 }
 
-export type WidgetKind = 'alarm' | 'note';
+export type WidgetKind = 'alarm' | 'note' | 'maptimer';
 
 export interface WidgetSnapshot {
   // Set by the main process for each window: the capsule sits on the right side of the screen and opens to the left.
@@ -504,11 +505,13 @@ export interface WidgetSnapshot {
   // `at`: set for a time of day (no pause or restart).
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];
   notes: { id: string; title: string; text: string; icon: string; open: boolean; tasks: { id: string; text: string; done: boolean }[] }[];
+  // null: turned off. run null: not in a map. The window counts by itself from `since` (ms), on top of the `secs` of earlier trips.
+  mapTimer: { run: { name: string; secs: number; since: number } | null } | null;
 }
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
-  | { type: 'alarm-close' }
+  | { type: 'alarm-close' | 'map-timer-close' }
   | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 
@@ -558,7 +561,7 @@ export interface PersistedState {
   characters: Record<string, SavedCampaign>;
 }
 
-export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live' | 'castles' | 'treq';
+export type OverlaySizeKind = 'hud' | 'alarm' | 'note' | 'maptimer' | 'price' | 'compare' | 'layouts' | 'gems' | 'tree' | 'stash' | 'runes' | 'follow' | 'notice' | 'live' | 'castles' | 'treq';
 
 export interface LayoutArea {
   areaId: string;

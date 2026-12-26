@@ -11,7 +11,7 @@ const { showOverlay, hideOverlay } = require('./overlay-show.cjs');
 const { uiArea } = require('./game-place.cjs');
 const { anchorFrom, boundsFrom, clampRect, keepUnder, readAnchor, cleanSize, maxHeight } = require('./widget-place.cjs');
 
-const WIDGET_KINDS = ['alarm', 'note'];
+const WIDGET_KINDS = ['alarm', 'note', 'maptimer'];
 
 // Window widths at 1080p before the capsules (0.12.2 and older): only to read positions saved back then.
 const OLD_WIDTH = { alarm: 237, note: 230 };
@@ -19,7 +19,7 @@ const OLD_ZOOM = 0.906;
 const widgetWins = shared.widgetWins;
 const widgetShown = {};
 const widgetDrag = {};
-const widgetSize = { alarm: cleanSize(), note: cleanSize() };
+const widgetSize = { alarm: cleanSize(), note: cleanSize(), maptimer: cleanSize() };
 const widgetAnchor = {};
 let widgetStore = null;
 let widgetPos = {};
@@ -35,6 +35,8 @@ const areaOf = (b) => screen.getDisplayMatching({ x: Math.round(b.x), y: Math.ro
 function widgetDefaultAnchor(kind) {
   const area = uiArea(screen.getPrimaryDisplay().bounds);
   const z = kindZoom(kind);
+  // Left of the minimap, right of where the boss life bar shows.
+  if (kind === 'maptimer') return { x: Math.round(area.x + area.width * 0.8), y: Math.round(area.y + 14 * z), right: true };
   return kind === 'alarm'
     ? { x: Math.round(area.x + area.width - 18 * z), y: Math.round(area.y + 70 * z), right: true }
     : { x: Math.round(area.x + 18 * z), y: Math.round(area.y + 108 * z), right: false };
@@ -116,17 +118,17 @@ function evalWidgets(fg = shared.lastFg) {
   const want = {
     alarm: !!widgetState.alarmOverlay && widgetState.alarms.length > 0 && (inGame || ringing),
     note: widgetState.notes.length > 0 && inGame,
+    maptimer: widgetHasContent('maptimer') && inGame,
   };
-  const hasContent = { alarm: !!widgetState.alarmOverlay && widgetState.alarms.length > 0, note: widgetState.notes.length > 0 };
   for (const kind of WIDGET_KINDS) {
     let win = widgetWins[kind];
     if (win && win.isDestroyed()) win = widgetWins[kind] = null;
     // Created (hidden if need be) as soon as there is content, so OBS gets its size; with none the window is closed.
     if (!win) {
-      if (!hasContent[kind]) continue;
+      if (!widgetHasContent(kind)) continue;
       createWidgetWindow(kind);
       win = widgetWins[kind];
-    } else if (!hasContent[kind] && !want[kind] && !widgetDrag[kind]) {
+    } else if (!keepsWindow(kind) && !want[kind] && !widgetDrag[kind]) {
       widgetWins[kind] = null;
       widgetShown[kind] = false;
       win.destroy();
@@ -147,7 +149,13 @@ function evalWidgets(fg = shared.lastFg) {
 
 function widgetHasContent(kind) {
   if (!widgetState) return false;
+  if (kind === 'maptimer') return !!widgetState.mapTimer?.run;
   return kind === 'alarm' ? !!widgetState.alarmOverlay && widgetState.alarms.length > 0 : widgetState.notes.length > 0;
+}
+
+// The map timer comes and goes with every portal: its window only closes when it is turned off.
+function keepsWindow(kind) {
+  return kind === 'maptimer' ? !!widgetState?.mapTimer : widgetHasContent(kind);
 }
 
 // The game may put itself on top again when focused.

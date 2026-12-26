@@ -184,7 +184,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Map history and Sessions' },
       {
         t: 'p',
-        text: 'Both screens are in the side menu, under **General**. Guia do Exilado keeps track of every map you run. In **Map history**, you see the average time, the best time and how many maps had a death. Click a map to see only that one, with its boss and every run you did. In **Sessions**, you see how each time you played went: how many maps you ran, how many per hour and where the time went.',
+        text: 'Both screens are in the side menu, under **General**. Guia do Exilado keeps track of every map you run. In **Map history**, you see the average time, the best time and how many maps had a death. Click a map to see only that one, with its boss and every run you did. In **Sessions**, you see how each time you played went: how many maps you ran, how many per hour and where the time went. Inside a map, its time shows over the game: drag it to move it, or turn it off in **Settings**, under **Map time**.',
       },
       { t: 'h', text: 'Waystone panel' },
       {

@@ -12,6 +12,7 @@ import { PersistedStateService } from './leveling/persisted-state.service';
 import { TimerService } from './leveling/timer.service';
 import { UpdateService } from './background/update.service';
 import { sameScreen } from './shell/nav-groups';
+import { MapClockService } from './map-check/map-clock.service';
 import { MotionService } from './ui/motion.service';
 
 // Overlay windows only display data and must skip the full start: it would run twice, and in OBS it breaks the page.
@@ -51,6 +52,8 @@ export const appConfig: ApplicationConfig = {
       const timer = inject(TimerService);
       const characters = inject(CampaignCharactersService);
       const log = inject(LogWatcherService);
+      // Before log.start(): the area the player is already in is only announced once.
+      inject(MapClockService);
       const updates = inject(UpdateService);
       const obsView = inject(ObsAppViewService);
       await Promise.all([data.load(), config.load(!isHudWindow() || !bridge.isElectron)]);

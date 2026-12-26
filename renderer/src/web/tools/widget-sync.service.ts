@@ -1,14 +1,32 @@
 import { Injectable, computed, effect, inject } from '@angular/core';
 import { bridge } from '../background/bridge';
+import { ConfigService } from '../background/config.service';
+import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
+import { isRunning } from '../map-check/map-clock';
+import { MapClockService } from '../map-check/map-clock.service';
+import { MapTrackerService } from '../map-check/map-tracker.service';
 import type { WidgetSnapshot } from '../background/models';
 import { ToolsService, clock, hhmm } from './tools.service';
 
-// The main window owns the alarms and notes; this publishes what the overlays show and runs their buttons.
+// The main window owns the alarms, the notes and the map time; this publishes what the overlays show and runs their buttons.
 @Injectable({ providedIn: 'root' })
 export class WidgetSyncService {
   private tools = inject(ToolsService);
   private i18n = inject(I18n);
+  private cfg = inject(ConfigService);
+  private data = inject(DataService);
+  private maps = inject(MapTrackerService);
+  private mapClock = inject(MapClockService);
+
+  private readonly mapTimer = computed<WidgetSnapshot['mapTimer']>(() => {
+    if (this.cfg.config().sessions?.mapTimer === false) return null;
+    const c = this.mapClock.clock();
+    if (!isRunning(c)) return { run: null };
+    // Some endgame areas are not in the map list.
+    const map = this.maps.mapOf(c.areaId);
+    return { run: { name: map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap'), secs: c.secs, since: c.since } };
+  });
 
   // Only changes when the text changes (the clock ticks 4x per second).
   private readonly snapshot = computed<WidgetSnapshot>(
@@ -30,6 +48,7 @@ export class WidgetSyncService {
         .notes()
         .filter((n) => n.pinned)
         .map((n) => ({ id: n.id, title: n.title.trim(), text: n.text, icon: n.icon || 'edit', open: !!n.open, tasks: n.tasks ?? [] })),
+      mapTimer: this.mapTimer(),
     }),
     { equal: (x, y) => JSON.stringify(x) === JSON.stringify(y) },
   );
@@ -56,6 +75,9 @@ export class WidgetSyncService {
           break;
         case 'alarm-close':
           this.tools.overlayClosed.set(true);
+          break;
+        case 'map-timer-close':
+          void this.cfg.patch('sessions', { mapTimer: false });
           break;
         case 'note-open':
           this.tools.toggleOpen(cmd.id);

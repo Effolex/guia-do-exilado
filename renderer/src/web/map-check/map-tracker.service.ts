@@ -104,11 +104,15 @@ export class MapTrackerService {
     return id.slice(3).replace(/_noboss$/, '');
   }
 
+  mapOf(areaId: string): AtlasMap | undefined {
+    const key = this.mapKey(areaId);
+    return key ? this.byId().get(key) : undefined;
+  }
+
   private onArea(areaId: string, level: number, seed: string | null): void {
     if (this.open && isInsideMap(areaId)) return;
     this.closeOpen();
-    const key = this.mapKey(areaId);
-    const map = key ? this.byId().get(key) : undefined;
+    const map = this.mapOf(areaId);
     this.current.set(map ?? null);
     if (!map) return;
     const now = Date.now();
