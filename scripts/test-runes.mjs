@@ -73,6 +73,12 @@ same(qm('divine'), 'Divine Orb', 'enter: item fora da lista, único');
 same(qm('3x'), null, 'enter: só quantidade');
 const two = rn.buildRows([{ name: 'Rune of Reach', cat: 'Runes', qty: [1] }], [{ name: 'Rune of Reach', cat: 'Runes', div: 1, image: '' }, { name: 'Greater Rune of Reach', cat: 'Runes', div: 2, image: '' }]);
 same(rn.quickMatch(two, 'reach')?.name ?? null, 'Rune of Reach', 'enter: só uma conhecida entre as achadas');
+// poe.ninja lists Sagas in Ritual and Alloys in Verisium: the reward keeps its category and still gets the price.
+const moved = rn.buildRows(
+  [{ name: "Vorana's Saga", cat: 'Expedition', qty: [1] }, { name: 'Adaptive Alloy', cat: 'Currency', qty: [1] }],
+  [{ name: "Vorana's Saga", cat: 'Ritual', div: 0.12, image: '' }, { name: 'Adaptive Alloy', cat: 'Verisium', div: 0.3, image: '' }, { name: 'Omen of Light', cat: 'Ritual', div: 1, image: '' }],
+);
+same(moved.map((r) => [r.name, r.cat, r.div, r.known]), [["Vorana's Saga", 'Expedition', 0.12, true], ['Adaptive Alloy', 'Currency', 0.3, true]], 'preço: saga e liga em outra página do poe.ninja');
 
 let picks = rn.addPick([], 'Greater Orb of Augmentation', 3);
 picks = rn.addPick(picks, 'Warding Rune of Reinforcement', 1);
@@ -84,6 +90,11 @@ same(totals.map((t) => [t.name, t.qty, t.total]), [
   ['Warding Rune of Nourishment', 1, null],
 ], 'totais');
 same(rn.bestPick(totals), 'Warding Rune of Reinforcement', 'melhor escolha');
+same(rn.leadOver(totals), 0.05 - 0.006, 'diferença para a segunda');
+same(rn.leadOver(totals.slice(1)), null, 'diferença: só uma com preço');
+same(rn.leadOver([]), null, 'diferença: nada escolhido');
+same(rn.leadOver([totals[0], { ...totals[0], name: 'B' }]), 0, 'diferença: empate');
+same(rn.leadOver([{ ...totals[0], total: 0.1 * 3 }, { ...totals[0], total: 0.3 }]), 0, 'diferença: empate com arredondamento');
 picks = rn.setPickQty(picks, 'Greater Orb of Augmentation', 30);
 same(rn.bestPick(rn.pickTotals(picks, rows)), 'Greater Orb of Augmentation', 'quantidade muda a melhor escolha');
 picks = rn.addPick(picks, 'Greater Orb of Augmentation', 2);
@@ -119,6 +130,12 @@ for (const r of data.rewards) {
 }
 for (const n of ['Warding Rune of Nourishment', 'Warding Rune of Reinforcement', 'Greater Orb of Augmentation', 'Uncut Skill Gem (Level 19)']) {
   ok(data.rewards.some((r) => r.name === n), `lista: falta ${n} (visto no jogo)`);
+}
+
+{
+  const pt = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/names-pt.json'), 'utf8'));
+  const has = (n) => ['uniques', 'items', 'monsters', 'bases', 'classes', 'areas'].some((k) => pt[k]?.[n] || pt[k]?.[n.replace(/'/g, '')]);
+  for (const r of data.rewards) ok(has(r.name), `lista: sem nome em português (${r.name})`);
 }
 
 console.log(errors ? `${errors} erro(s) em ${checked} conferências` : `ok: ${checked} conferências`);

@@ -29,6 +29,15 @@ module.exports = {
   // --- slot: live ---
   liveWin: null,
 
+  // --- slot: castles ---
+  castlesWin: null,
+
+  // --- slot: treq ---
+  treqWin: null,
+
+  // --- slot: whiteboard ---
+  whiteboardWin: null,
+
   exclusiveOverlays: new Map(),
 
   widgetWins: {},
@@ -58,6 +67,7 @@ module.exports = {
   // Called once when the game window disappears (closed), after the 8 s grace.
   onGameGone: [],
   gameMissing: false,
+  gameElevated: false,
   escHeld: false,
   // A hotkey field of the main window waits for a key: ESC clears it instead of hiding the Guide.
   keyCapture: false,

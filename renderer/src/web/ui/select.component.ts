@@ -1,6 +1,6 @@
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
 
 export interface SelectOption {
   value: string | number;
@@ -8,45 +8,54 @@ export interface SelectOption {
   image?: string;
 }
 
+// Gap kept from the window edge.
+const EDGE = 8;
+
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
 // Search field with more than 4 options; options sorted unless [sort]="false".
 @Component({
   selector: 'app-select',
   imports: [TPipe, IconComponent],
+  host: { '[class.is-open]': 'open()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="sel" [class.compact]="compact()" [class.open]="open()" [disabled]="disabled()" (click)="toggle()" (keydown)="onKey($event)" [attr.aria-expanded]="open()" [attr.aria-label]="label() || null" aria-haspopup="listbox">
+    <button type="button" class="sel" [class.compact]="compact()" [class.open]="open()" [disabled]="disabled()" (click)="toggle()" (keydown)="onKey($event)" [attr.aria-expanded]="open()" [attr.aria-label]="named()" aria-haspopup="listbox" [attr.aria-controls]="open() ? uid + '-list' : null" [attr.aria-activedescendant]="open() && shown().length ? uid + '-' + active() : null">
       @if (icon()) {
         <app-icon class="lead" [name]="icon()" [size]="15" />
+      }
+      @if (prefix()) {
+        <span class="pre">{{ prefix() }}</span>
       }
       @if (current()?.image; as img) {
         <img class="img" [src]="img" alt="" />
       }
-      <span class="lbl">{{ current()?.label ?? placeholder() }}</span>
+      <span #lbl class="lbl" [title]="cut() ? (current()?.label ?? placeholder()) : ''" (mouseenter)="cut.set(lbl.scrollWidth > lbl.clientWidth)">{{ current()?.label ?? placeholder() }}</span>
       <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
     </button>
     @if (open()) {
-      <ul class="panel" role="listbox" [style.top.px]="pos().top" [style.bottom.px]="pos().bottom" [style.left.px]="pos().left" [style.min-width.px]="pos().width" [style.max-height.px]="pos().maxH">
+      <div class="panel" [style.top.px]="pos().top" [style.bottom.px]="pos().bottom" [style.left.px]="pos().left" [style.min-width.px]="pos().width" [style.max-height.px]="pos().maxH">
         @if (searchable()) {
-          <li class="srch"><input type="text" [value]="query()" [placeholder]="'select.search' | t" (input)="onQuery($any($event.target).value)" (keydown)="onKey($event)" /></li>
+          <div class="srch"><input type="text" [value]="query()" [placeholder]="'select.search' | t" (input)="onQuery($any($event.target).value)" (keydown)="onKey($event)" [attr.aria-controls]="uid + '-list'" [attr.aria-activedescendant]="shown().length ? uid + '-' + active() : null" /></div>
         }
-        @for (o of shown(); track o.value; let i = $index) {
-          <li role="option" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o)">
-            <span class="opt">
-              @if (o.image) {
-                <img class="img" [src]="o.image" alt="" />
+        <ul class="list" role="listbox" [id]="uid + '-list'">
+          @for (o of shown(); track o.value; let i = $index) {
+            <li role="option" [id]="uid + '-' + i" [class.on]="o.value === value()" [class.hl]="i === active()" [attr.aria-selected]="o.value === value()" (mouseenter)="active.set(i)" (mousedown)="$event.preventDefault()" (click)="pick(o)">
+              <span class="opt">
+                @if (o.image) {
+                  <img class="img" [src]="o.image" alt="" />
+                }
+                <span class="txt">{{ o.label }}</span>
+              </span>
+              @if (o.value === value()) {
+                <svg class="tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
               }
-              {{ o.label }}
-            </span>
-            @if (o.value === value()) {
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
-            }
-          </li>
-        } @empty {
-          <li class="none">—</li>
-        }
-      </ul>
+            </li>
+          } @empty {
+            <li class="none">—</li>
+          }
+        </ul>
+      </div>
     }
   `,
   styles: `
@@ -63,12 +72,12 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       justify-content: space-between;
       gap: 12px;
       width: 100%;
-      min-width: 160px;
+      min-width: var(--select-min, 160px);
       height: 2.5rem;
       padding: 0 14px 0 16px;
-      font-size: var(--fs-md);
+      font-size: var(--select-fs, var(--fs-md));
       border: 1px solid var(--line);
-      border-radius: 999px;
+      border-radius: var(--select-r, 999px);
       background: var(--bg-2);
       color: var(--text);
       font-family: inherit;
@@ -93,7 +102,7 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
     }
     .sel.compact {
       min-width: 0;
-      height: 2rem;
+      height: var(--select-h, 2rem);
       gap: 8px;
       padding: 0 10px 0 12px;
       font-size: var(--fs-sm);
@@ -101,6 +110,21 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.02);
       color: var(--text-2);
+      &:focus-visible,
+      &.open {
+        border-color: var(--copper);
+        background: var(--panel-2);
+      }
+    }
+    .pre {
+      flex: none;
+      color: var(--text-2);
+      + .lbl,
+      + .img + .lbl {
+        max-width: 11rem;
+        color: var(--title);
+        font-weight: 600;
+      }
     }
     .lead {
       flex: none;
@@ -123,7 +147,8 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: var(--select-wrap, nowrap);
+      line-height: var(--select-lh, inherit);
     }
     .chev {
       flex: none;
@@ -133,74 +158,106 @@ const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true
     .open .chev {
       transform: rotate(180deg);
     }
+    /* Only the list scrolls, so the search box stays put and the scrollbar keeps clear of the rounded corners. */
     .panel {
       position: fixed;
       z-index: 10000;
-      margin: 0;
-      padding: 6px;
+      box-sizing: border-box;
+      max-width: calc(100vw - 16px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       font-size: var(--fs-md);
-      list-style: none;
-      overflow-y: auto;
       border: 1px solid var(--copper-dim);
       border-radius: 14px;
       background: var(--panel-2);
       box-shadow:
         0 14px 34px rgba(0, 0, 0, 0.65),
         inset 0 1px 0 rgba(255, 220, 180, 0.05);
+    }
+    .srch {
+      flex: none;
+      padding: 8px;
+      border-bottom: 1px solid var(--line);
+      input {
+        width: 100%;
+        height: 2.25rem;
+        padding: 0 12px;
+        border: 1px solid var(--line-2);
+        border-radius: 10px;
+        background: var(--bg-2);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--fs-sm);
+        &:focus {
+          outline: none;
+          border-color: var(--copper);
+        }
+      }
+    }
+    .list {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin: 0;
+      padding: 6px 4px 6px 6px;
+      list-style: none;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      &::-webkit-scrollbar {
+        width: 10px;
+      }
+      &::-webkit-scrollbar-track {
+        background: transparent;
+        margin: 6px;
+      }
+      &::-webkit-scrollbar-thumb {
+        background: #4a3f33;
+        border-radius: 99px;
+        border: 3px solid var(--panel-2);
+      }
+      &:hover::-webkit-scrollbar-thumb {
+        background: #6b5640;
+      }
       li {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 9px 12px;
+        height: 38px;
+        padding: 0 12px;
         border-radius: 9px;
         color: var(--text-2);
         cursor: pointer;
         white-space: nowrap;
-        svg {
-          color: var(--copper-2);
-        }
         &.hl {
           background: rgba(194, 122, 67, 0.22);
           color: #f4ebde;
         }
         &.on {
           color: var(--copper-2);
+          font-weight: 600;
         }
         &.none {
           color: var(--muted);
           cursor: default;
         }
-        &.srch {
-          position: sticky;
-          top: -6px;
-          z-index: 1;
-          margin: -6px -6px 4px;
-          padding: 8px;
-          background: var(--panel-2);
-          cursor: default;
-          input {
-            width: 100%;
-            height: 2.1rem;
-            padding: 0 12px;
-            border: 1px solid var(--line-2);
-            border-radius: 999px;
-            background: var(--bg-2);
-            color: var(--text);
-            font: inherit;
-            font-size: var(--fs-sm);
-            &:focus {
-              outline: none;
-              border-color: var(--copper);
-            }
-          }
-        }
       }
+    }
+    .txt {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tick {
+      flex: none;
+      color: var(--copper-2);
     }
   `,
 })
 export class SelectComponent {
   private host = inject(ElementRef<HTMLElement>);
+  private injector = inject(Injector);
 
   readonly options = input<SelectOption[]>([]);
   readonly value = input<string | number | null>(null);
@@ -210,9 +267,15 @@ export class SelectComponent {
   readonly compact = input(false);
   readonly icon = input('');
   readonly label = input('');
+  // Name of the filter inside the button ("Classe Todas").
+  readonly prefix = input('');
   readonly valueChange = output<string | number>();
 
   protected readonly open = signal(false);
+  protected readonly cut = signal(false);
+  // Ids tie the highlighted option to the button for screen readers.
+  private static seq = 0;
+  protected readonly uid = `app-select-${++SelectComponent.seq}`;
   protected readonly active = signal(0);
   protected readonly pos = signal<{ top: number | null; bottom: number | null; left: number; width: number; maxH: number }>({ top: 0, bottom: null, left: 0, width: 160, maxH: 320 });
 
@@ -227,6 +290,8 @@ export class SelectComponent {
     return q ? this.sorted().filter((o) => o.label.toLowerCase().includes(q)) : this.sorted();
   });
   protected readonly current = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
+  // A filter button is read with its choice.
+  protected readonly named = computed(() => (this.prefix() ? `${this.prefix()}: ${this.current()?.label ?? this.placeholder()}` : this.label() || null));
 
   protected toggle(): void {
     if (this.open()) this.close();
@@ -239,7 +304,7 @@ export class SelectComponent {
     const r = el.getBoundingClientRect();
     const below = window.innerHeight - r.bottom - 12;
     const above = r.top - 12;
-    const wantH = Math.min(320, this.sorted().length * 40 + 14);
+    const wantH = Math.min(320, this.sorted().length * 38 + 14 + (this.searchable() ? 53 : 0));
     const flip = below < wantH && above > below;
     this.pos.set({
       top: flip ? null : r.bottom + 6,
@@ -252,8 +317,18 @@ export class SelectComponent {
     const idx = this.sorted().findIndex((o) => o.value === this.value());
     this.active.set(Math.max(0, idx));
     this.open.set(true);
+    // The list can be wider than its button: its real width is known only after it shows.
+    afterNextRender(() => this.keepInside(), { injector: this.injector });
     if (this.searchable()) setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.srch input')?.focus());
     setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector('li.hl')?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  private keepInside(): void {
+    const w = (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.panel')?.offsetWidth ?? 0;
+    const p = this.pos();
+    if (p.left + w <= window.innerWidth - EDGE) return;
+    const right = Math.min(p.left + p.width, window.innerWidth - EDGE);
+    this.pos.set({ ...p, left: Math.max(EDGE, right - w) });
   }
 
   private close(): void {
@@ -309,6 +384,11 @@ export class SelectComponent {
       }
     } else if (ev.key === 'Tab') {
       this.close();
+      // The search box goes away with the list, and the focus would go with it.
+      if (this.searchable()) {
+        ev.preventDefault();
+        this.focusButton();
+      }
     }
   }
 

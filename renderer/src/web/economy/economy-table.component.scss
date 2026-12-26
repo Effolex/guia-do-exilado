@@ -7,9 +7,10 @@
 }
 
 .table {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
   background: #130f0b;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
   // clip, not hidden: hidden would stop the sticky header.
   overflow: clip;
 }
@@ -38,11 +39,11 @@
 }
 
 .r .up {
-  color: #8fd1a1;
+  color: var(--ok);
 }
 
 .r .down {
-  color: #ea8f7a;
+  color: var(--danger);
 }
 
 .r.head {
@@ -86,6 +87,10 @@
   cursor: pointer;
 }
 
+.r.row:nth-child(even) {
+  background: var(--zebra);
+}
+
 .r.row:hover {
   background: rgba(255, 255, 255, 0.035);
 }
@@ -116,8 +121,6 @@
 }
 
 .r .n .nm {
-  display: flex;
-  flex-direction: column;
   color: #f4ebde;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -125,6 +128,7 @@
 }
 
 .kd {
+  display: block;
   font-size: var(--fs-xs);
   color: var(--muted);
 }

@@ -28,17 +28,18 @@ const TAB_SIZES = {
 };
 
 // Limited to the types main/src/trade/trade.cjs caches.
-const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach']);
+const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium']);
 const TAB_TYPES = {
   abyss: ['Abyss', 'Fragments', 'Ritual'],
   breach: ['Breach', 'Fragments'],
   currency1: ['Currency'],
-  delirium: ['Delirium', 'Fragments', 'Ritual'],
+  delirium: ['Delirium', 'Fragments', 'Ritual', 'SoulCores'],
   essences: ['Essences'],
-  expedition: ['Expedition'],
-  fragments: ['Fragments', 'Breach', 'Ritual'],
+  // poe.ninja lists the Sagas in Ritual and the Verisium and Alloys in Verisium (17/12/2026).
+  expedition: ['Expedition', 'Verisium', 'Ritual'],
+  fragments: ['Fragments', 'Breach', 'Ritual', 'SoulCores'],
   idols: ['Idols'],
-  ritual: ['Ritual'],
+  ritual: ['Ritual', 'Fragments'],
   runes1: ['Runes'],
   runes2: ['Runes'],
   soulcores: ['SoulCores'],
@@ -90,7 +91,12 @@ const tabText = Object.entries(tabs).map(
 );
 const text = `{"ref": ${data.ref}, "folder": ${data.folder}, "buttonBox": ${data.buttonBox}, "tabs": {\n${tabText.join(',\n')}\n}}\n`;
 JSON.parse(text);
-fs.writeFileSync(out, text);
 const count = Object.values(tabs).reduce((n, t) => n + t.slots.length, 0);
+// A problem means the source changed format: stop before overwriting the working file.
+if (problems.length || !count) {
+  for (const p of problems) console.error('problema: ' + p);
+  console.error(`stash-tabs.json mantido como estava (${problems.length} problemas, ${count} slots)`);
+  process.exit(1);
+}
+fs.writeFileSync(out, text);
 console.log(`stash-tabs.json: ${Object.keys(tabs).length} abas, ${count} slots`);
-for (const p of problems) console.log('aviso: ' + p);

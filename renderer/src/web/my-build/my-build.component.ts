@@ -35,13 +35,24 @@ const SUBS: { id: Sub; icon: string }[] = [
   `,
   styles: `
     :host {
-      display: block;
-      padding: var(--space-sm) var(--page-x) var(--space-xl);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    /* The follow page fills the height left under the tabs; the market grows and the shell scrolls it. */
+    app-follow-page {
+      flex: 1;
+      min-height: 0;
+    }
+    app-market {
+      flex: none;
+      padding: 0 var(--page-x) var(--space-xl);
     }
     .subs {
       display: flex;
+      flex: none;
       gap: var(--space-xs);
-      margin-bottom: var(--space-md);
+      margin: 0 var(--page-x) var(--space-md);
       border-bottom: 1px solid var(--line);
     }
     .subs button {

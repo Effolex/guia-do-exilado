@@ -5,6 +5,7 @@ const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const chat = require('./chat.cjs');
+const currencyCount = require('./currency-count.cjs');
 const escapeKey = require('./escape-key.cjs');
 const gameFocus = require('./game-focus.cjs');
 const { guideHoldKey, openGuideKey } = require('./guide-keys.cjs');
@@ -33,11 +34,21 @@ const followWindow = require('../windowing/follow-window.cjs');
 // --- slot: live ---
 const liveWindow = require('../windowing/live-window.cjs');
 
+// --- slot: treq ---
+const tradeRequestsIpc = require('../trade/trade-requests-ipc.cjs');
+
+// --- slot: whiteboard ---
+const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
+
+// --- slot: rewards ---
+const rewardsScan = require('../rewards-scan/rewards-scan.cjs');
+const rewardsWindow = require('../rewards-scan/rewards-window.cjs');
+
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
 const pressGuard = createPressGuard({ isKeyDown, vkOf, repeatDelayMs: keyRepeatDelayMs });
 
-// Keys the app sends to the game, and the game's own copy keys: as a hotkey they would trigger on every copy or paste.
-const SENT_KEYS = new Set(['ctrl+alt+c', 'ctrl+c', 'ctrl+v', 'ctrl+f', 'ctrl+a']);
+// Keys the app sends to the game, and the game's own copy keys: as a hotkey they would trigger on every copy or paste. Alt+F4 closes the game.
+const SENT_KEYS = new Set(['ctrl+alt+c', 'ctrl+c', 'ctrl+v', 'ctrl+f', 'ctrl+a', 'alt+f4']);
 
 // Windows registers a symbol key by its place on a US keyboard: on other layouts (ABNT2: ') the hotkey never fires.
 // Only = and - sit in the same place. Kept in step with isLayoutKey (renderer ui/key-label.ts).
@@ -49,7 +60,7 @@ function isLayoutKey(accel) {
 
 function tryRegister(accel, fn) {
   if (SENT_KEYS.has(String(accel).toLowerCase().replace(/\s+/g, ''))) {
-    dlog('atalho ignorado (tecla que o app manda ao jogo)', { key: accel });
+    dlog('atalho ignorado (tecla reservada)', { key: accel });
     return false;
   }
   if (isLayoutKey(accel)) {
@@ -91,6 +102,12 @@ function registerHotkeys() {
 
   // --- slot: follow ---
   if (!followWindow.isFollowPinned() || shared.config?.follow?.enabled === false) followWindow.closeFollow();
+
+  // --- slot: rewards ---
+  if (!rewardsScan.rewardsScanOn() || !shared.config?.hotkeys?.rewardsScan) {
+    rewardsScan.stopRewardsScan();
+    rewardsWindow.freeRewards();
+  }
 
   globalShortcut.unregisterAll();
   pressGuard.reset();
@@ -140,6 +157,22 @@ function registerHotkeys() {
   // --- slot: live ---
   bindFn(hk.liveSearch ?? 'F8', () => liveWindow.toggleLivePanel());
 
+  // --- slot: whiteboard ---
+  if (shared.config?.whiteboard?.enabled === false) whiteboardWindow.closeWhiteboard();
+  else bindFn(hk.whiteboard, () => whiteboardWindow.toggleWhiteboard());
+
+  // --- slot: treq --- (empty by default; the held key is passed so the paste is not mixed with it)
+  bindFn(hk.lastWhisperInvite, () => tradeRequestsIpc.lastWhisperAction('invite', hk.lastWhisperInvite));
+  bindFn(hk.lastWhisperTrade, () => tradeRequestsIpc.lastWhisperAction('trade', hk.lastWhisperTrade));
+  bindFn(hk.lastWhisperHideout, () => tradeRequestsIpc.lastWhisperAction('hideout', hk.lastWhisperHideout));
+  bindFn(hk.lastWhisperThanks, () => tradeRequestsIpc.lastWhisperAction('thanks', hk.lastWhisperThanks));
+
+  // --- slot: rewards --- (off and without a key by default; one press = one capture)
+  if (rewardsScan.rewardsScanOn() && hk.rewardsScan) {
+    bindFn(hk.rewardsScan, () => rewardsScan.scanOnce());
+    rewardsScan.prepareRewardsScan();
+  }
+
   if (shared.config?.price?.enabled !== false) {
     if (hk.priceLocked && hk.priceLocked === hk.priceCheck) dlog('atalhos de preço iguais: só o primeiro vale', { key: hk.priceLocked });
     // The item copy fakes a key-up of the hotkey's letter, so the guard waits for the repeats to stop.
@@ -172,6 +205,8 @@ function registerHotkeys() {
       gameFocus.pollEnv();
     });
   }
+  // Last: a key the player already gave another action stays with it.
+  bindFn(hk.countCurrency, () => currencyCount.toggle());
 }
 
 Object.assign(exports, { registerHotkeys });

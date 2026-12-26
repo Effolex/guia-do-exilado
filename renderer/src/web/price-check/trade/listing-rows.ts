@@ -7,6 +7,7 @@ export interface ListingContext {
   lang: string;
   currency(id: string): { text: string; image: string } | undefined;
   toDiv(id: string, amount: number): number | null;
+  values?(item: FetchedItem['item']): Record<string, number> | undefined;
 }
 
 export function timeAgo(iso: string, lang: string): string {
@@ -41,8 +42,24 @@ function buildWhisper(r: FetchedItem, price: { amount: number; currency: string 
   return `@${ign} Hi, I would like to buy your ${name}${cost} in ${league}`;
 }
 
+// The site writes the account as "Name#1234" in listings and "Name-1234" in profile links.
+const accountKey = (name: string): string => name.trim().toLowerCase().replace(/-(\d+)$/, '#$1');
+
+export function isMyAccount(account: string, mine: readonly string[]): boolean {
+  const key = accountKey(account);
+  return !!key && mine.some((m) => accountKey(m) === key);
+}
+
+// Marks the player's own rows; with `hide` they are left out.
+export function ownRows<T extends { account: string; mine: boolean }>(rows: T[], mine: readonly string[], hide: boolean): T[] {
+  const marked = rows.map((r) => {
+    const own = isMyAccount(r.account, mine);
+    return own === r.mine ? r : { ...r, mine: own };
+  });
+  return hide ? marked.filter((r) => !r.mine) : marked;
+}
+
 export function toListingRows(items: FetchedItem[], ctx: ListingContext): ListingRow[] {
-  const mine = ctx.accountName.trim().toLowerCase();
   return items.map((r) => {
     const price = r.listing.price;
     const cur = price ? ctx.currency(price.currency) : undefined;
@@ -70,11 +87,13 @@ export function toListingRows(items: FetchedItem[], ctx: ListingContext): Listin
       stack: typeof r.item.stackSize === 'number' ? r.item.stackSize : null,
       dps: typeof r.item.extended?.dps === 'number' ? r.item.extended.dps : null,
       tip: toTip(r.item),
-      mine: !!mine && r.listing.account.name.toLowerCase() === mine,
+      mine: isMyAccount(r.listing.account.name, [ctx.accountName]),
       gone: !!r.gone,
       demand: !!r.listing.in_demand,
       whisper: typeof r.listing.whisper === 'string' && r.listing.whisper ? r.listing.whisper : buildWhisper(r, price, cur?.text, ctx.league),
       hideoutToken: typeof r.listing.hideout_token === 'string' ? r.listing.hideout_token : '',
+      indexedAt: Number.isFinite(new Date(r.listing.indexed).getTime()) ? new Date(r.listing.indexed).getTime() : 0,
+      values: ctx.values?.(r.item),
     };
   });
 }
@@ -89,6 +108,17 @@ export function groupListings(rows: ListingRow[]): ListingRow[] {
     else out[at] = { ...out[at], count: out[at].count + 1 };
   }
   return out;
+}
+
+const MIN_DIV_SHOWN = 0.001;
+
+// Price in divine for the exchange table: cheap items keep two digits instead of turning into zero.
+export function divText(div: number | null, lang: string): string {
+  if (!div) return '—';
+  const locale = lang === 'en' ? 'en-US' : 'pt-BR';
+  if (div < MIN_DIV_SHOWN) return '<' + MIN_DIV_SHOWN.toLocaleString(locale);
+  if (div < 0.1) return div.toLocaleString(locale, { maximumSignificantDigits: 2 });
+  return div.toLocaleString(locale, { maximumFractionDigits: div >= 100 ? 0 : div >= 10 ? 1 : 2 });
 }
 
 export const PAGE_SIZE = 10;
