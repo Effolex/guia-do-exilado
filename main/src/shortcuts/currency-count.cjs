@@ -44,6 +44,7 @@ function takeCopy(text) {
 
 function registerCurrencyIpc() {
   ipcMain.on('currency:ready', () => overlays.send(shared.mainWin, 'currency:mode', on));
+  ipcMain.on('currency:start', () => setOn(true));
   ipcMain.on('currency:stop', () => setOn(false));
 }
 

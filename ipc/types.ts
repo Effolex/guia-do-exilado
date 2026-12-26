@@ -966,6 +966,7 @@ export interface ExiladoBridge {
     ready(): void;
     onMode(cb: (on: boolean) => void): Unsub;
     onItem(cb: (text: string) => void): Unsub;
+    start(): void;
     stop(): void;
   };
   hud: {

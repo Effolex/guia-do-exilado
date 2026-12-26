@@ -376,6 +376,7 @@ contextBridge.exposeInMainWorld('exilado', {
     ready: () => ipcRenderer.send('currency:ready'),
     onMode: on('currency:mode'),
     onItem: on('currency:item'),
+    start: () => ipcRenderer.send('currency:start'),
     stop: () => ipcRenderer.send('currency:stop'),
   },
   hud: {

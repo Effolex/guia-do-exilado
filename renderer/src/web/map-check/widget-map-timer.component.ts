@@ -49,6 +49,7 @@ const TICK_MS = 250;
             @if (haul()?.on) {
               <button class="x" (click)="cmd({ type: 'haul-stop' })" [title]="'haul.stop' | t" [attr.aria-label]="'haul.stop' | t">×</button>
             } @else {
+              <button (click)="cmd({ type: 'haul-start' })" [title]="'haul.start' | t" [attr.aria-label]="'haul.start' | t"><app-icon name="coins" [size]="16" /></button>
               <button class="x" (click)="cmd({ type: 'map-timer-close' })" [title]="'widget.hideMapTimer' | t" [attr.aria-label]="'widget.hideMapTimer' | t">×</button>
             }
           </span>

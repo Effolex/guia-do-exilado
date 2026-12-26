@@ -492,6 +492,7 @@ export const PT_BR: Record<string, string> = {
   'haul.csv.perHour': 'Divines por hora',
   'haul.total': 'Total do mapa',
   'haul.undo': 'Desfazer a última soma',
+  'haul.start': 'Contar a currency do mapa',
   'haul.stop': 'Parar de contar',
   'widget.currentMap': 'Mapa atual',
   'widget.allDone': 'Tudo feito',

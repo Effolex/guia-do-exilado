@@ -86,6 +86,9 @@ export class WidgetSyncService {
         case 'haul-undo':
           this.haul.undo();
           break;
+        case 'haul-start':
+          this.haul.start();
+          break;
         case 'haul-stop':
           this.haul.stop();
           break;

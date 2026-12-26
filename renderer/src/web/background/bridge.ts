@@ -544,6 +544,7 @@ function browserFallback(): ExiladoBridge {
       ready: () => {},
       onMode: noop,
       onItem: noop,
+      start: () => {},
       stop: () => {},
     },
     hud: {

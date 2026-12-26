@@ -104,6 +104,10 @@ export class MapHaulService {
     this.note.set(this.line('−', last));
   }
 
+  start(): void {
+    bridge.currency.start();
+  }
+
   stop(): void {
     bridge.currency.stop();
   }

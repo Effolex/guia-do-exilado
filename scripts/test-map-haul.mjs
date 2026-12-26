@@ -64,6 +64,16 @@ const stack = (name, n, cls = 'Stackable Currency') => `Item Class: ${cls}\r\nRa
   ipc['currency:stop']();
   watch.stopClipboardWatch();
   same(sent.splice(0), [['currency:mode', false]], 'desligar pela cápsula');
+  ipc['currency:start']();
+  watch.stopClipboardWatch();
+  same([sent.splice(0), currency.isOn()], [[['currency:mode', true]], true], 'ligar pela cápsula');
+  ipc['currency:start']();
+  watch.stopClipboardWatch();
+  same(currency.isOn(), true, 'clique duplo em ligar não desliga');
+  sent.splice(0);
+  ipc['currency:stop']();
+  watch.stopClipboardWatch();
+  sent.splice(0);
   same(await copy(EX), [0, 1], 'desligado de novo');
   shared.hotkeysActive = false;
 }

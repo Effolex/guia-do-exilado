@@ -523,7 +523,7 @@ export interface MapHaulView {
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
-  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-stop' }
+  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-start' | 'haul-stop' }
   | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 
