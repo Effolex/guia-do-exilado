@@ -52,6 +52,10 @@ const stack = (name, n, cls = 'Stackable Currency') => `Item Class: ${cls}\r\nRa
   same(await copy(EX), [1, 0], 'soltou e apertou de novo: conta');
   same(await copy('Classe do Item: Moedas Empilháveis\r\nRaridade: Moeda\r\nOrbe Exaltado\r\n--------\r\nTamanho da Pilha: 3/20\r\n'), [1, 0], 'jogo em português');
   same(await copy('Item Class: Uncut Skill Gems\r\nRarity: Currency\r\nUncut Skill Gem (Level 19)\r\n--------\r\nItem Level: 19\r\n'), [1, 0], 'gema bruta');
+  same(await copy('Item Class: Stackable Currency\r\nRarity: Currency\r\nCryptic Key\r\n--------\r\nOpens a Strongbox again\r\n'), [1, 0], 'Cryptic Key: não empilha, mas conta');
+  same(await copy('Classe do Item: Moedas Empilháveis\r\nRaridade: Moeda\r\nChave Críptica\r\n--------\r\nx\r\n'), [1, 0], 'Cryptic Key em português');
+  same(await copy('Item Class: Vault Keys\r\nRarity: Normal\r\nTwilight Reliquary Key\r\n--------\r\nx\r\n'), [1, 0], 'Reliquary Key');
+  same(await copy('Item Class: Inscribed Ultimatum\r\nRarity: Currency\r\nInscribed Ultimatum\r\n--------\r\nx\r\n'), [0, 1], 'provação: segue abrindo a janela do item');
   same(await copy('Item Class: Rings\r\nRarity: Rare\r\nFoo Band\r\nRuby Ring\r\n'), [0, 1], 'equipamento: segue abrindo a janela do item');
   shared.forceShowUntil = Date.now() + 5000;
   same(await copy(EX), [0, 1], 'omnikey não soma');
@@ -84,8 +88,8 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 globalThis.fetch = async () => ({ ok: false, status: 404 });
 const on = {};
 // Units per divine: 400 exalted, 40 chaos.
-const lines = { divine: 1, exalted: 1 / 400, chaos: 1 / 40 };
-const names = { divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', mystery: 'Mystery Orb' };
+const lines = { 'cryptic-key': 0.3, 'twilight-reliquary-key': 0.05, divine: 1, exalted: 1 / 400, chaos: 1 / 40 };
+const names = { 'cryptic-key': 'Cryptic Key', 'twilight-reliquary-key': 'Twilight Reliquary Key', divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', mystery: 'Mystery Orb' };
 const asked = [];
 const bridge = {
   currency: { onMode: (cb) => (on.mode = cb), onItem: (cb) => (on.item = cb), ready() {}, stop() {} },
@@ -200,6 +204,14 @@ same(haul.haul().stacks.length, 1, 'histórico apagado na primeira ida ao mapa: 
 runs.set([{ mapId: 'mapmire', seed: '3', secs: 0 }]);
 cleared.forEach((fn) => fn([]));
 same(haul.haul().stacks.length, 0, 'histórico apagado: a conta recomeça junto do tempo');
+// Items that do not stack: one per copy.
+at('mapsteppe', '6');
+on.item('Item Class: Stackable Currency\r\nRarity: Currency\r\nCryptic Key\r\n--------\r\nOpens a Strongbox again\r\n');
+await settle();
+same([haul.view().div, haul.view().note], [0.3, '+1 Cryptic Key'], 'Cryptic Key entra no total com preço');
+on.item('Item Class: Vault Keys\r\nRarity: Normal\r\nTwilight Reliquary Key\r\n--------\r\nOpens a chest\r\n');
+await settle();
+same([haul.view().div, haul.view().note], [0.35, '+1 Twilight Reliquary Key'], 'Reliquary Key também');
 // Divines per hour in the capsule.
 const rate = (now) => haulPerHour(haul.view(), now);
 at('mapsteppe', '7');

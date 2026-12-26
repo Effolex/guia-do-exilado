@@ -139,7 +139,8 @@ export class MapHaulService {
     const err = (this.itemLang.isPt(text) && (await this.itemLang.load())) || (await this.prepare());
     if (err) return this.note.set(err);
     const parsed = parseItem(this.itemLang.translate(text));
-    const item = parsed && exchangeItem(parsed, this.priceData);
+    // Reliquary Keys come as Normal and with no stack size; the main process already chose what can be counted.
+    const item = parsed && exchangeItem({ ...parsed, rarity: 'Currency' }, this.priceData);
     if (!item) return this.note.set(this.i18n.t('haul.unknown'));
     const now = this.haul();
     // The player entered another map while the lists were loading.

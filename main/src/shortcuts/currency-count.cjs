@@ -9,6 +9,8 @@ const overlays = require('../windowing/overlays.cjs');
 
 const VK_C = 0x43;
 const STACK = /^(?:Stack Size|Tamanho da Pilha):/m;
+// Items that do not stack (Cryptic Key, Reliquary Keys, some fragments) come without that line.
+const SINGLE = /^(?:Item Class: (?:Stackable Currency|Vault Keys|Map Fragments|Pinnacle Keys)|Classe do Item: (?:Moedas Empilháveis|Chaves do Cofre|Fragmentos de Mapas|Chaves Supremas))\s*$/im;
 const UNCUT = /^(?:Item Class: Uncut (?:Skill|Support|Spirit) Gems|Classe do Item: Gemas (?:de Habilidade|de Reforço|de Suporte|Espirituais) Brutas)\s*$/im;
 
 let on = false;
@@ -35,7 +37,7 @@ function watchKey() {
 
 // True when the copy was a stack: no item window opens for it.
 function takeCopy(text) {
-  if (!on || !(STACK.test(text) || UNCUT.test(text))) return false;
+  if (!on || !(STACK.test(text) || SINGLE.test(text) || UNCUT.test(text))) return false;
   if (held === text) return true;
   held = isKeyDown(VK_C) ? text : null;
   overlays.send(shared.mainWin, 'currency:item', text);
