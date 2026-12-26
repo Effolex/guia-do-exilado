@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DataService } from '../background/data.service';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { DEAD, activeFilter, capital, clock, dayLabel, filterRuns, finishedRuns, hourLabel, lastVsAvg, levelChips, mapRows, runChart, runStats, waystoneIcon } from './history-view';
+import { DEAD, activeFilter, capital, clock, dayLabel, divText, filterRuns, finishedRuns, hourLabel, lastVsAvg, levelChips, mapRows, runChart, runStats, waystoneIcon } from './history-view';
 import { AtlasMap, MapTrackerService, bossLabel } from './map-tracker.service';
 import { RunChartComponent } from './run-chart.component';
+import { earned } from './session-core';
 
 const MAX_ROWS = 400;
 
@@ -61,6 +62,8 @@ export class AtlasComponent {
   private readonly filtered = computed(() => filterRuns(this.scope(), this.active()));
 
   protected readonly stats = computed(() => runStats(this.filtered()));
+  protected readonly earned = earned;
+  protected readonly money = computed(() => earned(this.filtered()));
   protected readonly chart = computed(() => runChart(this.filtered()));
   protected readonly lastRun = computed(() => {
     const runs = this.filtered();
@@ -121,6 +124,10 @@ export class AtlasComponent {
   protected vsAvg(diff: number): string {
     if (!diff) return this.i18n.t('atlas.same');
     return this.i18n.t(diff < 0 ? 'atlas.faster' : 'atlas.slower', { t: clock(Math.abs(diff)) });
+  }
+
+  protected div(n: number): string {
+    return divText(n, this.i18n.locale());
   }
 
   protected signed(diff: number): string {

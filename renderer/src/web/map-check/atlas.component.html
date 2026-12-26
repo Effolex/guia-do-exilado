@@ -118,6 +118,18 @@
               <b class="bad">{{ deathRuns() }}×</b>
             </button>
           }
+          @if (money(); as e) {
+            <div class="fact" [title]="'haul.counted' | t: { a: e.counted, b: s.count }">
+              <span class="pic"><img src="icons/ninja/currency-divine.png" alt="" /></span>
+              <span class="k">{{ 'haul.col' | t }}</span>
+              <b>{{ div(e.div) }}</b>
+            </div>
+            <div class="fact" [title]="'haul.mapTime' | t">
+              <span class="pic"><img src="icons/ninja/currency-divine.png" alt="" /></span>
+              <span class="k">{{ 'haul.perHour' | t }}</span>
+              <b>{{ div(e.perHour) }}</b>
+            </div>
+          }
         </div>
       } @else {
         <p class="hint">{{ (open() ? 'atlas.noRuns' : 'atlas.first') | t }}</p>
@@ -136,6 +148,8 @@
                   <th class="n">{{ 'sess.deaths' | t }}</th>
                   <th class="n">{{ 'atlas.col.vsAvg' | t }}</th>
                   <th class="n">{{ 'sess.col.time' | t }}</th>
+                  <th class="n">{{ 'haul.col' | t }}</th>
+                  <th class="n">{{ 'haul.perHour' | t }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -152,6 +166,13 @@
                     </td>
                     <td class="n" [class.ok]="r.secs < s.avg" [class.bad]="r.secs > s.avg">{{ signed(r.secs - s.avg) }}</td>
                     <td class="n"><b>{{ clock(r.secs) }}</b></td>
+                    @if (earned([r]); as e) {
+                      <td class="n">{{ div(e.div) }}</td>
+                      <td class="n"><b>{{ div(e.perHour) }}</b></td>
+                    } @else {
+                      <td class="n muted">—</td>
+                      <td class="n muted">—</td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -165,6 +186,8 @@
                   <th class="n">{{ 'atlas.dead' | t }}</th>
                   <th class="n">{{ 'atlas.col.best' | t }}</th>
                   <th class="n">{{ 'atlas.col.avg' | t }}</th>
+                  <th class="n">{{ 'haul.col' | t }}</th>
+                  <th class="n">{{ 'haul.perHour' | t }}</th>
                   <th class="n sort">{{ 'atlas.col.times' | t }} ▾</th>
                   <th>{{ 'atlas.col.last' | t }}</th>
                 </tr>
@@ -183,12 +206,19 @@
                     </td>
                     <td class="n">{{ clock(r.best) }}</td>
                     <td class="n">{{ clock(r.avg) }}</td>
+                    @if (r.earned; as e) {
+                      <td class="n">{{ div(e.div) }}</td>
+                      <td class="n"><b>{{ div(e.perHour) }}</b></td>
+                    } @else {
+                      <td class="n muted">—</td>
+                      <td class="n muted">—</td>
+                    }
                     <td class="n"><b>{{ r.count }}</b></td>
                     <td class="tab">{{ capital(day(r.last)) }}</td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="7" class="muted empty-row">{{ 'atlas.none' | t }}</td>
+                    <td colspan="9" class="muted empty-row">{{ 'atlas.none' | t }}</td>
                   </tr>
                 }
               </tbody>

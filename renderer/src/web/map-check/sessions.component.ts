@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
-import { capital, clock, dayLabel, hourLabel, perHourDelta, runChart, waystoneIcon } from './history-view';
+import { capital, clock, dayLabel, divText, hourLabel, perHourDelta, runChart, waystoneIcon } from './history-view';
 import { RunChartComponent } from './run-chart.component';
-import { MapSession, SessionMap, TimeKind, formatDuration, timeShares } from './session-core';
+import { MapSession, SessionMap, TimeKind, earned, formatDuration, timeShares } from './session-core';
 import { SessionTrackerService } from './session-tracker.service';
 
 const TIME_PICS: readonly { kind: TimeKind; img: string }[] = [
@@ -60,6 +60,10 @@ export class SessionsComponent {
     const s = this.selected();
     return s ? this.svc.summaryOf(s) : null;
   });
+
+  protected readonly earned = earned;
+  // Over the whole played time: town and hideout too, idle time not.
+  protected readonly money = computed(() => earned(this.maps(), this.sum()?.played));
 
   protected readonly shares = computed(() => {
     const s = this.selected();
@@ -124,6 +128,10 @@ export class SessionsComponent {
 
   protected name(m: SessionMap): string {
     return this.svc.mapName(m.mapId);
+  }
+
+  protected div(n: number): string {
+    return divText(n, this.i18n.locale());
   }
 
   protected num(n: number): string {

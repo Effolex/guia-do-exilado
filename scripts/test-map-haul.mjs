@@ -105,7 +105,16 @@ provide(DataService, { gameName: (n) => n });
 provide(I18n, { t: (k, v) => k + (v ? JSON.stringify(v) : ''), lang: () => 'pt-BR' });
 provide(ItemLangService, { isPt: () => false, translate: (t) => t });
 provide(MapClockService, { clock });
-provide(MapTrackerService, { mapOf: (id) => ({ name: id }) });
+const runs = signal([]);
+const cleared = [];
+const maps = {
+  mapOf: (id) => ({ name: id }),
+  runs,
+  cleared$: { subscribe: (fn) => cleared.push(fn) },
+  runOf: (id, seed) => runs().find((r) => r.mapId === id && r.seed === seed),
+  setDiv: (run, div) => runs.update((l) => l.map((r) => (r === run ? { ...r, div } : r))),
+};
+provide(MapTrackerService, maps);
 provide(PriceDataService, new PriceDataService());
 const prices = new PriceService();
 provide(PriceService, prices);
@@ -159,6 +168,29 @@ at('mapmire', '3');
 haul.followMap(); // the effect of the app
 await settle();
 same([total(), haul.view().canUndo], ['0 ex', false], 'entrou em outro mapa antes da leitura terminar: não soma no mapa errado');
+// The effect of the app: the total goes to the run of that map.
+const record = (counting) => haul.record(haul.haul(), counting);
+runs.set([{ mapId: 'mapmire', seed: '3', secs: 60 }]);
+record(false);
+same(runs()[0].div, undefined, 'na cidade sem contar nada: o mapa não vira zero');
+record(true);
+same(runs()[0].div, 0, 'contando dentro do mapa: vale zero até a primeira pilha');
+await take('Divine Orb', 3);
+await take('Chaos Orb', 20);
+record(true);
+same(runs()[0].div, 3.5, 'total guardado no mapa');
+haul.undo();
+record(false);
+same(runs()[0].div, 3, 'desfazer também corrige o que foi guardado');
+lines.divine = 1;
+lines.chaos = 1 / 10;
+same(total(), '3 div = 120 c', 'preço que muda depois não mexe no que já foi contado');
+cleared.forEach((fn) => fn([]));
+same(haul.haul().stacks.length, 1, 'histórico apagado na primeira ida ao mapa: segue contando');
+runs.set([{ mapId: 'mapmire', seed: '3', secs: 0 }]);
+cleared.forEach((fn) => fn([]));
+same(haul.haul().stacks.length, 0, 'histórico apagado: a conta recomeça junto do tempo');
+same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x","group":"g","text":"X","n":2}]}').stacks[0].one, null, 'pilha salva pela versão anterior: preço procurado de novo');
 same(haulFor(null, { areaId: 'a', seed: '1' }).stacks, [], 'mapa novo sem nada');
 ok(asked.every(([league]) => league === 'L'), 'preços sempre da liga atual');
 same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x"},null]}'), { areaId: 'a', seed: '1', stacks: [] }, 'dado estragado é ignorado');

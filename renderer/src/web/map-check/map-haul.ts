@@ -7,6 +7,8 @@ export interface HaulStack {
   // English name, as the trade site writes it.
   text: string;
   n: number;
+  // Divine per unit when it was counted: the total of a finished map never changes. null = no price.
+  one: number | null;
 }
 
 export interface MapHaul {
@@ -29,13 +31,12 @@ export const addStack = (h: MapHaul, s: HaulStack): MapHaul => ({ ...h, stacks: 
 export const undoStack = (h: MapHaul): MapHaul => ({ ...h, stacks: h.stacks.slice(0, -1) });
 
 // In divine; `unpriced` = stacks left out of the total.
-export function haulTotal(h: MapHaul, prices: Readonly<Record<string, number | null>>): { div: number; unpriced: number } {
+export function haulTotal(h: MapHaul): { div: number; unpriced: number } {
   let div = 0;
   let unpriced = 0;
   for (const s of h.stacks) {
-    const one = prices[s.id];
-    if (one == null) unpriced++;
-    else div += one * s.n;
+    if (s.one === null) unpriced++;
+    else div += s.one * s.n;
   }
   return { div, unpriced };
 }
@@ -45,7 +46,7 @@ export function readHaul(raw: string | null): MapHaul | null {
   try {
     const v = JSON.parse(raw ?? 'null') as Partial<MapHaul> | null;
     if (!v || typeof v.areaId !== 'string' || !Array.isArray(v.stacks)) return null;
-    const stacks = v.stacks.filter((s) => !!s && typeof s.id === 'string' && typeof s.group === 'string' && typeof s.text === 'string' && Number.isFinite(s.n) && s.n > 0);
+    const stacks = v.stacks.filter((s) => !!s && typeof s.id === 'string' && typeof s.group === 'string' && typeof s.text === 'string' && Number.isFinite(s.n) && s.n > 0).map((s) => ({ ...s, one: typeof s.one === 'number' && s.one > 0 ? s.one : null }));
     return { areaId: v.areaId, seed: typeof v.seed === 'string' ? v.seed : null, stacks };
   } catch {
     return null;

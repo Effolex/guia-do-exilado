@@ -8,6 +8,8 @@ export interface SessionMap {
   at: number;
   secs: number;
   deaths: number;
+  // Currency counted, in divine; missing = not counted.
+  div?: number;
 }
 
 export interface MapSession {
@@ -153,7 +155,7 @@ export function pushSession(list: readonly MapSession[], s: MapSession, max = MA
 export function mapsBetween<T extends SessionMap>(runs: readonly T[], start: number, end: number): SessionMap[] {
   return runs
     .filter((r) => r.at >= start && r.at <= end && r.secs > 0)
-    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: r.secs, deaths: r.deaths }));
+    .map((r) => ({ mapId: r.mapId, level: r.level, at: r.at, secs: r.secs, deaths: r.deaths, ...(r.div === undefined ? {} : { div: r.div }) }));
 }
 
 // After a history clear the map in progress starts again from zero with the same start: both parts are one map.
@@ -161,7 +163,9 @@ export function mergeMaps(kept: readonly SessionMap[], live: readonly SessionMap
   const twin = (list: readonly SessionMap[], m: SessionMap) => list.find((x) => x.at === m.at && x.mapId === m.mapId);
   const joined = kept.map((k) => {
     const m = twin(live, k);
-    return m ? { ...k, secs: k.secs + m.secs, deaths: k.deaths + m.deaths } : k;
+    if (!m) return k;
+    const div = k.div === undefined && m.div === undefined ? {} : { div: (k.div ?? 0) + (m.div ?? 0) };
+    return { ...k, secs: k.secs + m.secs, deaths: k.deaths + m.deaths, ...div };
   });
   return [...joined, ...live.filter((m) => !twin(kept, m))];
 }
@@ -171,6 +175,22 @@ export function resumeOrClose(open: MapSession | null, now: number, idleEndMin: 
   if (!open) return { open: null, closed: null };
   if (now - open.end < clampIdleEnd(idleEndMin) * 60 * 1000) return { open, closed: null };
   return { open: null, closed: { ...open, endedBy: 'app' } };
+}
+
+export interface Earned {
+  div: number;
+  perHour: number;
+  // Maps with counted currency.
+  counted: number;
+}
+
+// `secs` = the time it is divided by; without it, the time inside the counted maps.
+export function earned(maps: readonly Pick<SessionMap, 'secs' | 'div'>[], secs?: number): Earned | null {
+  const own = maps.filter((m) => m.div !== undefined && m.secs > 0);
+  const time = secs ?? own.reduce((a, m) => a + m.secs, 0);
+  if (!own.length || time <= 0) return null;
+  const div = own.reduce((a, m) => a + (m.div ?? 0), 0);
+  return { div, perHour: div / (time / 3600), counted: own.length };
 }
 
 interface SessionSummary {
@@ -238,7 +258,7 @@ export function normalizeSession(s: MapSession): MapSession {
     time,
     maps: s.maps
       .filter((m) => !!m && typeof m.mapId === 'string' && typeof m.secs === 'number')
-      .map((m) => ({ ...m, level: Number(m.level) || 0, at: Number(m.at) || 0, deaths: Number(m.deaths) || 0 })),
+      .map((m) => ({ ...m, level: Number(m.level) || 0, at: Number(m.at) || 0, deaths: Number(m.deaths) || 0, ...(m.div === undefined || (typeof m.div === 'number' && m.div >= 0) ? {} : { div: undefined }) })),
   };
 }
 

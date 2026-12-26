@@ -114,6 +114,18 @@
               <span class="k">{{ 'sess.deaths' | t }}</span>
               <b [class.bad]="s.deaths">{{ s.deaths }}</b>
             </div>
+            @if (money(); as e) {
+              <div class="fact" [title]="'haul.counted' | t: { a: e.counted, b: m.maps }">
+                <span class="pic"><img src="icons/ninja/currency-divine.png" alt="" /></span>
+                <span class="k">{{ 'haul.col' | t }}</span>
+                <b>{{ div(e.div) }}</b>
+              </div>
+              <div class="fact" [title]="'haul.sessionTime' | t">
+                <span class="pic"><img src="icons/ninja/currency-divine.png" alt="" /></span>
+                <span class="k">{{ 'haul.perHour' | t }}</span>
+                <b>{{ div(e.perHour) }}</b>
+              </div>
+            }
           </div>
         </section>
 
@@ -134,6 +146,8 @@
                     <th class="n">{{ 'sess.col.level' | t }}</th>
                     <th class="n">{{ 'sess.deaths' | t }}</th>
                     <th class="n">{{ 'sess.col.time' | t }}</th>
+                    <th class="n">{{ 'haul.col' | t }}</th>
+                    <th class="n">{{ 'haul.perHour' | t }}</th>
                     <th class="n sort">{{ 'sess.col.hour' | t }} ▾</th>
                   </tr>
                 </thead>
@@ -150,11 +164,18 @@
                         }
                       </td>
                       <td class="n"><b>{{ clock(r.secs) }}</b></td>
+                      @if (earned([r]); as e) {
+                        <td class="n">{{ div(e.div) }}</td>
+                        <td class="n"><b>{{ div(e.perHour) }}</b></td>
+                      } @else {
+                        <td class="n muted">—</td>
+                        <td class="n muted">—</td>
+                      }
                       <td class="n muted">{{ hour(r.at) }}</td>
                     </tr>
                   } @empty {
                     <tr>
-                      <td colspan="5" class="muted empty-row">{{ 'atlas.none' | t }}</td>
+                      <td colspan="7" class="muted empty-row">{{ 'atlas.none' | t }}</td>
                     </tr>
                   }
                 </tbody>

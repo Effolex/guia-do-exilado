@@ -19,12 +19,16 @@ export interface MapRun {
   // Sum of the trips to the same instance.
   secs: number;
   deaths: number;
+  // Currency the player counted, in divine; missing = not counted (0 = counted and nothing dropped).
+  div?: number;
 }
 
 const KEY = 'gde.maptracker.v1';
 const MAX_RUNS = 2000;
 /** A longer stay is not play time: closing the game inside a map logs nothing until it is opened again. */
 const MAX_TRIP_SECS = 60 * 60;
+
+export const divOf = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 export function bossLabel(b: string | null): string {
   if (!b) return '';
@@ -89,7 +93,7 @@ export class MapTrackerService {
       if (!Array.isArray(list)) return [];
       return list
         .filter((r): r is MapRun => !!r && typeof r === 'object' && typeof r.mapId === 'string' && typeof r.secs === 'number')
-        .map((r) => ({ ...r, level: Number(r.level) || 0, at: Number(r.at) || 0, deaths: Number(r.deaths) || 0 }));
+        .map((r) => ({ ...r, level: Number(r.level) || 0, at: Number(r.at) || 0, deaths: Number(r.deaths) || 0, div: divOf(r.div) }));
     } catch {
       return [];
     }
@@ -107,6 +111,18 @@ export class MapTrackerService {
   mapOf(areaId: string): AtlasMap | undefined {
     const key = this.mapKey(areaId);
     return key ? this.byId().get(key) : undefined;
+  }
+
+  runOf(areaId: string, seed: string | null): MapRun | undefined {
+    const id = this.mapOf(areaId)?.id;
+    return id ? this.runs().filter((r) => r.mapId === id && r.seed === seed).at(-1) : undefined;
+  }
+
+  setDiv(run: MapRun, div: number): void {
+    if (run.div === div) return;
+    const next = { ...run, div };
+    this.replace(run, next);
+    if (this.open?.run === run) this.open.run = next;
   }
 
   private onArea(areaId: string, level: number, seed: string | null): void {
@@ -176,7 +192,7 @@ export class MapTrackerService {
     const removed = this.runs();
     if (this.open) {
       const { run, since } = this.open;
-      const fresh = run.secs ? { ...run, secs: 0, deaths: 0 } : run;
+      const fresh = run.secs ? { ...run, secs: 0, deaths: 0, div: undefined } : run;
       this.open = { run: fresh, since };
       this.runs.set([fresh]);
     } else {

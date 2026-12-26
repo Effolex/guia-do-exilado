@@ -10,6 +10,7 @@ import {
   type SessionMap,
   type TrackerState,
   csvLine,
+  earned,
   formatDuration,
   isSession,
   keepSession,
@@ -127,14 +128,16 @@ export class SessionTrackerService {
 
   async exportCsv(): Promise<string> {
     const t = (k: string): string => this.i18n.t(k);
-    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.time.map'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels')];
+    const header = [t('sess.csv.date'), t('sess.csv.start'), t('sess.csv.end'), t('sess.csv.character'), t('sess.played'), t('sess.time.map'), t('sess.time.hideout'), t('sess.time.town'), t('sess.time.loading'), t('sess.time.other'), t('sess.maps'), t('sess.perHour'), t('sess.avg'), t('sess.deaths'), t('sess.levels'), t('haul.csv.total'), t('haul.csv.perHour')];
     const locale = this.i18n.locale();
     const cur = this.current();
     const all = cur ? [cur, ...this.sessions()] : this.sessions();
     const rows = all.map((s) => {
       const sum = this.summaryOf(s);
       const time = (ms: number): string => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-      return [new Date(s.start).toLocaleDateString(locale), time(s.start), time(s.end), s.character, formatDuration(sum.played), formatDuration(s.time.map), formatDuration(s.time.hideout), formatDuration(s.time.town), formatDuration(s.time.loading), formatDuration(s.time.other), sum.maps, sum.perHour.toLocaleString(locale), formatDuration(sum.avgSecs), s.deaths, s.levels];
+      const money = earned(this.mapsOf(s), sum.played);
+      const div = (n: number | undefined): string => n?.toLocaleString(locale, { maximumFractionDigits: 3, useGrouping: false }) ?? '';
+      return [new Date(s.start).toLocaleDateString(locale), time(s.start), time(s.end), s.character, formatDuration(sum.played), formatDuration(s.time.map), formatDuration(s.time.hideout), formatDuration(s.time.town), formatDuration(s.time.loading), formatDuration(s.time.other), sum.maps, sum.perHour.toLocaleString(locale), formatDuration(sum.avgSecs), s.deaths, s.levels, div(money?.div), div(money?.perHour)];
     });
     const csv = [header, ...rows].map(csvLine).join('\r\n');
     try {

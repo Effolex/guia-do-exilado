@@ -2,6 +2,7 @@
 import type { I18n } from '../i18n/i18n';
 import { CHART_H, sparkPoints } from '../patrimony/patrimony-view';
 import type { AtlasMap, MapRun } from './map-tracker.service';
+import { type Earned, earned } from './session-core';
 
 export type RunLike = Pick<MapRun, 'level' | 'at' | 'secs' | 'deaths'>;
 
@@ -16,6 +17,7 @@ export interface RunStats {
 export interface MapRow extends RunStats {
   map: AtlasMap;
   last: number;
+  earned: Earned | null;
 }
 
 export interface LevelChip {
@@ -45,6 +47,11 @@ const MAX_TIER = 16;
 export function clock(secs: number): string {
   const s = Math.max(0, Math.round(secs));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Divines: more decimals the smaller it is.
+export function divText(n: number, locale: string): string {
+  return n.toLocaleString(locale, { maximumFractionDigits: n >= 100 ? 0 : n >= 10 ? 1 : n >= 0.1 ? 2 : 3 });
 }
 
 export function waystoneIcon(areaLevel: number): string {
@@ -78,7 +85,7 @@ export function mapRows(maps: readonly AtlasMap[], runs: readonly MapRun[]): Map
     .flatMap((map) => {
       const own = byMap.get(map.id) ?? [];
       const stats = runStats(own);
-      return stats ? [{ ...stats, map, last: Math.max(...own.map((r) => r.at)) }] : [];
+      return stats ? [{ ...stats, map, last: Math.max(...own.map((r) => r.at)), earned: earned(own) }] : [];
     })
     .sort((a, b) => b.count - a.count || b.last - a.last);
 }

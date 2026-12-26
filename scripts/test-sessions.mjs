@@ -206,6 +206,13 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   const m = (mapId, at, secs, deaths = 0) => ({ mapId, level: 79, at, secs, deaths });
   assert.deepEqual(sc.mergeMaps([], [m('a', 1, 10)]), [m('a', 1, 10)], 'nada guardado');
   assert.deepEqual(sc.mergeMaps([m('a', 1, 10), m('b', 5, 60, 1)], [m('b', 5, 30, 1), m('c', 9, 20)]), [m('a', 1, 10), m('b', 5, 90, 2), m('c', 9, 20)], 'mapa em andamento soma as duas partes');
+  assert.deepEqual(sc.mergeMaps([{ ...m('a', 1, 10), div: 2 }], [m('a', 1, 10)]), [{ ...m('a', 1, 20), div: 2 }], 'currency de antes de apagar o histórico fica');
+  // Divines per hour: map time by default, the whole session when given; maps without counting stay out of the map time.
+  const won = [{ secs: 600, div: 2 }, { secs: 600, div: 0 }, { secs: 1200 }, { secs: 0, div: 9 }];
+  assert.deepEqual(sc.earned(won), { div: 2, perHour: 6, counted: 2 }, 'só o tempo dos mapas contados');
+  assert.deepEqual(sc.earned(won, 3600), { div: 2, perHour: 2, counted: 2 }, 'todo o tempo da sessão');
+  assert.equal(sc.earned([{ secs: 600 }]), null, 'nada contado: nada a mostrar');
+  assert.deepEqual(sc.mapsBetween([{ mapId: 'a', level: 1, at: 5, secs: 9, deaths: 0, seed: '1', div: 3 }], 0, 9), [{ mapId: 'a', level: 1, at: 5, secs: 9, deaths: 0, div: 3 }], 'a sessão leva a currency do mapa');
 }
 
 // The real services with a fake clock: Client.txt events in, map runs and sessions out.
@@ -314,6 +321,26 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   env({ gameMissing: true });
   secs(1);
   assert.deepEqual(app.sess.sessions()[0].maps.map((m) => m.secs), [100, 130], 'a sessão fechada guarda os mapas');
+
+  // Currency written during a trip and in the hideout stays with the time of the map.
+  await boot();
+  env();
+  enter('mapsteppe', '1');
+  secs(100);
+  app.maps.setDiv(app.maps.runOf('mapsteppe', '1'), 2);
+  secs(80);
+  enter('hideoutfelled', '9');
+  app.maps.setDiv(app.maps.runOf('MapSteppe', '1'), 3);
+  const kept = () => app.maps.runs().map((r) => [r.mapId, r.secs, r.div]);
+  assert.deepEqual(kept(), [['steppe', 180, 3]], 'total e tempo no mesmo mapa');
+  enter('mapsteppe', '1');
+  secs(20);
+  enter('hideoutfelled', '9');
+  assert.deepEqual(kept(), [['steppe', 200, 3]], 'voltar pelo portal não perde o total');
+  assert.equal(app.maps.runOf('mapsteppe', '2'), undefined, 'outra instância é outro mapa');
+  assert.equal(app.sess.mapsOf(app.sess.current())[0].div, 3, 'a sessão aberta mostra o total');
+  await boot(true);
+  assert.deepEqual(kept(), [['steppe', 200, 3]], 'total guardado depois de reabrir o app');
 
   // First death in a map, then a clear: the death is not lost.
   await boot();

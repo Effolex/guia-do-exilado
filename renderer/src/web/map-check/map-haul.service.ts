@@ -28,9 +28,8 @@ export class MapHaulService {
 
   private readonly on = signal(false);
   private readonly haul = signal<MapHaul | null>(readHaul(localStorage.getItem(KEY)));
-  // Divine per unit, of the league in `league`; null = no price.
-  private readonly unit = signal<Record<string, number | null>>({});
-  private league = '';
+  // The currency rates of the saved stacks were asked for.
+  private warmed = false;
   private readonly note = signal('');
   // One copy at a time: the first Portuguese item waits for the lists.
   private queue: Promise<void> = Promise.resolve();
@@ -40,7 +39,7 @@ export class MapHaulService {
     const h = this.haul();
     const on = this.on();
     if (!on && !(h?.stacks.length && isRunning(this.clock.clock()))) return null;
-    const { div, unpriced } = h ? haulTotal(h, this.unit()) : { div: 0, unpriced: 0 };
+    const { div, unpriced } = h ? haulTotal(h) : { div: 0, unpriced: 0 };
     const amounts = this.prices.amounts(div);
     const total = div > 0 && amounts.length ? amounts : [{ n: this.prices.num(div), short: div > 0 ? ('div' as const) : ('ex' as const) }];
     const notes = [this.note() || (on && !h?.stacks.length ? this.i18n.t(h ? 'haul.hint' : 'haul.noMap') : ''), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''];
@@ -60,9 +59,23 @@ export class MapHaulService {
         /* no space left: carries on without saving */
       }
     });
-    // Stacks from before the app restarted have no price in memory.
+    // The total stays with the time of the map, in the Map history.
     effect(() => {
-      if (this.view()) untracked(() => this.loadSaved());
+      const h = this.haul();
+      const on = this.on();
+      const inside = !!this.clock.clock()?.inside;
+      // A run may be created after the first stack (app opened in the middle of the map).
+      this.maps.runs();
+      untracked(() => this.record(h, on && inside));
+    });
+    // The map in progress starts again from zero together with its time.
+    this.maps.cleared$.subscribe(() => {
+      const h = this.haul();
+      if (h?.stacks.length && this.maps.runOf(h.areaId, h.seed)?.div === undefined) this.haul.set({ ...h, stacks: [] });
+    });
+    // Stacks from before the app restarted: the rates to show them are not in memory.
+    effect(() => {
+      if (this.view()?.canUndo) untracked(() => this.warm());
     });
     bridge.currency.onMode((on) => {
       this.on.set(on);
@@ -74,6 +87,14 @@ export class MapHaulService {
       this.queue = this.queue.then(() => this.count(text, map)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
     });
     bridge.currency.ready();
+  }
+
+  // A map counted from inside is worth 0 until the first stack; in town, only what was really counted is written.
+  private record(h: MapHaul | null, counting: boolean): void {
+    if (!h) return;
+    const run = this.maps.runOf(h.areaId, h.seed);
+    if (!run || (!counting && !h.stacks.length && run.div === undefined)) return;
+    this.maps.setDiv(run, Number(haulTotal(h).div.toFixed(6)));
   }
 
   undo(): void {
@@ -108,7 +129,7 @@ export class MapHaulService {
 
   private async count(text: string, map: MapHaul | null): Promise<void> {
     if (!map) return this.note.set(this.i18n.t('haul.noMap'));
-    const err = (this.itemLang.isPt(text) && (await this.itemLang.load())) || (await this.preparePrices());
+    const err = (this.itemLang.isPt(text) && (await this.itemLang.load())) || (await this.prepare());
     if (err) return this.note.set(err);
     const parsed = parseItem(this.itemLang.translate(text));
     const item = parsed && exchangeItem(parsed, this.priceData);
@@ -116,35 +137,25 @@ export class MapHaulService {
     const now = this.haul();
     // The player entered another map while the lists were loading.
     if (!now || !sameMap(now, map)) return;
-    const stack: HaulStack = { id: item.id, group: item.group, text: item.text, n: item.stack };
-    await this.loadPrice(stack);
+    const stack: HaulStack = { id: item.id, group: item.group, text: item.text, n: item.stack, one: await this.prices.unitPrice(item) };
     this.haul.update((h) => (h && sameMap(h, map) ? addStack(h, stack) : h));
     this.note.set(this.line('+', stack));
   }
 
-  private async preparePrices(): Promise<string | null> {
+  private prepare(): Promise<string | null> {
+    this.warmed = true;
     this.prices.syncLeague();
-    const err = await this.prices.prepare();
-    if (this.league !== this.prices.league()) {
-      this.league = this.prices.league();
-      this.unit.set({});
-    }
-    return err;
+    return this.prices.prepare();
   }
 
-  // The main process answers from memory unless the prices are old.
-  private async loadPrice(s: HaulStack): Promise<void> {
-    const value = await this.prices.unitPrice(s);
-    this.unit.update((u) => ({ ...u, [s.id]: value ?? u[s.id] ?? null }));
-  }
-
-  private loadSaved(): void {
-    const missing = () => (this.haul()?.stacks ?? []).filter((s, i, all) => !(s.id in this.unit()) && all.findIndex((x) => x.id === s.id) === i);
-    if (!missing().length) return;
+  private warm(): void {
+    if (this.warmed) return;
     this.queue = this.queue
       .then(async () => {
-        if (!missing().length || (await this.preparePrices())) return;
-        await Promise.all(missing().map((s) => this.loadPrice(s)));
+        if (await this.prepare()) return;
+        const stacks = this.haul()?.stacks.filter((s) => s.one === null) ?? [];
+        const found = new Map(await Promise.all(stacks.map(async (s) => [s, await this.prices.unitPrice(s)] as const)));
+        if (found.size) this.haul.update((h) => h && { ...h, stacks: h.stacks.map((s) => ({ ...s, one: s.one ?? found.get(s) ?? null })) });
       })
       .catch(() => undefined);
   }

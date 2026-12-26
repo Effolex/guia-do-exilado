@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { Router } from '@angular/router';
 import { I18n, TPipe } from '../i18n/i18n';
 import { SessionTrackerService } from './session-tracker.service';
-import { formatDuration, summarize } from './session-core';
+import { divText } from './history-view';
+import { earned, formatDuration, summarize } from './session-core';
 
 // End-of-session card: opens by itself in the main window when the game closes (Settings > Behaviour turns it off).
 @Component({
@@ -27,6 +28,9 @@ import { formatDuration, summarize } from './session-core';
                 <div class="stat"><span class="k">{{ 'sess.recap.perHour' | t }}</span><b class="v">{{ perHour(m.perHour) }}</b></div>
               </div>
               <div class="small">{{ 'sess.recap.line' | t: { deaths: s.deaths, levels: s.levels, share: m.mapShare } }}</div>
+              @if (money(); as e) {
+                <div class="small">{{ 'haul.recap' | t: { n: div(e.div), h: div(e.perHour), a: e.counted, b: m.maps } }}</div>
+              }
             }
             <div class="btns">
               <button type="button" class="btn primary" (click)="details()">{{ 'sess.recap.details' | t }}</button>
@@ -130,6 +134,11 @@ export class SessionRecapComponent {
     return s ? summarize(s) : null;
   });
 
+  protected readonly money = computed(() => {
+    const s = this.svc.recap();
+    return s ? earned(s.maps, this.sum()?.played) : null;
+  });
+
   protected readonly when = computed(() => {
     const s = this.svc.recap();
     if (!s) return '';
@@ -137,6 +146,10 @@ export class SessionRecapComponent {
     const t = (ms: number): string => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
     return `${new Date(s.start).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })}, ${t(s.start)} – ${t(s.end)}`;
   });
+
+  protected div(n: number): string {
+    return divText(n, this.i18n.locale());
+  }
 
   protected perHour(n: number): string {
     return n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 1 });
