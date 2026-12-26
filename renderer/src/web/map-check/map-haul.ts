@@ -41,6 +41,12 @@ export function haulTotal(h: MapHaul): { div: number; unpriced: number } {
   return { div, unpriced };
 }
 
+// Null until there is something to divide.
+export function haulPerHour(h: { div: number; secs: number; since: number | null }, now: number): number | null {
+  const secs = h.secs + (h.since === null ? 0 : Math.max(0, now - h.since) / 1000);
+  return h.div > 0 && secs > 0 ? h.div / (secs / 3600) : null;
+}
+
 // Saved by an older version or damaged: only what is whole comes back.
 export function readHaul(raw: string | null): MapHaul | null {
   try {

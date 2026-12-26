@@ -7,6 +7,10 @@
     max-width: 230px;
   }
 }
+.rate {
+  // The number changes all the time: the capsule must not shake.
+  min-width: 74px;
+}
 .total {
   display: flex;
   align-items: center;

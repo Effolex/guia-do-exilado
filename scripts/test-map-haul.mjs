@@ -107,7 +107,7 @@ const { PriceService } = await import(web + 'price-check/trade/price.service.ts'
 const { MapClockService } = await import(web + 'map-check/map-clock.service.ts');
 const { MapTrackerService } = await import(web + 'map-check/map-tracker.service.ts');
 const { MapHaulService } = await import(web + 'map-check/map-haul.service.ts');
-const { haulFor, readHaul } = await import(web + 'map-check/map-haul.ts');
+const { haulFor, haulPerHour, readHaul } = await import(web + 'map-check/map-haul.ts');
 
 const clock = signal(null);
 provide(ConfigService, { config: signal({ price: { league: '', accountName: '', coreCurrency: 'exalted' } }), patch() {} });
@@ -200,6 +200,18 @@ same(haul.haul().stacks.length, 1, 'histórico apagado na primeira ida ao mapa: 
 runs.set([{ mapId: 'mapmire', seed: '3', secs: 0 }]);
 cleared.forEach((fn) => fn([]));
 same(haul.haul().stacks.length, 0, 'histórico apagado: a conta recomeça junto do tempo');
+// Divines per hour in the capsule.
+const rate = (now) => haulPerHour(haul.view(), now);
+at('mapsteppe', '7');
+same(rate(1000), null, 'nada contado: sem divines por hora');
+await take('Divine Orb', 2);
+clock.set({ areaId: 'mapsteppe', seed: '7', secs: 300, since: 1000, inside: true, seen: true });
+same([rate(1000), rate(301_000)], [24, 12], 'dentro do mapa: cai enquanto o tempo passa, somando as idas');
+clock.set({ areaId: 'mapsteppe', seed: '7', secs: 600, since: null, inside: false, seen: true });
+same([rate(1000), rate(9e9)], [12, 12], 'no esconderijo: o tempo do mapa está parado');
+runs.set([{ mapId: 'mapsteppe', seed: '7', secs: 1200 }]);
+clock.set(null);
+same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
 same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x","group":"g","text":"X","n":2}]}').stacks[0].one, null, 'pilha salva pela versão anterior: preço procurado de novo');
 same(haulFor(null, { areaId: 'a', seed: '1' }).stacks, [], 'mapa novo sem nada');
 ok(asked.every(([league]) => league === 'L'), 'preços sempre da liga atual');

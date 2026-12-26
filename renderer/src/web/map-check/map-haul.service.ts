@@ -43,7 +43,10 @@ export class MapHaulService {
     const amounts = this.prices.amounts(div);
     const total = div > 0 && amounts.length ? amounts : [{ n: this.prices.num(div), short: div > 0 ? ('div' as const) : ('ex' as const) }];
     const notes = [this.note() || (on && !h?.stacks.length ? this.i18n.t(h ? 'haul.hint' : 'haul.noMap') : ''), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''];
-    return { on, map: h ? this.mapName(h.areaId) : '', total: total.map((a) => ({ n: a.n, unit: a.short })), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length };
+    const c = this.clock.clock();
+    // App reopened in town: the clock starts empty, but the map history has the time.
+    const time = h && c && sameMap(h, c) ? { secs: c.secs, since: c.since } : { secs: (h && this.maps.runOf(h.areaId, h.seed)?.secs) ?? 0, since: null };
+    return { on, div, ...time, map: h ? this.mapName(h.areaId) : '', total: total.map((a) => ({ n: a.n, unit: a.short })), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length };
   });
 
   constructor() {

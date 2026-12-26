@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { TPipe } from '../i18n/i18n';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { I18n, TPipe } from '../i18n/i18n';
 import type { WidgetKind } from '../background/models';
 import { IconComponent } from '../ui/icon.component';
 import { UNIT_ICON } from '../stash-prices/stash-art';
 import { WidgetBase } from '../tools/widget-base';
 import { clock } from '../tools/tools.service';
+import { divText } from './history-view';
+import { haulPerHour } from './map-haul';
 
 const TICK_MS = 250;
 
@@ -40,6 +42,12 @@ const TICK_MS = 250;
             </strong>
             <span class="sub">{{ h.note || ('haul.total' | t) }}</span>
           </span>
+          @if (perHour(); as rate) {
+            <span class="info haul split rate">
+              <strong class="total">{{ rate }}</strong>
+              <span class="sub">{{ 'haul.perHour' | t }}</span>
+            </span>
+          }
         }
         @if (openId()) {
           <span class="acts">
@@ -62,6 +70,7 @@ const TICK_MS = 250;
 export class WidgetMapTimerComponent extends WidgetBase {
   protected readonly kind: WidgetKind = 'maptimer';
 
+  private i18n = inject(I18n);
   private readonly now = signal(Date.now());
   private readonly timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
 
@@ -72,6 +81,12 @@ export class WidgetMapTimerComponent extends WidgetBase {
   protected readonly time = computed(() => {
     const r = this.run();
     return r ? clock(r.secs * 1000 + Math.max(0, this.now() - r.since), true) : '';
+  });
+
+  protected readonly perHour = computed(() => {
+    const h = this.haul();
+    const rate = h && haulPerHour(h, this.now());
+    return rate ? divText(rate, this.i18n.locale()) : '';
   });
 
   override ngOnDestroy(): void {

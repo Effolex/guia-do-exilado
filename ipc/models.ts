@@ -517,6 +517,10 @@ export interface MapHaulView {
   map: string;
   // The same total in each currency.
   total: { n: string; unit: 'div' | 'ex' | 'c' }[];
+  // Same total in divine and the time inside that map, for the divines per hour: `since` (ms) while the player is in it, on top of `secs`.
+  div: number;
+  secs: number;
+  since: number | null;
   note: string;
   canUndo: boolean;
 }
