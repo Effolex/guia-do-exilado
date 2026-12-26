@@ -120,3 +120,52 @@ tbody tr.go-map {
   color: var(--danger);
   vertical-align: -2px;
 }
+
+// Choosing maps in a session.
+.ck {
+  width: 1px;
+  input {
+    display: block;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--copper);
+    cursor: pointer;
+  }
+}
+tbody tr.on td {
+  background: rgba(201, 138, 82, 0.16);
+}
+.del.row {
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  background: none;
+}
+.chosen {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  b {
+    color: var(--title);
+  }
+}
+// Always one line: choosing the first map must not move the rows under the mouse.
+.tools.line {
+  flex-wrap: nowrap;
+  min-height: 32px;
+  .grow {
+    flex: 0 1 0;
+  }
+  .ends {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

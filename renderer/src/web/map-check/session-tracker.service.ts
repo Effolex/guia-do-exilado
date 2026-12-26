@@ -14,11 +14,13 @@ import {
   formatDuration,
   isSession,
   keepSession,
+  mapKey,
   mapsBetween,
   mergeMaps,
   newSession,
   normalizeSession,
   pushSession,
+  removeMaps,
   resumeOrClose,
   shouldAutoOpen,
   summarize,
@@ -123,6 +125,17 @@ export class SessionTrackerService {
 
   clear(): void {
     this.sessions.set([]);
+    this.save();
+  }
+
+  // Only this session changes: the map history keeps its runs.
+  deleteMaps(s: MapSession, keys: ReadonlySet<string>): void {
+    const open = this.state.open;
+    if (open?.id === s.id) {
+      const next = { ...removeMaps(open, this.currentMaps(), keys), removed: [...(open.removed ?? []), ...keys] };
+      this.state = { ...this.state, open: next };
+      this.current.set(next);
+    } else this.sessions.update((l) => l.map((x) => (x.id === s.id ? removeMaps(x, x.maps, keys) : x)));
     this.save();
   }
 
@@ -243,12 +256,14 @@ export class SessionTrackerService {
   }
 
   private withMaps(s: MapSession): MapSession {
-    return { ...s, maps: this.mapsSince(s, this.maps.runs(), s.end) };
+    const { removed: _, ...rest } = s;
+    return { ...rest, maps: this.mapsSince(s, this.maps.runs(), s.end) };
   }
 
   // `s.maps` of an open session: only the ones cleared from the map history meanwhile.
   private mapsSince(s: MapSession, runs: readonly MapRun[], end = Number.MAX_SAFE_INTEGER): SessionMap[] {
-    return mergeMaps(s.maps, mapsBetween(runs, s.start - RUN_SLACK_MS, end));
+    const maps = mergeMaps(s.maps, mapsBetween(runs, s.start - RUN_SLACK_MS, end));
+    return s.removed ? maps.filter((m) => !s.removed?.includes(mapKey(m))) : maps;
   }
 
   private keepCleared(runs: readonly MapRun[]): void {

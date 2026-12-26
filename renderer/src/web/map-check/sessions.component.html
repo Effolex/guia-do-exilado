@@ -131,17 +131,27 @@
 
         <section class="box tbl-wrap">
           @if (m.maps) {
-            <div class="tools">
+            <div class="tools line">
               <input type="text" [placeholder]="'sess.search' | t" [attr.aria-label]="'sess.search' | t" [value]="query()" (input)="query.set($any($event.target).value)" />
               <span class="grow"></span>
-              @if (m.fastest && m.slowest) {
-                <span class="xs muted">{{ 'sess.extremes' | t: { avg: clock(m.avgSecs), fast: name(m.fastest), fastT: clock(m.fastest.secs), slow: name(m.slowest), slowT: clock(m.slowest.secs) } }}</span>
+              @if (chosenSum(); as c) {
+                <span class="chosen" aria-live="polite">
+                  <span>{{ (c.n === 1 ? 'sess.sel.one' : 'sess.sel') | t: { n: c.n } }}</span>
+                  <span>{{ 'sess.sel.time' | t }} <b>{{ dur(c.secs) }}</b></span>
+                  <span>{{ 'haul.col' | t }} <b>{{ c.money ? div(c.money.div) : '—' }}</b></span>
+                  <span [title]="'sess.sel.perHour' | t">{{ 'haul.perHour' | t }} <b>{{ c.money ? div(c.money.perHour) : '—' }}</b></span>
+                </span>
+                <button class="del" (click)="remove(s, chosen())" [title]="'sess.sel.del' | t" [attr.aria-label]="'sess.sel.del' | t"><app-icon name="trash" [size]="15" /></button>
+                <button class="del" (click)="unmark()" [title]="'sess.sel.none' | t" [attr.aria-label]="'sess.sel.none' | t">×</button>
+              } @else if (m.fastest && m.slowest) {
+                <span class="xs muted ends">{{ 'sess.extremes' | t: { avg: clock(m.avgSecs), fast: name(m.fastest), fastT: clock(m.fastest.secs), slow: name(m.slowest), slowT: clock(m.slowest.secs) } }}</span>
               }
             </div>
             <div class="scroll" #list>
               <table>
                 <thead>
                   <tr>
+                    <th class="ck"><input type="checkbox" [checked]="allChosen()" (change)="toggleAll()" [title]="'sess.sel.all' | t" [attr.aria-label]="'sess.sel.all' | t" /></th>
                     <th>{{ 'sess.col.map' | t }}</th>
                     <th class="n">{{ 'sess.col.level' | t }}</th>
                     <th class="n">{{ 'sess.deaths' | t }}</th>
@@ -149,11 +159,13 @@
                     <th class="n">{{ 'haul.col' | t }}</th>
                     <th class="n">{{ 'haul.perHour' | t }}</th>
                     <th class="n sort">{{ 'sess.col.hour' | t }} ▾</th>
+                    <th class="ck"></th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (r of table(); track $index) {
-                    <tr>
+                    <tr class="go-map" [class.on]="isChosen(r)" (click)="toggle(r)">
+                      <td class="ck" (click)="$event.stopPropagation()"><input type="checkbox" [checked]="isChosen(r)" (change)="toggle(r)" [attr.aria-label]="'sess.sel.map' | t: { map: name(r) }" /></td>
                       <td class="it"><img [src]="icon(r.level)" alt="" loading="lazy" />{{ name(r) }}</td>
                       <td class="n">{{ r.level }}</td>
                       <td class="n">
@@ -172,10 +184,11 @@
                         <td class="n muted">—</td>
                       }
                       <td class="n muted">{{ hour(r.at) }}</td>
+                      <td class="ck" (click)="$event.stopPropagation()"><button class="del row" (click)="remove(s, [r])" [title]="'sess.del' | t" [attr.aria-label]="'sess.del' | t"><app-icon name="trash" [size]="14" /></button></td>
                     </tr>
                   } @empty {
                     <tr>
-                      <td colspan="7" class="muted empty-row">{{ 'atlas.none' | t }}</td>
+                      <td colspan="9" class="muted empty-row">{{ 'atlas.none' | t }}</td>
                     </tr>
                   }
                 </tbody>

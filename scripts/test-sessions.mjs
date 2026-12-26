@@ -65,6 +65,16 @@ const start = () => ({ open: sc.newSession(T0, 'Kaelith', 90), lastTick: T0, loa
   assert.equal(st.open.end, T0 + 355 * SEC, 'fim acompanha o último segundo jogado');
 }
 
+// Deleting maps: idle time was never in the session, so it is not taken twice.
+{
+  const m = (at, secs, deaths = 0) => ({ mapId: 'steppe', level: 80, at, secs, deaths });
+  const s = { ...sc.newSession(T0, 'K', 90), deaths: 3, time: { ...sc.emptyTime(), map: 600, hideout: 50 }, maps: [m(1, 600, 1), m(2, 200), m(3, 400, 1)] };
+  const cut = sc.removeMaps(s, s.maps, new Set([sc.mapKey(s.maps[0])]));
+  assert.deepEqual([cut.time.map, cut.time.hideout, cut.deaths, cut.maps.length], [300, 50, 2, 2], 'metade do tempo nos mapas');
+  assert.equal(sc.removeMaps(s, s.maps, new Set(s.maps.map(sc.mapKey))).time.map, 0, 'todos: zero, nunca negativo');
+  assert.equal(sc.removeMaps(s, s.maps, new Set(['x'])), s, 'nada a apagar');
+}
+
 // AFK seconds are not counted; loading still is.
 {
   let st = start();
@@ -341,6 +351,37 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   assert.equal(app.sess.mapsOf(app.sess.current())[0].div, 3, 'a sessão aberta mostra o total');
   await boot(true);
   assert.deepEqual(kept(), [['steppe', 200, 3]], 'total guardado depois de reabrir o app');
+
+  // Maps deleted from the session in progress stay out, also after a restart, a history clear and the end.
+  await boot();
+  env();
+  for (const seed of ['1', '2', '3']) {
+    enter('mapsteppe', seed);
+    if (seed === '2') onLog({ type: 'death' });
+    secs(100);
+    enter('hideoutfelled', '9');
+    secs(5);
+  }
+  const openMaps = () => app.sess.mapsOf(app.sess.current());
+  const second = openMaps()[1];
+  const timeBefore = app.sess.current().time.map;
+  const deathsBefore = app.sess.current().deaths;
+  app.sess.deleteMaps(app.sess.current(), new Set([sc.mapKey(second)]));
+  assert.equal(openMaps().length, 2, 'apagado da sessão em andamento');
+  assert.ok(Math.abs(timeBefore - app.sess.current().time.map - second.secs) < 3, 'o tempo do mapa sai do total');
+  assert.equal(deathsBefore - app.sess.current().deaths, second.deaths, 'as mortes também');
+  assert.equal(app.maps.runs().length, 3, 'o histórico de mapas fica como estava');
+  await boot(true);
+  env();
+  assert.equal(openMaps().length, 2, 'continua apagado depois de reabrir o app');
+  app.maps.clear();
+  assert.equal(openMaps().length, 2, 'apagar o histórico não traz o mapa de volta');
+  env({ idleSec: 3600 });
+  secs(2);
+  const closed = app.sess.sessions()[0];
+  assert.equal(closed.maps.length, 2, 'a sessão fechada também não tem o mapa');
+  app.sess.deleteMaps(closed, new Set(closed.maps.map(sc.mapKey)));
+  assert.deepEqual([app.sess.sessions()[0].maps.length, app.sess.sessions()[0].time.map < 5], [0, true], 'apagar todos de uma sessão fechada');
 
   // First death in a map, then a clear: the death is not lost.
   await boot();

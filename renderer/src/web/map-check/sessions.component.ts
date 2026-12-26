@@ -3,7 +3,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { capital, clock, dayLabel, divText, hourLabel, perHourDelta, runChart, waystoneIcon } from './history-view';
 import { RunChartComponent } from './run-chart.component';
-import { MapSession, SessionMap, TimeKind, earned, formatDuration, timeShares } from './session-core';
+import { MapSession, SessionMap, TimeKind, earned, formatDuration, mapKey, timeShares } from './session-core';
 import { SessionTrackerService } from './session-tracker.service';
 
 const TIME_PICS: readonly { kind: TimeKind; img: string }[] = [
@@ -84,6 +84,17 @@ export class SessionsComponent {
       .reverse();
   });
 
+  // Kept while the search changes: the bar says how many are chosen.
+  private readonly checked = signal<ReadonlySet<string>>(new Set());
+  protected readonly chosen = computed(() => this.maps().filter((m) => this.checked().has(mapKey(m))));
+  protected readonly allChosen = computed(() => this.table().length > 0 && this.table().every((m) => this.checked().has(mapKey(m))));
+  // Over the whole time of the chosen maps, the same one shown beside it.
+  protected readonly chosenSum = computed(() => {
+    const maps = this.chosen();
+    const secs = maps.reduce((a, m) => a + m.secs, 0);
+    return maps.length ? { n: maps.length, secs, money: earned(maps, secs) } : null;
+  });
+
   constructor() {
     // "See details" on the end-of-session card.
     effect(() => {
@@ -99,7 +110,43 @@ export class SessionsComponent {
   protected pick(id: string): void {
     this.picked.set(id);
     this.query.set('');
+    this.unmark();
     this.scroller()?.nativeElement.scrollTo({ top: 0 });
+  }
+
+  protected isChosen(m: SessionMap): boolean {
+    return this.checked().has(mapKey(m));
+  }
+
+  protected toggle(m: SessionMap): void {
+    this.mark([m], !this.isChosen(m));
+  }
+
+  // Only the rows the search shows.
+  protected toggleAll(): void {
+    this.mark(this.table(), !this.allChosen());
+  }
+
+  private mark(maps: readonly SessionMap[], on: boolean): void {
+    this.checked.update((old) => {
+      const next = new Set(old);
+      for (const m of maps) {
+        if (on) next.add(mapKey(m));
+        else next.delete(mapKey(m));
+      }
+      return next;
+    });
+  }
+
+  protected unmark(): void {
+    this.checked.set(new Set());
+  }
+
+  protected remove(s: MapSession, maps: readonly SessionMap[]): void {
+    const text = maps.length === 1 ? this.i18n.t('sess.del.one', { map: this.name(maps[0]) }) : this.i18n.t('sess.del.many', { n: maps.length });
+    if (!confirm(text)) return;
+    this.svc.deleteMaps(s, new Set(maps.map(mapKey)));
+    this.mark(maps, false);
   }
 
   protected day(s: MapSession): string {

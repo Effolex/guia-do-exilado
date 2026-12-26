@@ -24,6 +24,8 @@ export interface MapSession {
   time: Record<TimeKind, number>;
   maps: SessionMap[];
   endedBy?: SessionEnd;
+  // Open session only: maps the player deleted, still in the map history (see mapKey).
+  removed?: string[];
 }
 
 export interface TrackerState {
@@ -170,6 +172,24 @@ export function mergeMaps(kept: readonly SessionMap[], live: readonly SessionMap
   return [...joined, ...live.filter((m) => !twin(kept, m))];
 }
 
+export const mapKey = (m: Pick<SessionMap, 'at' | 'mapId'>): string => `${m.at}|${m.mapId}`;
+
+// Takes maps out of a session with their time and deaths. `all` = every map it shows now.
+// A map's time includes standing still and the session's does not: with idle time, each map gives back only its share.
+export function removeMaps(s: MapSession, all: readonly SessionMap[], keys: ReadonlySet<string>): MapSession {
+  const out = all.filter((m) => keys.has(mapKey(m)));
+  if (!out.length) return s;
+  const sum = (list: readonly SessionMap[]): number => list.reduce((a, m) => a + m.secs, 0);
+  const total = sum(all);
+  const cut = total > 0 ? sum(out) * Math.min(1, s.time.map / total) : 0;
+  return {
+    ...s,
+    time: { ...s.time, map: Math.max(0, s.time.map - cut) },
+    deaths: Math.max(0, s.deaths - out.reduce((a, m) => a + m.deaths, 0)),
+    maps: s.maps.filter((m) => !keys.has(mapKey(m))),
+  };
+}
+
 // A session saved by an app that closed: kept open only if the player could still be in the same sitting.
 export function resumeOrClose(open: MapSession | null, now: number, idleEndMin: number): { open: MapSession | null; closed: MapSession | null } {
   if (!open) return { open: null, closed: null };
@@ -249,8 +269,10 @@ export function isSession(v: unknown): v is MapSession {
 export function normalizeSession(s: MapSession): MapSession {
   const time = emptyTime();
   for (const k of TIME_KINDS) time[k] = Number(s.time[k]) || 0;
+  const { removed, ...rest } = s;
   return {
-    ...s,
+    ...rest,
+    ...(Array.isArray(removed) ? { removed: removed.filter((k) => typeof k === 'string') } : {}),
     character: typeof s.character === 'string' ? s.character : '',
     level: typeof s.level === 'number' ? s.level : null,
     levels: Number(s.levels) || 0,
