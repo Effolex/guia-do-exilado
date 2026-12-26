@@ -1,0 +1,166 @@
+// Usage: npm run test:map-haul
+// Currency counted for the map: which copies count (clipboard-watch.cjs, currency-count.cjs), which map gets them and the total.
+import { createRequire } from 'node:module';
+import { collector, installTsHarness, provide, requireMain, signal } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('currency do mapa');
+const stack = (name, n, cls = 'Stackable Currency') => `Item Class: ${cls}\r\nRarity: Currency\r\n${name}\r\n--------\r\nStack Size: ${n}/20\r\n`;
+
+// ---------- Which copies count ----------
+{
+  const require = createRequire(import.meta.url);
+  const shared = require('../main/src/app/shared.cjs');
+  const clip = { seq: 1, text: '' };
+  const st = { c: false, focused: true, pending: null };
+  const sent = [];
+  const calls = [];
+  const ipc = {};
+  const watch = requireMain('shortcuts/clipboard-watch.cjs', {
+    electron: { clipboard: { readText: async () => clip.text }, ipcMain: { on: (ch, fn) => (ipc[ch] = fn) } },
+    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs'],
+    stubs: {
+      'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : true), COPY_WAIT_MS: 1000 },
+      'windowing/overlays.cjs': { send: (_w, ch, v) => sent.push([ch, v]) },
+      'windowing/price-window.cjs': { priceRequestAge: () => -1, hasPendingPrice: () => !!st.pending, takePendingPrice: () => [st.pending, (st.pending = null)][0] },
+      'windowing/compare-window.cjs': { compareRequestAge: () => -1, hasPendingCompare: () => false, takePendingCompare: () => null },
+    },
+    calls,
+  });
+  const currency = require('../main/src/shortcuts/currency-count.cjs');
+  currency.registerCurrencyIpc();
+  shared.config = { itemInfo: { enabled: true } };
+  shared.hotkeysActive = true;
+  const copy = async (text) => {
+    clip.text = text;
+    clip.seq++;
+    await watch.clipboardTick();
+    const out = sent.splice(0).filter(([ch]) => ch === 'currency:item').length;
+    const popup = calls.splice(0).filter(([, fn]) => fn === 'showItem').length;
+    return [out, popup];
+  };
+  const EX = stack('Exalted Orb', 10);
+  same(await copy(EX), [0, 1], 'desligado: Ctrl+C abre a janela do item, como antes');
+  currency.toggle();
+  watch.stopClipboardWatch();
+  same(sent.splice(0), [['currency:mode', true]], 'atalho liga e avisa a janela principal');
+  same(await copy(EX), [1, 0], 'ligado: soma e não abre a janela do item');
+  same(await copy(EX), [1, 0], 'outra pilha igual também soma');
+  st.c = true;
+  same([await copy(EX), await copy(EX)], [[1, 0], [0, 0]], 'tecla segurada: conta uma vez');
+  st.c = false;
+  currency.watchKey();
+  same(await copy(EX), [1, 0], 'soltou e apertou de novo: conta');
+  same(await copy('Classe do Item: Moedas Empilháveis\r\nRaridade: Moeda\r\nOrbe Exaltado\r\n--------\r\nTamanho da Pilha: 3/20\r\n'), [1, 0], 'jogo em português');
+  same(await copy('Item Class: Uncut Skill Gems\r\nRarity: Currency\r\nUncut Skill Gem (Level 19)\r\n--------\r\nItem Level: 19\r\n'), [1, 0], 'gema bruta');
+  same(await copy('Item Class: Rings\r\nRarity: Rare\r\nFoo Band\r\nRuby Ring\r\n'), [0, 1], 'equipamento: segue abrindo a janela do item');
+  shared.forceShowUntil = Date.now() + 5000;
+  same(await copy(EX), [0, 1], 'omnikey não soma');
+  shared.forceShowUntil = 0;
+  st.pending = { until: Date.now() + 5000, locked: false };
+  same(await copy(EX), [0, 0], 'pesquisa de preço não soma');
+  st.focused = false;
+  same(await copy(EX), [0, 0], 'fora do jogo nada é lido');
+  st.focused = true;
+  ipc['currency:stop']();
+  watch.stopClipboardWatch();
+  same(sent.splice(0), [['currency:mode', false]], 'desligar pela cápsula');
+  same(await copy(EX), [0, 1], 'desligado de novo');
+  shared.hotkeysActive = false;
+}
+
+// ---------- Which map, and the total ----------
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+globalThis.fetch = async () => ({ ok: false, status: 404 });
+const on = {};
+// Units per divine: 400 exalted, 40 chaos.
+const lines = { divine: 1, exalted: 1 / 400, chaos: 1 / 40 };
+const names = { divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', mystery: 'Mystery Orb' };
+const asked = [];
+const bridge = {
+  currency: { onMode: (cb) => (on.mode = cb), onItem: (cb) => (on.item = cb), ready() {}, stop() {} },
+  price: {
+    leagues: async () => ({ ok: true, data: { list: [{ id: 'L', text: 'L' }], suggested: 'L' } }),
+    data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }] } }),
+    authStatus: async () => ({ ok: true, data: { loggedIn: false } }),
+    ninja: async (league, type) => (asked.push([league, type]), { ok: true, data: { rates: { exalted: 400, chaos: 40 }, primary: 'divine', lines: Object.fromEntries(Object.entries(lines).map(([id, value]) => [id, { value, name: names[id] }])) } }),
+  },
+};
+class I18n {}
+installTsHarness({ virtual: { '../i18n/i18n': { I18n, TPipe: class {} }, '../../i18n/i18n': { I18n, TPipe: class {} }, './bridge': { bridge }, '../background/bridge': { bridge }, '../../background/bridge': { bridge }, rxjs: { Subject: class {} } } });
+const web = '../renderer/src/web/';
+const { ConfigService } = await import(web + 'background/config.service.ts');
+const { DataService } = await import(web + 'background/data.service.ts');
+const { ItemLangService } = await import(web + 'item-check/item-lang.service.ts');
+const { PriceDataService } = await import(web + 'price-check/trade/price-data.service.ts');
+const { PriceService } = await import(web + 'price-check/trade/price.service.ts');
+const { MapClockService } = await import(web + 'map-check/map-clock.service.ts');
+const { MapTrackerService } = await import(web + 'map-check/map-tracker.service.ts');
+const { MapHaulService } = await import(web + 'map-check/map-haul.service.ts');
+const { haulFor, readHaul } = await import(web + 'map-check/map-haul.ts');
+
+const clock = signal(null);
+provide(ConfigService, { config: signal({ price: { league: '', accountName: '', coreCurrency: 'exalted' } }), patch() {} });
+provide(DataService, { gameName: (n) => n });
+provide(I18n, { t: (k, v) => k + (v ? JSON.stringify(v) : ''), lang: () => 'pt-BR' });
+provide(ItemLangService, { isPt: () => false, translate: (t) => t });
+provide(MapClockService, { clock });
+provide(MapTrackerService, { mapOf: (id) => ({ name: id }) });
+provide(PriceDataService, new PriceDataService());
+const prices = new PriceService();
+provide(PriceService, prices);
+const haul = new MapHaulService();
+
+const settle = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r));
+};
+const take = async (name, n) => {
+  on.item(stack(name, n));
+  await settle();
+};
+const at = (areaId, seed, inside = true) => clock.set({ areaId, seed, secs: 0, since: inside ? 1 : null, inside, seen: true });
+const total = () => haul.view().total.map((a) => a.n + ' ' + a.unit).join(' = ');
+
+same(haul.view(), null, 'desligado e sem nada: não aparece');
+on.mode(true);
+same(haul.view().note, 'haul.noMap', 'ligado fora de mapa: diz para entrar em um');
+await take('Exalted Orb', 5);
+same([haul.view().note, haul.view().canUndo], ['haul.noMap', false], 'sem mapa nada é contado');
+at('mapsteppe', '1');
+await take('Exalted Orb', 5);
+same([total(), haul.view().note], ['5 ex', '+5 Exalted Orb'], 'menos de 1 chaos: só exalted');
+await take('Exalted Orb', 5);
+same(total(), '1 c = 10 ex', '1 chaos ou mais: chaos e exalted');
+await take('Chaos Orb', 38);
+same(total(), '39 c = 390 ex', 'quase 1 divine: ainda chaos e exalted');
+await take('Chaos Orb', 1);
+same(total(), '1 div = 40 c', '1 divine ou mais: divine e chaos');
+haul.undo();
+same([total(), haul.view().note], ['39 c = 390 ex', '−1 Chaos Orb'], 'desfazer tira a última');
+at('mapsteppe', '1', false);
+await take('Chaos Orb', 1);
+same([total(), haul.view().map], ['1 div = 40 c', 'mapsteppe'], 'no esconderijo: soma no mapa de onde saiu');
+on.mode(false);
+same(haul.view(), null, 'desligado no esconderijo: some');
+at('mapsteppe', '1');
+same([haul.view().on, total()], [false, '1 div = 40 c'], 'desligado dentro do mapa: o total fica');
+on.mode(true);
+await take('Mystery Orb', 2);
+same([total(), haul.view().note], ['1 div = 40 c', '+2 Mystery Orb · haul.unpriced{"n":1}'], 'sem preço: avisa e não entra no total');
+at('mapsteppe', '2');
+await take('Divine Orb', 2);
+same(total(), '2 div = 80 c', 'mesmo mapa em outra instância: começa do zero');
+on.item(stack('Divine Orb', 1));
+on.item(stack('Divine Orb', 1));
+await settle();
+same(total(), '4 div = 160 c', 'duas cópias seguidas: as duas entram');
+on.item(stack('Divine Orb', 1));
+at('mapmire', '3');
+haul.followMap(); // the effect of the app
+await settle();
+same([total(), haul.view().canUndo], ['0 ex', false], 'entrou em outro mapa antes da leitura terminar: não soma no mapa errado');
+same(haulFor(null, { areaId: 'a', seed: '1' }).stacks, [], 'mapa novo sem nada');
+ok(asked.every(([league]) => league === 'L'), 'preços sempre da liga atual');
+same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x"},null]}'), { areaId: 'a', seed: '1', stacks: [] }, 'dado estragado é ignorado');
+same([readHaul(null), readHaul('{')], [null, null], 'nada salvo');
+done();

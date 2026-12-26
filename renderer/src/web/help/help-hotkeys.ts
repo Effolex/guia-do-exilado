@@ -32,7 +32,7 @@ export const HOTKEY_COLUMNS: readonly (readonly HotkeyGroup[])[] = [
     { id: 'overlay', single: true, rows: [pair('gems', 'gemSetPrev', 'gemSetNext'), pair('tree', 'treePrev', 'treeNext'), pair('zoom', 'treeZoomOut', 'treeZoomIn')] },
   ],
   [
-    { id: 'trade', rows: one('stashPrices', 'liveSearch') },
+    { id: 'trade', rows: one('stashPrices', 'liveSearch', 'countCurrency') },
     {
       id: 'buyer',
       rows: [buyer('lastWhisperInvite', 'invite'), buyer('lastWhisperTrade', 'trade'), buyer('lastWhisperHideout', 'hideout'), buyer('lastWhisperThanks', 'thanks')],

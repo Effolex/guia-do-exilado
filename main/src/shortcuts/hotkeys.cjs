@@ -5,6 +5,7 @@ const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const chat = require('./chat.cjs');
+const currencyCount = require('./currency-count.cjs');
 const escapeKey = require('./escape-key.cjs');
 const gameFocus = require('./game-focus.cjs');
 const { guideHoldKey, openGuideKey } = require('./guide-keys.cjs');
@@ -204,6 +205,8 @@ function registerHotkeys() {
       gameFocus.pollEnv();
     });
   }
+  // Last: a key the player already gave another action stays with it.
+  bindFn(hk.countCurrency, () => currencyCount.toggle());
 }
 
 Object.assign(exports, { registerHotkeys });

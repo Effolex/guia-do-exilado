@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/c
 import { TPipe } from '../i18n/i18n';
 import type { WidgetKind } from '../background/models';
 import { IconComponent } from '../ui/icon.component';
+import { UNIT_ICON } from '../stash-prices/stash-art';
 import { WidgetBase } from '../tools/widget-base';
 import { clock } from '../tools/tools.service';
 
@@ -12,22 +13,50 @@ const TICK_MS = 250;
   imports: [TPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (run(); as r) {
-      <div class="cap" (mouseenter)="enter('map', $event)" (mouseleave)="leave()">
-        <span class="ring" [title]="'widget.drag' | t"><app-icon name="compass" [size]="19" [stroke]="1.9" /></span>
-        <span class="info">
-          <strong class="time">{{ time() }}</strong>
-          <span class="sub">{{ r.name }}</span>
-        </span>
+    @if (run() || haul()) {
+      <div class="cap" [class.counting]="haul()?.on" (mouseenter)="enter('map', $event)" (mouseleave)="leave()">
+        <span class="ring" [title]="'widget.drag' | t"><app-icon [name]="haul()?.on ? 'coins' : 'compass'" [size]="19" [stroke]="1.9" /></span>
+        @if (run(); as r) {
+          <span class="info">
+            <strong class="time">{{ time() }}</strong>
+            <span class="sub">{{ r.name }}</span>
+          </span>
+        } @else if (haul()?.map) {
+          <span class="info">
+            <strong class="name">{{ haul()?.map }}</strong>
+            <span class="sub">{{ 'haul.lastMap' | t }}</span>
+          </span>
+        }
+        @if (haul(); as h) {
+          <span class="info haul" [class.split]="run() || h.map">
+            <strong class="total">
+              @for (a of h.total; track a.unit; let first = $first) {
+                @if (!first) {
+                  <span class="eq">=</span>
+                }
+                <span>{{ a.n }}</span>
+                <img [src]="unitIcon[a.unit]" [alt]="a.unit" />
+              }
+            </strong>
+            <span class="sub">{{ h.note || ('haul.total' | t) }}</span>
+          </span>
+        }
         @if (openId()) {
           <span class="acts">
-            <button class="x" (click)="cmd({ type: 'map-timer-close' })" [title]="'widget.hideMapTimer' | t" [attr.aria-label]="'widget.hideMapTimer' | t">×</button>
+            @if (haul()?.canUndo) {
+              <button (click)="cmd({ type: 'haul-undo' })" [title]="'haul.undo' | t" [attr.aria-label]="'haul.undo' | t"><app-icon name="undo" [size]="16" /></button>
+            }
+            @if (haul()?.on) {
+              <button class="x" (click)="cmd({ type: 'haul-stop' })" [title]="'haul.stop' | t" [attr.aria-label]="'haul.stop' | t">×</button>
+            } @else {
+              <button class="x" (click)="cmd({ type: 'map-timer-close' })" [title]="'widget.hideMapTimer' | t" [attr.aria-label]="'widget.hideMapTimer' | t">×</button>
+            }
           </span>
         }
       </div>
     }
   `,
-  styleUrl: '../tools/capsule.scss',
+  styleUrls: ['../tools/capsule.scss', './widget-map-timer.component.scss'],
 })
 export class WidgetMapTimerComponent extends WidgetBase {
   protected readonly kind: WidgetKind = 'maptimer';
@@ -35,7 +64,9 @@ export class WidgetMapTimerComponent extends WidgetBase {
   private readonly now = signal(Date.now());
   private readonly timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
 
+  protected readonly unitIcon = UNIT_ICON;
   protected readonly run = computed(() => this.snap()?.mapTimer?.run ?? null);
+  protected readonly haul = computed(() => this.snap()?.mapTimer?.haul ?? null);
   // Counted here: the main window only sends something when the map changes.
   protected readonly time = computed(() => {
     const r = this.run();

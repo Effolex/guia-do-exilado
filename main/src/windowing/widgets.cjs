@@ -149,7 +149,7 @@ function evalWidgets(fg = shared.lastFg) {
 
 function widgetHasContent(kind) {
   if (!widgetState) return false;
-  if (kind === 'maptimer') return !!widgetState.mapTimer?.run;
+  if (kind === 'maptimer') return !!(widgetState.mapTimer?.run || widgetState.mapTimer?.haul);
   return kind === 'alarm' ? !!widgetState.alarmOverlay && widgetState.alarms.length > 0 : widgetState.notes.length > 0;
 }
 

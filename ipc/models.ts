@@ -285,6 +285,7 @@ export interface AppConfig {
     runeshape: string;
     followBuild: string;
     liveSearch: string;
+    countCurrency: string;
     gemSetPrev: string;
     gemSetNext: string;
     treePrev: string;
@@ -506,12 +507,23 @@ export interface WidgetSnapshot {
   alarms: { id: string; label: string; time: string; state: 'running' | 'paused' | 'ringing'; pct: number; at: boolean; detail: string }[];
   notes: { id: string; title: string; text: string; icon: string; open: boolean; tasks: { id: string; text: string; done: boolean }[] }[];
   // null: turned off. run null: not in a map. The window counts by itself from `since` (ms), on top of the `secs` of earlier trips.
-  mapTimer: { run: { name: string; secs: number; since: number } | null } | null;
+  // haul = currency counted for the map (the one just left, in town); null when there is nothing to show.
+  mapTimer: { run: { name: string; secs: number; since: number } | null; haul?: MapHaulView | null } | null;
+}
+
+export interface MapHaulView {
+  // Counting now: Ctrl+C adds.
+  on: boolean;
+  map: string;
+  // The same total in each currency.
+  total: { n: string; unit: 'div' | 'ex' | 'c' }[];
+  note: string;
+  canUndo: boolean;
 }
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
-  | { type: 'alarm-close' | 'map-timer-close' }
+  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-stop' }
   | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 

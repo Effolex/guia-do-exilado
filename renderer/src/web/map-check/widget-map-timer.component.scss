@@ -1,0 +1,38 @@
+.haul {
+  &.split {
+    padding-left: 12px;
+    border-left: 1px solid #3a2c20;
+  }
+  .sub {
+    max-width: 230px;
+  }
+}
+.total {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: #ffd9a8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  img {
+    width: 21px;
+    height: 21px;
+  }
+}
+.eq {
+  margin: 0 3px;
+  color: #a99c8a;
+  font-weight: 400;
+}
+.counting {
+  border-color: #c98549;
+  .ring {
+    color: #ffb469;
+    box-shadow:
+      0 0 0 1px #000,
+      0 0 9px rgba(255, 140, 50, 0.36);
+  }
+}

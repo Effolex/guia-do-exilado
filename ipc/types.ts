@@ -961,6 +961,13 @@ export interface ExiladoBridge {
     dragEnd(kind: WidgetKind): void;
     resetPosition(kind: WidgetKind): void;
   };
+  // Currency counting for the map (Ctrl+C on each stack while it is on).
+  currency: {
+    ready(): void;
+    onMode(cb: (on: boolean) => void): Unsub;
+    onItem(cb: (text: string) => void): Unsub;
+    stop(): void;
+  };
   hud: {
     sendState(s: HudSnapshot): void;
     onState(cb: (s: HudSnapshot) => void): Unsub;

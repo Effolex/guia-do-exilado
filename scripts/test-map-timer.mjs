@@ -117,6 +117,8 @@ const shown = (c, s) => (isRunning(c) ? c.secs + (at(s) - c.since) / 1000 : null
   same([calls.splice(0), wins[0].dead], [['show', 'hide'], false], 'saiu do mapa: some, com a janela pronta para o próximo');
   state({ run });
   same([calls.splice(0), wins.length], [['show'], 1], 'próximo mapa: a mesma janela');
+  state({ run: null, haul: { on: true } });
+  same([calls.splice(0), wins.length], [[], 1], 'contando currency no esconderijo: continua na tela');
   state(null);
   ok(wins[0].dead, 'desligado: a janela fecha');
 }

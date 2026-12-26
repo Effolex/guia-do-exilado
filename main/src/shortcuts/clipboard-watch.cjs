@@ -11,6 +11,7 @@ const itemWindow = require('../windowing/item-window.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const priceWindow = require('../windowing/price-window.cjs');
 const clipRestore = require('./clip-restore.cjs');
+const currencyCount = require('./currency-count.cjs');
 
 let clipTimer = null;
 
@@ -77,6 +78,7 @@ let ctrlSeenAt = 0;
 
 function watchCtrl() {
   if (shared.hotkeysActive && isKeyDown(VK_CONTROL)) ctrlSeenAt = Date.now();
+  currencyCount.watchKey();
 }
 
 // Only with the game in front: a timer this fast is the app's biggest cost while it waits in the tray.
@@ -178,6 +180,8 @@ async function clipboardTickInner() {
           return;
         }
         if (pend || comparePend) await noteOwnWrite(clipRestore.afterNoItem());
+        // Only the player's own Ctrl+C: the omnikey still opens the item window.
+        if (!pend && !comparePend && fg.poeFocused && Date.now() >= shared.forceShowUntil && currencyCount.takeCopy(text)) return;
         if (routeToFeature(text)) return;
         if (shared.config?.itemInfo?.enabled !== false) {
           itemWindow.showItem(text);
@@ -217,7 +221,7 @@ function stopClipboardWatch() {
 }
 
 function startClipboardWatch() {
-  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || anyItemRouteOn();
+  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || currencyCount.isOn() || anyItemRouteOn();
   if (enabled && !clipTimer) {
     // Not read at start (GGG policy); the Windows sequence number is enough to ignore older copies.
     lastClip = '';

@@ -184,7 +184,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Histórico de mapas e Sessões' },
       {
         t: 'p',
-        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, você vê o tempo médio, o melhor tempo e em quantos mapas morreu. Clique em um mapa para ver só ele, com o chefe e cada vez que você fez. Em **Sessões**, você vê como foi cada vez que jogou: quantos mapas fez, quantos por hora e onde o tempo foi. Dentro de um mapa, o tempo dele aparece por cima do jogo: arraste para mudar de lugar, ou desligue em **Configurações**, no bloco **Tempo do mapa**.',
+        text: 'As duas telas ficam no menu ao lado, em **Geral**. O Guia do Exilado anota cada mapa que você faz. Em **Histórico de mapas**, você vê o tempo médio, o melhor tempo e em quantos mapas morreu. Clique em um mapa para ver só ele, com o chefe e cada vez que você fez. Em **Sessões**, você vê como foi cada vez que jogou: quantos mapas fez, quantos por hora e onde o tempo foi. Dentro de um mapa, o tempo dele aparece por cima do jogo: arraste para mudar de lugar, ou desligue em **Configurações**, no bloco **Tempo do mapa**. Para somar a currency do mapa, aperte [[hk:countCurrency]] e depois **Ctrl+C** com o mouse em cima de cada pilha, antes de guardar. O total, com os preços do poe.ninja, aparece junto do tempo. Na cidade e no esconderijo, a soma vai para o mapa de onde você saiu. Passe o mouse na cápsula para desfazer a última soma.',
       },
       { t: 'h', text: 'Painel do Waystone' },
       {

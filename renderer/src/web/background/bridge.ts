@@ -540,6 +540,12 @@ function browserFallback(): ExiladoBridge {
       dragEnd: () => {},
       resetPosition: () => {},
     },
+    currency: {
+      ready: () => {},
+      onMode: noop,
+      onItem: noop,
+      stop: () => {},
+    },
     hud: {
       sendState: (s) => hudPost('state', s),
       onState: (cb) => hudOn('state', cb),

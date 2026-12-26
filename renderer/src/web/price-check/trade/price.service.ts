@@ -257,6 +257,17 @@ export class PriceService {
     return one && one > 0 ? div / one : null;
   }
 
+  // The value in the main currencies: worth at least 1 divine = divine and chaos; at least 1 chaos = chaos and exalted; less = exalted.
+  amounts(div: number): { id: string; n: string; short: 'div' | 'ex' | 'c' }[] {
+    this.divRates(); // the currency prices may arrive later
+    const chaos = this.inCurrency(div, 'chaos');
+    const ids = div >= 1 ? ['divine', 'chaos'] : chaos !== null && chaos >= 1 ? ['chaos', 'exalted'] : ['exalted'];
+    return ids
+      .map((id) => ({ id, v: this.inCurrency(div, id) }))
+      .filter((x): x is { id: string; v: number } => x.v !== null)
+      .map((x) => ({ id: x.id, n: this.num(x.v), short: x.id === 'divine' ? 'div' : x.id === 'exalted' ? 'ex' : 'c' }));
+  }
+
   parts(div: number | null | undefined): { n: string; id: string; text: string } {
     const core = this.core();
     const perDiv = this.rates[core];
@@ -534,19 +545,27 @@ export class PriceService {
     }
   }
 
-  private async loadNinjaReference(plan: PricePlan, my: number): Promise<void> {
-    const item = plan.bulk!;
+  private async ninjaPageOf(item: { id: string; group: string }): Promise<{ group: string; data: NinjaPage } | null> {
     const groups = ninjaTypesOf(item.group);
     const pages = await Promise.all(groups.map((g) => bridge.price.ninja(this.league(), g)));
-    if (my !== this.token) return;
-    let found: { group: string; data: NinjaPage } | null = null;
-    for (const [i, r] of pages.entries()) {
-      if (r.ok && r.data?.lines[item.id]) {
-        found = { group: groups[i], data: r.data };
-        break;
-      }
+    for (const [i, r] of pages.entries()) if (r.ok && r.data?.lines[item.id]) return { group: groups[i], data: r.data };
+    return null;
+  }
+
+  // One unit of an exchange item in divine, without asking the trade site; null when poe.ninja has no price.
+  async unitPrice(item: { id: string; group: string }): Promise<number | null> {
+    try {
+      const value = (await this.ninjaPageOf(item))?.data.lines[item.id].value;
+      return value && value > 0 ? value : null;
+    } catch {
+      return null;
     }
-    if (!found) return;
+  }
+
+  private async loadNinjaReference(plan: PricePlan, my: number): Promise<void> {
+    const item = plan.bulk!;
+    const found = await this.ninjaPageOf(item);
+    if (my !== this.token || !found) return;
     const r = found;
     const line = r.data.lines[item.id];
     // Only the Currency page has a known address; for the other types the button has no link.

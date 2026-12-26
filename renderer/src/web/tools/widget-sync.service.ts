@@ -5,6 +5,7 @@ import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { isRunning } from '../map-check/map-clock';
 import { MapClockService } from '../map-check/map-clock.service';
+import { MapHaulService } from '../map-check/map-haul.service';
 import { MapTrackerService } from '../map-check/map-tracker.service';
 import type { WidgetSnapshot } from '../background/models';
 import { ToolsService, clock, hhmm } from './tools.service';
@@ -18,14 +19,17 @@ export class WidgetSyncService {
   private data = inject(DataService);
   private maps = inject(MapTrackerService);
   private mapClock = inject(MapClockService);
+  private haul = inject(MapHaulService);
 
   private readonly mapTimer = computed<WidgetSnapshot['mapTimer']>(() => {
-    if (this.cfg.config().sessions?.mapTimer === false) return null;
+    const haul = this.haul.view();
+    // Counting currency shows the capsule even with the map time turned off.
+    if (this.cfg.config().sessions?.mapTimer === false) return haul?.on ? { run: null, haul } : null;
     const c = this.mapClock.clock();
-    if (!isRunning(c)) return { run: null };
+    if (!isRunning(c)) return { run: null, haul };
     // Some endgame areas are not in the map list.
     const map = this.maps.mapOf(c.areaId);
-    return { run: { name: map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap'), secs: c.secs, since: c.since } };
+    return { run: { name: map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap'), secs: c.secs, since: c.since }, haul };
   });
 
   // Only changes when the text changes (the clock ticks 4x per second).
@@ -78,6 +82,12 @@ export class WidgetSyncService {
           break;
         case 'map-timer-close':
           void this.cfg.patch('sessions', { mapTimer: false });
+          break;
+        case 'haul-undo':
+          this.haul.undo();
+          break;
+        case 'haul-stop':
+          this.haul.stop();
           break;
         case 'note-open':
           this.tools.toggleOpen(cmd.id);

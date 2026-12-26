@@ -112,6 +112,7 @@
     "test:upgrader-screen": "node --no-warnings scripts/test-upgrader-screen.mjs",
     "test:app-windows": "node --no-warnings scripts/test-app-windows.mjs",
     "test:widget-place": "node --no-warnings scripts/test-widget-place.mjs",
+    "test:map-haul": "node --no-warnings scripts/test-map-haul.mjs",
     "test:map-timer": "node --no-warnings scripts/test-map-timer.mjs",
     "test:ultrawide": "node --no-warnings scripts/test-ultrawide.mjs",
     "test:channel": "node --no-warnings scripts/test-channel-status.mjs",
