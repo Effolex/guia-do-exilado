@@ -40,7 +40,7 @@ const TICK_MS = 250;
                 <img [src]="unitIcon[a.unit]" [alt]="a.unit" />
               }
             </strong>
-            <span class="sub">{{ h.note || ('haul.total' | t) }}</span>
+            <span class="sub">{{ h.note || (h.maps > 1 ? ('haul.totalN' | t: { n: h.maps }) : ('haul.total' | t)) }}</span>
           </span>
           @if (perHour(); as rate) {
             <span class="info haul split rate">
@@ -48,6 +48,11 @@ const TICK_MS = 250;
               <span class="sub">{{ 'haul.perHour' | t }}</span>
             </span>
           }
+        }
+        @if (split(); as s) {
+          <button class="split-by" [class.on]="s.on" (click)="cmd({ type: 'haul-split' })" role="checkbox" [attr.aria-checked]="s.on" [title]="'haul.split.d' | t: { maps: s.names }">
+            <span class="box">{{ s.on ? '✓' : '' }}</span>{{ 'haul.split' | t: { n: s.maps } }}
+          </button>
         }
         @if (openId()) {
           <span class="acts">
@@ -77,6 +82,7 @@ export class WidgetMapTimerComponent extends WidgetBase {
   protected readonly unitIcon = UNIT_ICON;
   protected readonly run = computed(() => this.snap()?.mapTimer?.run ?? null);
   protected readonly haul = computed(() => this.snap()?.mapTimer?.haul ?? null);
+  protected readonly split = computed(() => this.snap()?.mapTimer?.split ?? null);
   // Counted here: the main window only sends something when the map changes.
   protected readonly time = computed(() => {
     const r = this.run();

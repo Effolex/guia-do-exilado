@@ -118,7 +118,7 @@ export class MapTrackerService {
     return id ? this.runs().filter((r) => r.mapId === id && r.seed === seed).at(-1) : undefined;
   }
 
-  setDiv(run: MapRun, div: number): void {
+  setDiv(run: MapRun, div: number | undefined): void {
     if (run.div === div) return;
     const next = { ...run, div };
     this.replace(run, next);

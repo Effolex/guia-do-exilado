@@ -35,7 +35,7 @@ assert.deepEqual(readAnchor({ x: 1880, y: 90, right: true }, 237, () => fhd), { 
 for (const bad of [null, undefined, {}, { x: 'a', y: 1 }, { x: NaN, y: 2 }]) assert.equal(readAnchor(bad, 237, () => fhd), null, 'posição inválida');
 
 assert.deepEqual(cleanSize('x', undefined), { width: 160, height: 58 }, 'tamanho inválido');
-assert.deepEqual(cleanSize(5000, 1), { width: 700, height: 40 }, 'tamanho dentro do limite');
+assert.deepEqual(cleanSize(5000, 1), { width: 900, height: 40 }, 'tamanho dentro do limite');
 
 assert.equal(maxHeight(fhd, 0.906), 900, 'nota a 100%: o limite de sempre');
 assert.equal(Math.ceil(maxHeight(fhd, 1.81) * 1.81) <= fhd.height, true, 'nota a 200%: cabe na tela');

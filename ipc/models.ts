@@ -508,7 +508,14 @@ export interface WidgetSnapshot {
   notes: { id: string; title: string; text: string; icon: string; open: boolean; tasks: { id: string; text: string; done: boolean }[] }[];
   // null: turned off. run null: not in a map. The window counts by itself from `since` (ms), on top of the `secs` of earlier trips.
   // haul = currency counted for the map (the one just left, in town); null when there is nothing to show.
-  mapTimer: { run: { name: string; secs: number; since: number } | null; haul?: MapHaulView | null } | null;
+  mapTimer: { run: { name: string; secs: number; since: number } | null; haul?: MapHaulView | null; split?: HaulSplit | null } | null;
+}
+
+// The count of this map is split with earlier ones that were not counted. `maps` includes this one; `names` are the earlier ones.
+export interface HaulSplit {
+  on: boolean;
+  maps: number;
+  names: string;
 }
 
 export interface MapHaulView {
@@ -521,13 +528,15 @@ export interface MapHaulView {
   div: number;
   secs: number;
   since: number | null;
+  // How many maps that total and time are of.
+  maps: number;
   note: string;
   canUndo: boolean;
 }
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
-  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-start' | 'haul-stop' }
+  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-start' | 'haul-stop' | 'haul-split' }
   | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 

@@ -23,13 +23,14 @@ export class WidgetSyncService {
 
   private readonly mapTimer = computed<WidgetSnapshot['mapTimer']>(() => {
     const haul = this.haul.view();
+    const split = this.haul.split();
     // Counting currency shows the capsule even with the map time turned off.
-    if (this.cfg.config().sessions?.mapTimer === false) return haul?.on ? { run: null, haul } : null;
+    if (this.cfg.config().sessions?.mapTimer === false) return haul?.on ? { run: null, haul, split } : null;
     const c = this.mapClock.clock();
-    if (!isRunning(c)) return { run: null, haul };
+    if (!isRunning(c)) return { run: null, haul, split };
     // Some endgame areas are not in the map list.
     const map = this.maps.mapOf(c.areaId);
-    return { run: { name: map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap'), secs: c.secs, since: c.since }, haul };
+    return { run: { name: map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap'), secs: c.secs, since: c.since }, haul, split };
   });
 
   // Only changes when the text changes (the clock ticks 4x per second).
@@ -88,6 +89,9 @@ export class WidgetSyncService {
           break;
         case 'haul-start':
           this.haul.start();
+          break;
+        case 'haul-split':
+          this.haul.toggleSplit();
           break;
         case 'haul-stop':
           this.haul.stop();

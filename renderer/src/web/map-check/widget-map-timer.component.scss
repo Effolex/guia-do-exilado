@@ -40,3 +40,30 @@
       0 0 9px rgba(255, 140, 50, 0.36);
   }
 }
+.split-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: auto;
+  height: 29px;
+  padding: 0 10px 0 8px;
+  border-radius: 15px;
+  color: #a99c8a;
+  font-size: 12px;
+  white-space: nowrap;
+  &.on {
+    border-color: #a06a3c;
+    color: #ffd9a8;
+  }
+  .box {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 11px;
+    line-height: 1;
+  }
+}

@@ -39,7 +39,7 @@ const maxHeight = (area, zoom) => Math.min(MAX_HEIGHT, Math.floor(area.height / 
 
 function cleanSize(width, height) {
   const fit = (v, min, max, fallback) => Math.max(min, Math.min(max, Math.round(Number(v)) || fallback));
-  return { width: fit(width, 40, 700, 160), height: fit(height, 40, MAX_HEIGHT, 58) };
+  return { width: fit(width, 40, 900, 160), height: fit(height, 40, MAX_HEIGHT, 58) };
 }
 
 // Css px a HUD panel still draws above its highest button.

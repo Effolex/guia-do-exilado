@@ -110,6 +110,7 @@ const { PriceDataService } = await import(web + 'price-check/trade/price-data.se
 const { PriceService } = await import(web + 'price-check/trade/price.service.ts');
 const { MapClockService } = await import(web + 'map-check/map-clock.service.ts');
 const { MapTrackerService } = await import(web + 'map-check/map-tracker.service.ts');
+const { SessionTrackerService } = await import(web + 'map-check/session-tracker.service.ts');
 const { MapHaulService } = await import(web + 'map-check/map-haul.service.ts');
 const { haulFor, haulPerHour, readHaul } = await import(web + 'map-check/map-haul.ts');
 
@@ -129,6 +130,9 @@ const maps = {
   setDiv: (run, div) => runs.update((l) => l.map((r) => (r === run ? { ...r, div } : r))),
 };
 provide(MapTrackerService, maps);
+// The maps of the open session.
+const inSession = signal([]);
+provide(SessionTrackerService, { currentMaps: inSession });
 provide(PriceDataService, new PriceDataService());
 const prices = new PriceService();
 provide(PriceService, prices);
@@ -224,9 +228,58 @@ same([rate(1000), rate(9e9)], [12, 12], 'no esconderijo: o tempo do mapa está p
 runs.set([{ mapId: 'mapsteppe', seed: '7', secs: 1200 }]);
 clock.set(null);
 same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
+// Maps finished without counting share the next count.
+{
+  const go = (seed, secs = 0) => {
+    clock.set({ areaId: 'mapsteppe', seed, secs, since: null, inside: true, seen: true });
+    runs.update((l) => [...l, { mapId: 'mapsteppe', seed, at: Number(seed), secs: 0 }]);
+    haul.followMap();
+  };
+  const leave = (seed, secs) => {
+    runs.update((l) => l.map((r) => (r.seed === seed ? { ...r, secs } : r)));
+    inSession.set(runs().filter((r) => r.secs > 0));
+  };
+  const divs = () => (record(false), runs().map((r) => r.div));
+  runs.set([]);
+  haul.haul.set(null);
+  go('21');
+  same(haul.split(), null, 'primeiro mapa: nada para dividir');
+  leave('21', 600);
+  go('22');
+  same(haul.split(), { on: true, maps: 2, names: 'mapsteppe' }, 'mapa novo: já vem marcado');
+  leave('22', 600);
+  go('23', 1200);
+  leave('23', 1200);
+  same(haul.split().maps, 3, 'vai juntando os mapas sem contagem');
+  await take('Divine Orb', 6);
+  same([divs(), haul.view().div, haul.view().maps, haulPerHour(haul.view(), 0)], [[2, 2, 2], 6, 3, 9], 'partes iguais; divines por hora com o tempo dos três');
+  haul.toggleSplit();
+  same([divs(), haulPerHour(haul.view(), 0)], [[undefined, undefined, 6], 18], 'desmarcado depois de contar: tudo volta para o mapa atual');
+  haul.toggleSplit();
+  haul.undo();
+  same(divs().slice(0, 2), [undefined, undefined], 'desfazer a única pilha: os anteriores voltam a ficar sem contagem');
+  await take('Divine Orb', 3);
+  same(divs(), [1, 1, 1], 'marcado de novo');
+  same(readHaul(JSON.stringify(haul.haul())).waiting, haul.haul().waiting, 'a divisão volta depois de reabrir o app');
+  go('24');
+  same(haul.split(), null, 'depois de contar: o próximo mapa começa um grupo novo');
+  leave('24', 60);
+  go('25');
+  haul.toggleSplit();
+  leave('25', 60);
+  go('26');
+  same([haul.split().maps, haul.split().on], [2, true], 'desmarcou: os de antes saem, e o próximo mapa vem marcado');
+  await take('Divine Orb', 4);
+  same(divs(), [1, 1, 1, undefined, 2, 2], 'a contagem já feita não é dividida de novo');
+  go('27');
+  leave('27', 60);
+  inSession.set([]);
+  go('28');
+  same(haul.split(), null, 'mapa de outra sessão ou apagado dela não entra');
+}
 same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x","group":"g","text":"X","n":2}]}').stacks[0].one, null, 'pilha salva pela versão anterior: preço procurado de novo');
 same(haulFor(null, { areaId: 'a', seed: '1' }).stacks, [], 'mapa novo sem nada');
 ok(asked.every(([league]) => league === 'L'), 'preços sempre da liga atual');
-same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x"},null]}'), { areaId: 'a', seed: '1', stacks: [] }, 'dado estragado é ignorado');
+same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x"},null]}'), { areaId: 'a', seed: '1', stacks: [], waiting: [] }, 'dado estragado é ignorado');
 same([readHaul(null), readHaul('{')], [null, null], 'nada salvo');
 done();
