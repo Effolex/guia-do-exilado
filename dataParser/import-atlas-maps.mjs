@@ -7,8 +7,8 @@ import { pathToFileURL } from 'node:url';
 // Not runs: campsites, the league portal and the vault.
 const NOT_A_RUN = /^map(_hildacampsite|uniquemerchant|leagueportal|voidreliquary|hideout)/;
 
-// Conquerors league maps (same rule as session-core.ts). PoB2 does not mark the defence ones as maps.
-const CONQUERORS_MAP = /^conquerors_.+_endgame/;
+// Conquerors league maps (same rule as session-core.ts). PoB2 does not mark the castles and the defence ones as maps.
+const CONQUERORS_MAP = /^conquerors_(.+_endgame|castle_(?!.*pvp))/;
 
 export function readWorldMaps(lua) {
   return lua

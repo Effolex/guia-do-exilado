@@ -35,6 +35,8 @@ for (const [id, kind] of [
   ['Conquerors_NobleCemetery_Endgame', 'map'],
   ['Conquerors_Village_Defence_Endgame', 'map'],
   ['Conquerors_Village_Offense_Endgame_Story', 'map'],
+  ['Conquerors_Castle_Maraketh', 'map'],
+  ['Conquerors_Castle_MarakethPvP', 'other'],
   ['Conquerors_NobleCemetery', 'other'],
   ['Conquerors_Endgame_Recruit', 'other'],
 ]) {
@@ -434,6 +436,11 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   assert.deepEqual(runs(), [['conquerors_village_defence_endgame', 80], ['conquerors_prison_endgame', 300]], 'mapas da liga no histórico');
   assert.deepEqual(open(), runs(), 'e na sessão');
   assert.equal(app.maps.mapOf('conquerors_prison_endgame')?.name, 'Fortified Penitentiary', 'com o nome do jogo');
+  enter('conquerors_castle_maraketh', '1197182434');
+  secs(120);
+  enter('hideoutshoreline', '1');
+  assert.deepEqual(runs().at(-1), ['conquerors_castle_maraketh', 120], 'castelo da liga no histórico');
+  assert.equal(app.maps.mapOf('conquerors_castle_maraketh')?.name, 'Lazarin Castle', 'castelo com o nome do jogo');
 
   // App opened with the player already inside a map.
   await boot();

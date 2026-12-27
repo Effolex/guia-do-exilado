@@ -319,6 +319,11 @@
    "boss": "rakkar"
   },
   {
+   "id": "conquerors_castle_vampire",
+   "name": "Frozen Lake",
+   "boss": null
+  },
+  {
    "id": "conquerors_temples_endgame",
    "name": "Gemling Sanctum",
    "boss": "paron"
@@ -379,6 +384,11 @@
    "boss": null
   },
   {
+   "id": "conquerors_castle_maraketh",
+   "name": "Lazarin Castle",
+   "boss": "rithva"
+  },
+  {
    "id": "loftysummit",
    "name": "Lofty Summit",
    "boss": "blackjaw",
@@ -435,6 +445,11 @@
    "id": "mortuary",
    "name": "Mortuary",
    "boss": "micata"
+  },
+  {
+   "id": "conquerors_castle_karui",
+   "name": "Morukoa Castle",
+   "boss": "laukoto"
   },
   {
    "id": "conquerors_lostmen_ritual_endgame",
@@ -531,6 +546,11 @@
     "precursortowerswamp",
     "uniqueinitialtower"
    ]
+  },
+  {
+   "id": "conquerors_castle_ezomyte",
+   "name": "Rathmire Castle",
+   "boss": "eldra"
   },
   {
    "id": "conquerors_goblincamp_endgame",
@@ -752,6 +772,11 @@
    "boss": "tavakai"
   },
   {
+   "id": "conquerors_castle_unclaimed",
+   "name": "The Last Bastion",
+   "boss": "the bloated miller"
+  },
+  {
    "id": "mothersoul_female",
    "name": "The Matriarch Halls",
    "boss": "phya",
@@ -776,6 +801,11 @@
    "aliases": [
     "mothersoul_male_quest"
    ]
+  },
+  {
+   "id": "conquerors_castle_vampire_arena",
+   "name": "The Sanguar Sanctuary",
+   "boss": "sevira"
   },
   {
    "id": "uniqueselenite",
