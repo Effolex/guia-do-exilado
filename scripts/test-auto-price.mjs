@@ -321,6 +321,48 @@ await test('único: nenhum mod sai da busca; os fora do topo ficam em qualquer r
   assert.ok(none.stats.filter((x) => x.key !== 'rune').every((x) => x.enabled));
 });
 
+// Coward's Legacy from a real report: with the implicits left out the search started at 0.8 div, with them at 1.8 div.
+const coward = () =>
+  plan(
+    [
+      stat({ key: '#% reduced flask charges used', tag: 'implicit', tradeId: 'implicit.flask', ranged: true, roll: 0.4, value: 12, min: 12, lo: 10, hi: 15 }),
+      stat({ key: 'has # charm slot', tag: 'implicit', tradeId: 'implicit.charm', ranged: true, roll: 0.5, value: 2, min: 2, lo: 1, hi: 3 }),
+      stat({ key: 'dex', ranged: true, roll: 0.3, value: 23, min: 23, lo: 20, hi: 30 }),
+      stat({ key: 'flask', ranged: true, roll: 0.2, value: 32, min: 32, lo: 30, hi: 40 }),
+      stat({ key: 'despair', value: null, min: null }),
+      stat({ key: 'corrupt', tag: 'implicit', origin: 'corrupted', ranged: true, lo: 1, hi: 20 }),
+    ],
+    { rarity: 'Unique', unique: { name: "Coward's Legacy", type: 'Mail Belt' } },
+  );
+
+await test('único: o implícito com roll (slots de charm do cinto) entra na busca e na comparação', async () => {
+  const u = coward();
+  const r = await autoTune(u, async () => 121, { relaxPct: 0 });
+  const by = Object.fromEntries(r.plan.stats.map((x) => [x.key, x]));
+  assert.deepEqual([r.used, r.of, r.probes], [4, 4, 1]);
+  assert.deepEqual([by['has # charm slot'].enabled, by['has # charm slot'].min], [true, 2]);
+  assert.deepEqual([by['#% reduced flask charges used'].enabled, by['#% reduced flask charges used'].min], [true, 12]);
+  assert.equal(by.corrupt.enabled, false, 'a corrupção segue a regra dela');
+  assert.equal(compareKeys(u)[0].key, 'implicit:has # charm slot');
+  assert.ok(!variantKeys(u).includes('has # charm slot'), 'implícito não define a variação');
+});
+
+await test('único: com poucos anúncios os slots são o último mod a sair, e o implícito fora do topo fica desmarcado', async () => {
+  const u = coward();
+  const r = await autoTune(u, async (p) => (p.stats[0].enabled ? 2 : 30), { relaxPct: 0 });
+  const by = Object.fromEntries(r.plan.stats.map((x) => [x.key, x]));
+  assert.equal(by['#% reduced flask charges used'].enabled, false);
+  assert.equal(by['has # charm slot'].min, 2);
+  assert.deepEqual([by.dex.enabled, by.flask.enabled], [true, true], 'os mods do próprio único continuam');
+});
+
+await test('único: só anúncios melhores baixam o preço no máximo 10%; raro continua descendo mais', () => {
+  const keys = [{ key: 'a', value: 10, weight: 1 }];
+  const rows = [1.8, 2, 2.6, 3].map((div) => ({ div, instant: true, values: { a: 15 } }));
+  assert.ok(Math.abs(suggestPrice(rows, keys, { now: NOW, variant: ['a'] }).price - 1.62) < 1e-9);
+  assert.ok(Math.abs(suggestPrice(rows, keys, { now: NOW }).price - 1.08) < 1e-9);
+});
+
 await test('mod em que menos é melhor: máximo em vez de mínimo, fora da comparação', () => {
   const low = { key: 'low', lowerBetter: true, value: 20, min: null, max: 20 };
   const u = plan([stat({ ...low, ranged: true, lo: 15, hi: 30, roll: 0.6 }), stat({ key: 'glob', ranged: true, value: 12, lo: 9, hi: 12, roll: 1 })], { unique: { name: 'X', type: 'Y' } });

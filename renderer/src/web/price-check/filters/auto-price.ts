@@ -32,6 +32,8 @@ const RARITY = /^#% increased rarity of items found$/;
 // Global defences on an amulet: listings with top tiers of both sell for a few exalted (trade, 26/12/2026).
 const AMULET_DEFENCE = /^#% increased (armour|evasion rating)$/;
 const MINOR_SCORE = 0.5;
+// A whole slot more or less is worth more than any percentage of a belt's other rolls.
+const CHARM_SLOTS = /charm slot/;
 
 // Every item searched by its listings; the exchange (currency, runes...) has no filters to pick, only the price to suggest.
 export function autoEligible(plan: PricePlan): boolean {
@@ -50,11 +52,11 @@ export function autoKind(plan: PricePlan): AutoKind {
 
 // Filters the tuning may turn on or off. Rare/magic: the item's own modifiers (not runes, implicits or anything hidden),
 // the totals the plan already checks (resistances, life, movement speed) and the checked properties (DPS, defences, spirit).
-// Unique: the modifiers with a roll range. They are never dropped, only loosened down to "any roll" (see planWithTop):
+// Unique: the modifiers with a roll range, the base implicit included (charm slots of a belt). Its own ones are never dropped, only loosened down to "any roll" (see planWithTop):
 // some uniques roll their modifiers from a pool (Morior Invictus), and a search without one of them compares other variants.
 export function isCandidate(s: StatFilter, kind: AutoKind): boolean {
   if (s.hidden) return false;
-  if (kind === 'unique') return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && isUniqueOwnMod(s);
+  if (kind === 'unique') return s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && !!s.ranged && !s.variant && (isUniqueOwnMod(s) || isRolledImplicit(s));
   if (kind === 'preset') return s.enabled && s.kind === 'stat' && !!s.tradeId && s.value !== null && s.option === undefined && s.origin !== 'corrupted';
   if (s.kind === 'prop') return s.enabled && s.value !== null;
   if (s.kind !== 'stat' || !s.tradeId || s.value === null || s.option !== undefined) return false;
@@ -70,12 +72,15 @@ function isUniqueOwnMod(s: StatFilter): boolean {
   return !s.hidden && s.kind === 'stat' && !!s.tradeId && UNIQUE_OWN_TAGS.has(s.tag) && s.origin !== 'corrupted';
 }
 
+// The base implicit of a unique: it does not tell the variant apart, but its roll counts like the others.
+const isRolledImplicit = (s: StatFilter): boolean => s.tag === 'implicit' && !!s.ranged && s.origin !== 'corrupted';
+
 // Higher = sets the price more. Tier 1 is the best tier of a modifier; the roll (0..1) breaks ties inside the tier.
 // A researched weight wins over the guess.
 export function autoScore(s: StatFilter, unique = false, learned?: LearnedWeights): number {
   const w = learned?.[filterKey(s)];
   if (w !== undefined) return w < USELESS_WEIGHT ? 0.2 : Math.min(4, 1 + w) + 0.2 * (s.roll ?? 0.5);
-  if (unique) return 1 + 2 * (s.roll ?? 0.5);
+  if (unique) return (CHARM_SLOTS.test(s.key) ? 2 : 1) + 2 * (s.roll ?? 0.5);
   if (s.kind === 'prop') return s.propKey && DPS_PROPS.has(s.propKey) ? 3 : s.propKey === 'spirit' ? 2.5 : 1.5;
   if (s.tag === 'pseudo') return /movement_speed$/.test(s.tradeId) ? 3 : 2;
   const t = s.tier;
@@ -123,13 +128,14 @@ export function rankCandidates(plan: PricePlan, learned?: LearnedWeights): numbe
 // The plan with only the first `k` ranked filters checked (and, with `rest`, at least that many of the others in a
 // "count" group); filters outside the ranking keep their state.
 // Unique: every own modifier stays checked, so only the same variant is compared; the first `k` at the item's value,
-// the others at any roll (the worst of the range).
+// the others at any roll (the worst of the range). An implicit left out of the first `k` is unchecked: it is not part of the variant.
 export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 0): PricePlan {
   const on = new Set(order.slice(0, k));
   const ranked = new Set(order);
   if (plan.unique) {
     const stats = plan.stats.map((s, i) => {
       if (on.has(i)) return { ...s, enabled: true };
+      if (ranked.has(i) && isRolledImplicit(s)) return { ...s, enabled: false };
       if (ranked.has(i)) return { ...s, enabled: true, min: s.lowerBetter ? null : (s.lo ?? null), max: s.lowerBetter ? (s.hi ?? null) : null };
       return isUniqueOwnMod(s) && s.option === undefined ? { ...s, enabled: true } : s;
     });
@@ -382,6 +388,8 @@ const PRICE_CURVE = 2;
 // How far a listing's price is moved up (it is worse than the item) or down (it is better).
 const MAX_UP = 1.5;
 const MAX_DOWN = 0.6;
+// Unique: every copy has the same modifiers, so better rolls in a listing only lower the price a little below it.
+const MAX_DOWN_UNIQUE = 0.9;
 const CLOSEST = 3;
 
 const isPseudoOrProp = (key: string): boolean => /^(pseudo\.|prop:|implicit:)/.test(key);
@@ -428,7 +436,8 @@ export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], opts: { 
   if (!keys.length || !withScore.length) return { ...base, ...counts, near: 0, price: divs[0], basis: 'price' };
   // What each listing says the item is worth: its price moved by how much better or worse it is than the item.
   // The lowest of them is the price: nobody pays more for the item than for an equivalent listing.
-  const worth = (r: { div: number; score: number }) => r.div * Math.min(MAX_UP, Math.max(MAX_DOWN, (1 / Math.max(r.score, 0.01)) ** PRICE_CURVE));
+  const maxDown = known ? MAX_DOWN_UNIQUE : MAX_DOWN;
+  const worth = (r: { div: number; score: number }) => r.div * Math.min(MAX_UP, Math.max(maxDown, (1 / Math.max(r.score, 0.01)) ** PRICE_CURVE));
   const near = withScore.filter((r) => r.score >= NEAR_SCORE);
   if (near.length) return { ...base, ...counts, near: near.length, price: Math.min(...near.map(worth)), basis: 'similar' };
   // Nothing close: the cheapest of the closest ones, raised. A guess, shown as low confidence.
