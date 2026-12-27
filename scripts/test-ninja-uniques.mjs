@@ -1,5 +1,6 @@
 // Usage: npm run test:ninja-uniques
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import Module, { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -73,6 +74,17 @@ await test('categoria desconhecida não pede nada', async () => {
   const t = client(PAGE);
   assert.equal(await t.ninja('Conquerors of Wraeclast', 'UniqueNothing'), null);
   assert.equal(t.urls.length, 0);
+});
+
+await test('toda categoria do menu da Economia é aceita e pede a página certa', async () => {
+  const src = fs.readFileSync(new URL('../renderer/src/web/economy/economy.state.ts', import.meta.url), 'utf8');
+  const kinds = [...src.matchAll(/^  \{ id: '(\w+)', label: 'eco\.kind\./gm)].map((m) => m[1]);
+  assert.ok(kinds.includes('Forgemarks') && kinds.length > 20);
+  for (const kind of kinds) {
+    const t = client({ core: { primary: 'divine', rates: {} }, items: [], lines: [] });
+    assert.ok(await t.ninja('Conquerors of Wraeclast', kind), kind);
+    assert.ok(t.urls[0].includes(kind.startsWith('Unique') ? '/stash/' : '/exchange/') && t.urls[0].endsWith(`type=${kind}`), t.urls[0]);
+  }
 });
 
 const currency = (id, primaryValue, totalChange, data) => ({ id, primaryValue, sparkline: { totalChange, data } });

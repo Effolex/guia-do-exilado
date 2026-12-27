@@ -443,6 +443,7 @@ const FAMILIES = [
   [/^AbyssalBenchTicket|sGaze$/, 'Abyss'],
   [/DistilledEmotion/, 'Delirium'],
   [/^CurrencyVerisium|^CurrencyRerollRemnant$/, 'Verisium'],
+  [/^ConquerorsReforge/, 'Forgemarks'],
   [/^CurrencyArcaneFlux|^CurrencyUpgradeInherentTo|^CurrencySetKalguuranSkillGem|^Expedition2Logbook$/, 'Expedition'],
   [/^CurrencyBreach(Shard|Fragment)$/, 'Breach'],
   [/^CurrencyAfflictionShard$|PinnacleKey(Shard)?$/, 'Fragments'],

@@ -6,7 +6,7 @@ import { categoryOf } from './economy-math.mjs';
 const API = 'https://web.poecdn.com/api/currency-exchange/poe2';
 const BASE_ITEMS = 'https://repoe-fork.github.io/poe2/base_items.json';
 const NINJA = 'https://poe.ninja/poe2/api/economy/exchange/current/overview';
-const NINJA_TYPES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium'];
+const NINJA_TYPES = ['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks'];
 export const USER_AGENT = `GuiaDoExilado/${process.env.GDE_VERSION || '1'} (+https://github.com/zahduk/guia-do-exilado)`;
 // Polite pause between requests to the GGG CDN.
 export const PAUSE_MS = Number(process.env.GDE_PAUSE_MS || 1200);

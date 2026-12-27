@@ -90,14 +90,16 @@ const on = {};
 // Units per divine: 400 exalted, 40 chaos.
 const lines = { 'cryptic-key': 0.3, 'twilight-reliquary-key': 0.05, divine: 1, exalted: 1 / 400, chaos: 1 / 40 };
 const names = { 'cryptic-key': 'Cryptic Key', 'twilight-reliquary-key': 'Twilight Reliquary Key', divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', mystery: 'Mystery Orb' };
+// Same item, other id on poe.ninja (real case of 27/12/2026).
+const forgemarks = { 'crimson-silver': { value: 0.1, name: 'Sanguar Oil' }, 'auric-gold': { value: 2, name: 'Auric Gold' } };
 const asked = [];
 const bridge = {
   currency: { onMode: (cb) => (on.mode = cb), onItem: (cb) => (on.item = cb), ready() {}, stop() {} },
   price: {
     leagues: async () => ({ ok: true, data: { list: [{ id: 'L', text: 'L' }], suggested: 'L' } }),
-    data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }] } }),
+    data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }, { id: 'Forgemarks', label: null, entries: [{ id: 'sanguar-oil', text: 'Sanguar Oil' }, { id: 'auric-gold', text: 'Auric Gold' }] }] } }),
     authStatus: async () => ({ ok: true, data: { loggedIn: false } }),
-    ninja: async (league, type) => (asked.push([league, type]), { ok: true, data: { rates: { exalted: 400, chaos: 40 }, primary: 'divine', lines: Object.fromEntries(Object.entries(lines).map(([id, value]) => [id, { value, name: names[id] }])) } }),
+    ninja: async (league, type) => (asked.push([league, type]), { ok: true, data: { rates: { exalted: 400, chaos: 40 }, primary: 'divine', lines: type === 'Forgemarks' ? forgemarks : Object.fromEntries(Object.entries(lines).map(([id, value]) => [id, { value, name: names[id] }])) } }),
   },
 };
 class I18n {}
@@ -282,4 +284,7 @@ same(haulFor(null, { areaId: 'a', seed: '1' }).stacks, [], 'mapa novo sem nada')
 ok(asked.every(([league]) => league === 'L'), 'preços sempre da liga atual');
 same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x"},null]}'), { areaId: 'a', seed: '1', stacks: [], waiting: [] }, 'dado estragado é ignorado');
 same([readHaul(null), readHaul('{')], [null, null], 'nada salvo');
+same(await prices.unitPrice({ id: 'auric-gold', group: 'Forgemarks', text: 'Auric Gold' }), 2, 'item da liga: preço da categoria dele');
+same(await prices.unitPrice({ id: 'sanguar-oil', group: 'Forgemarks', text: 'Sanguar Oil' }), 0.1, 'id diferente no poe.ninja: acha pelo nome');
+same(await prices.unitPrice({ id: 'bloodstone-of-sevira', group: 'Forgemarks', text: 'Bloodstone of Sevira' }), null, 'sem preço no poe.ninja: nada é inventado');
 done();

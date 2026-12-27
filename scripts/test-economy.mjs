@@ -210,6 +210,7 @@ test('categoria igual à do poe.ninja para o que o jogo guarda como moeda comum'
   assert.equal(cat('Currency/AbyssalBenchTicketWeapon', 'StackableCurrency', 'Preserved Jawbone'), 'Abyss');
   assert.equal(cat('Currency/EndgameDistilledEmotion2', 'StackableCurrency', 'Potent Liquid Ferocity'), 'Delirium');
   assert.equal(cat('Currency/CurrencyVerisiumAlloy5', 'StackableCurrency', 'Swift Alloy'), 'Verisium');
+  assert.equal(cat('Currency/ConquerorsReforgeWeaponHigh', 'StackableCurrency', 'Sovereign Iron'), 'Forgemarks');
   assert.equal(cat('Currency/CurrencyArcaneFluxChaos', 'StackableCurrency', 'Void Flux'), 'Expedition');
   assert.equal(cat('MapFragments/CurrencyBreachFragment', 'Breachstone', 'Breachstone'), 'Breach');
   assert.equal(cat('Currency/Abyss/AbyssPinnacleKey', 'MapFragment', "Kulemak's Invitation"), 'Fragments');

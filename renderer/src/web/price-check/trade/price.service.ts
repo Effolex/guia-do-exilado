@@ -545,17 +545,24 @@ export class PriceService {
     }
   }
 
-  private async ninjaPageOf(item: { id: string; group: string }): Promise<{ group: string; data: NinjaPage } | null> {
+  // poe.ninja kept old ids for some items (Sanguar Oil is `crimson-silver` there, `sanguar-oil` on the trade site): the name decides then.
+  private async ninjaPageOf(item: { id: string; group: string; text: string }): Promise<{ group: string; id: string; data: NinjaPage } | null> {
     const groups = ninjaTypesOf(item.group);
     const pages = await Promise.all(groups.map((g) => bridge.price.ninja(this.league(), g)));
-    for (const [i, r] of pages.entries()) if (r.ok && r.data?.lines[item.id]) return { group: groups[i], data: r.data };
+    for (const [i, r] of pages.entries()) if (r.ok && r.data?.lines[item.id]) return { group: groups[i], id: item.id, data: r.data };
+    const name = item.text.toLowerCase();
+    for (const [i, r] of pages.entries()) {
+      const id = r.ok && r.data && Object.entries(r.data.lines).find(([, l]) => l.name.toLowerCase() === name)?.[0];
+      if (id) return { group: groups[i], id, data: r.data! };
+    }
     return null;
   }
 
   // One unit of an exchange item in divine, without asking the trade site; null when poe.ninja has no price.
-  async unitPrice(item: { id: string; group: string }): Promise<number | null> {
+  async unitPrice(item: { id: string; group: string; text: string }): Promise<number | null> {
     try {
-      const value = (await this.ninjaPageOf(item))?.data.lines[item.id].value;
+      const found = await this.ninjaPageOf(item);
+      const value = found?.data.lines[found.id].value;
       return value && value > 0 ? value : null;
     } catch {
       return null;
@@ -567,13 +574,13 @@ export class PriceService {
     const found = await this.ninjaPageOf(item);
     if (my !== this.token || !found) return;
     const r = found;
-    const line = r.data.lines[item.id];
+    const line = r.data.lines[r.id];
     // Only the Currency page has a known address; for the other types the button has no link.
     const url = found.group === 'Currency' ? `${NINJA_BASE}/${ninjaLeagueSlug(this.league())}/currency/${line.detailsId}` : '';
     const sorted = Object.entries(r.data.lines)
       .filter(([, l]) => l.value > 0)
       .sort((a, b) => a[1].value - b[1].value);
-    const at = sorted.findIndex(([id]) => id === item.id);
+    const at = sorted.findIndex(([id]) => id === r.id);
     const near = at < 0 ? [] : [...sorted.slice(Math.max(0, at - 2), at), ...sorted.slice(at + 1, at + 3)];
     const related = near.map(([, l]) => ({ name: l.name, div: l.value, change: l.change, image: l.image ? (l.image.startsWith('http') ? l.image : 'https://web.poecdn.com' + l.image) : '' }));
     this.reference.set({ name: line.name, div: line.value, change: line.change, volume: line.volume, url, spark: line.spark ?? [], related });

@@ -1920,6 +1920,7 @@ export const EN: Record<string, string> = {
   'eco.kind.Delirium': '{g:kind.Delirium}',
   'eco.kind.Breach': '{g:kind.Breach}',
   'eco.kind.Verisium': '{g:kind.Verisium}',
+  'eco.kind.Forgemarks': '{g:kind.Forgemarks}',
   'eco.kind.UniqueWeapons': '{g:kind.UniqueWeapons}',
   'eco.kind.UniqueArmours': '{g:kind.UniqueArmours}',
   'eco.kind.UniqueAccessories': '{g:kind.UniqueAccessories}',
