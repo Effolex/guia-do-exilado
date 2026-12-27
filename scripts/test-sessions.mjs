@@ -32,6 +32,11 @@ for (const [id, kind] of [
   ['ExpeditionLogBook_Tundra', 'map'],
   ['RitualLeagueBoss', 'map'],
   ['BreachDomain_01', 'map'],
+  ['Conquerors_NobleCemetery_Endgame', 'map'],
+  ['Conquerors_Village_Defence_Endgame', 'map'],
+  ['Conquerors_Village_Offense_Endgame_Story', 'map'],
+  ['Conquerors_NobleCemetery', 'other'],
+  ['Conquerors_Endgame_Recruit', 'other'],
 ]) {
   assert.equal(sc.areaKind(id), kind, `área real ${id}`);
 }
@@ -415,6 +420,20 @@ assert.deepEqual(sc.normalizeSession({ id: '1', start: 1, end: 2, time: {}, maps
   secs(5);
   enter('hideoutfelled', '9');
   assert.deepEqual(app.maps.runs().map((r) => [r.mapId, r.secs, r.deaths]), [['steppe', 180, 1], ['expeditionlogbook', 30, 0]]);
+
+  // Conquerors league maps: sequence of a real Client.txt.
+  await boot();
+  env();
+  enter('conquerors_village_defence_endgame', '1997233629');
+  secs(80);
+  enter('hideoutshoreline', '1');
+  secs(10);
+  enter('conquerors_prison_endgame', '836535236');
+  secs(300);
+  enter('hideoutshoreline', '1');
+  assert.deepEqual(runs(), [['conquerors_village_defence_endgame', 80], ['conquerors_prison_endgame', 300]], 'mapas da liga no histórico');
+  assert.deepEqual(open(), runs(), 'e na sessão');
+  assert.equal(app.maps.mapOf('conquerors_prison_endgame')?.name, 'Fortified Penitentiary', 'com o nome do jogo');
 
   // App opened with the player already inside a map.
   await boot();

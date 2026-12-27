@@ -84,8 +84,12 @@ const RUNS: readonly (readonly [RegExp, string])[] = [
   [/^breachdomain/, 'breachdomain_01'],
 ];
 
+// Conquerors league maps; the campaign versions of the same places have no "_endgame".
+const CONQUERORS_MAP = /^conquerors_.+_endgame/;
+
 export function runWithoutMapId(areaId: string): string | null {
   const id = areaId.toLowerCase();
+  if (CONQUERORS_MAP.test(id)) return id;
   return RUNS.find(([re]) => re.test(id))?.[1] ?? null;
 }
 

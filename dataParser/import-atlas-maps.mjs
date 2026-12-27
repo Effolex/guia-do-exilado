@@ -7,13 +7,16 @@ import { pathToFileURL } from 'node:url';
 // Not runs: campsites, the league portal and the vault.
 const NOT_A_RUN = /^map(_hildacampsite|uniquemerchant|leagueportal|voidreliquary|hideout)/;
 
+// Conquerors league maps (same rule as session-core.ts). PoB2 does not mark the defence ones as maps.
+const CONQUERORS_MAP = /^conquerors_.+_endgame/;
+
 export function readWorldMaps(lua) {
   return lua
     .split(/\nworldAreas\[/)
     .slice(1)
     .map((b) => ({ id: /^"([^"]+)/.exec(b)[1].toLowerCase(), name: /baseName = "([^"]*)"/.exec(b)?.[1] ?? '', isMap: /isMap = true/.test(b) }))
-    .filter((a) => a.isMap && a.name && a.id.startsWith('map') && !NOT_A_RUN.test(a.id))
-    .map(({ id, name }) => ({ id: id.slice(3).replace(/_noboss$/, ''), name }));
+    .filter((a) => a.name && (CONQUERORS_MAP.test(a.id) || (a.isMap && a.id.startsWith('map') && !NOT_A_RUN.test(a.id))))
+    .map(({ id, name }) => ({ id: CONQUERORS_MAP.test(id) ? id : id.slice(3).replace(/_noboss$/, ''), name }));
 }
 
 // Areas with the same name are one map: the extra ids become "aliases".

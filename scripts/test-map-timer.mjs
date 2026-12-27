@@ -25,6 +25,8 @@ const shown = (c, s) => (isRunning(c) ? c.secs + (at(s) - c.since) / 1000 : null
   same(shown(c, 221), 1, 'outro mapa: começa do zero');
   same(shown(go(null, 'maphideoutcanal', '1', 0), 5), null, 'esconderijo com prefixo de mapa não conta');
   same(shown(go(null, 'mapvoidreliquary', '1', 0), 5), 5, 'mapa fora da lista também conta');
+  same(shown(go(null, 'conquerors_noblecemetery_endgame', '1', 0), 5), 5, 'mapa da liga Conquerors conta');
+  same(shown(go(null, 'conquerors_noblecemetery', '1', 0), 5), null, 'o mesmo lugar na campanha não');
   same(shown(go(null, 'mapsteppe', '1', 0), 4000), 4000, 'mais de uma hora no mapa não zera');
 }
 {
