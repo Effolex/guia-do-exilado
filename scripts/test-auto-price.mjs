@@ -201,6 +201,39 @@ await test('amuleto: o preço sai dos anúncios próximos de 20 div', () => {
   assert.ok(s.price > 18 && s.price < 26, `preço ${s.price}`);
 });
 
+// Gold Ring from a real report (27/12/2026): suggested 4.5 div while a ring with the same three main modifiers, all at least
+// as good, asked for 10 exalted. Strength and life per kill made every listing look worse.
+const minionRing = () =>
+  plan(
+    [
+      stat({ key: 'minion life', tier: 1, roll: 1, value: 30 }),
+      stat({ key: 'minion damage', tier: 1, roll: 0.2, value: 18 }),
+      stat({ key: '# to evasion rating', tier: 1, roll: 0.7, value: 224 }),
+      stat({ key: '# to strength', tier: 2, roll: 0.5, value: 29 }),
+      stat({ key: 'gain # life per enemy killed', tier: 2, roll: 0.6, value: 36 }),
+    ],
+    { category: 'accessory.ring' },
+  );
+
+await test('anel: força e vida por inimigo morto não entram na busca nem fazem um anúncio igual ou melhor parecer pior', async () => {
+  const calls = [];
+  const r = await autoTune(minionRing(), async (p) => (calls.push(shape(p).on), 18), { relaxPct: 0 });
+  assert.deepEqual(calls, [['minion life', 'minion damage', '# to evasion rating']]);
+  assert.equal(r.mode, 'all');
+  const v = (life, damage, evasion) => ({ 'minion life': life, 'minion damage': damage, '# to evasion rating': evasion });
+  const rows = [{ div: 0.027, instant: true, values: v(30, 27, 227) }, ...[1, 1, 1, 3, 3, 3].map((div) => ({ div, instant: true, values: v(30, 20, 226) }))];
+  const s = suggestPrice(rows, compareKeys(minionRing()), { now: NOW });
+  assert.equal(s.basis, 'similar');
+  assert.ok(s.price <= 0.03, `preço ${s.price}`);
+});
+
+await test('preço: só anúncios distantes não levam a sugestão acima do mais caro deles', () => {
+  const s = suggestPrice([1, 3].map((div) => ({ div, instant: true, values: { a: div === 3 ? 7 : 1 } })), [{ key: 'a', value: 10, weight: 1 }], { now: NOW });
+  assert.equal(s.basis, 'closest');
+  assert.ok(s.price <= 3);
+  assert.equal(suggestPrice([{ div: 3, instant: true, values: { a: 7 } }], [{ key: 'a', value: 10, weight: 1 }], { now: NOW }).price, 3);
+});
+
 await test('busca recusada por excesso de filtros: segue para um passo menor; limite do site: para', async () => {
   let n = 0;
   const r = await autoTune(ring(), async () => (++n < 4 ? 'refused' : 12));

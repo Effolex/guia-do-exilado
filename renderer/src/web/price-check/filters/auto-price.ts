@@ -32,6 +32,8 @@ const RARITY = /^#% increased rarity of items found$/;
 // Global defences on an amulet: listings with top tiers of both sell for a few exalted (trade, 26/12/2026).
 const AMULET_DEFENCE = /^#% increased (armour|evasion rating)$/;
 const MINOR_SCORE = 0.5;
+// Fillers whatever their tier: a ring with them is not worth more than one with the same main modifiers (trade, 27/12/2026).
+const FILLER = /per enemy killed$|light radius|^# to (strength|dexterity|intelligence)$/;
 // A whole slot more or less is worth more than any percentage of a belt's other rolls.
 const CHARM_SLOTS = /charm slot/;
 
@@ -99,7 +101,7 @@ function explicitTwin(plan: PricePlan, s: StatFilter): StatFilter | undefined {
 function scoreIn(plan: PricePlan, s: StatFilter, learned?: LearnedWeights): number {
   const score = autoScore(s, !!plan.unique, learned);
   if (plan.unique || learned?.[filterKey(s)] !== undefined) return score;
-  if (plan.category === 'accessory.amulet' && AMULET_DEFENCE.test(s.key)) return Math.min(MINOR_SCORE, score);
+  if (FILLER.test(s.key) || (plan.category === 'accessory.amulet' && AMULET_DEFENCE.test(s.key))) return Math.min(MINOR_SCORE, score);
   const twin = autoKind(plan) === 'mods' ? explicitTwin(plan, s) : undefined;
   return twin ? Math.max(score, 0.9 * autoScore(twin, false, learned)) : score;
 }
@@ -440,7 +442,7 @@ export function suggestPrice(rows: PriceRow[], keys: CompareKey[] = [], opts: { 
   const worth = (r: { div: number; score: number }) => r.div * Math.min(MAX_UP, Math.max(maxDown, (1 / Math.max(r.score, 0.01)) ** PRICE_CURVE));
   const near = withScore.filter((r) => r.score >= NEAR_SCORE);
   if (near.length) return { ...base, ...counts, near: near.length, price: Math.min(...near.map(worth)), basis: 'similar' };
-  // Nothing close: the cheapest of the closest ones, raised. A guess, shown as low confidence.
+  // Nothing close: the cheapest of the closest ones, raised, but never above every listing found. A guess, shown as low confidence.
   const closest = [...withScore].sort((a, b) => b.score - a.score).slice(0, CLOSEST);
-  return { ...base, ...counts, near: 0, price: Math.min(...closest.map(worth)), basis: 'closest' };
+  return { ...base, ...counts, near: 0, price: Math.min(divs[divs.length - 1], ...closest.map(worth)), basis: 'closest' };
 }
