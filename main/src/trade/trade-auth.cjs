@@ -5,6 +5,7 @@ const shared = require('../app/shared.cjs');
 const { dlog, logUrl } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
 const { SITE, API, SITE_HOST_RE, LEGACY_SITE } = require('./trade-site.cjs');
+const tradeAccount = require('./trade-account.cjs');
 
 const PARTITION = 'persist:ggg-trade';
 // Anything else goes to the system browser. A sign-in that leaves this window midway breaks (the provider's cookie stays here),
@@ -114,7 +115,7 @@ function isLoginHost(url) {
 
 // Only it and the site check window may leave the app's own pages (main.cjs blocks every other one); both have their own guard.
 function isLoginContents(wc) {
-  if (require('./trade-check-window.cjs').isCheckContents(wc)) return true;
+  if (require('./trade-check-window.cjs').isCheckContents(wc) || tradeAccount.isAccountContents(wc)) return true;
   return !!loginWin && !loginWin.isDestroyed() && loginWin.webContents === wc;
 }
 
@@ -152,7 +153,7 @@ async function askSite() {
     dlog('trade login: estado desconhecido', { status: res.status });
     return null;
   }
-  // The new site shows the account name only through its own token, so the app just says "signed in".
+  // This answer has no account name: trade-account.cjs reads it from the site's account page.
   return { loggedIn: true, account: '' };
 }
 
@@ -178,6 +179,8 @@ async function status(force = false) {
     state = { ...state, checkedAt: unknownCheckedAt() };
   }
   if (expired) state = { ...state, loggedIn: false, account: '' };
+  // In the background: the windows hear about the name through the settings.
+  if (state.loggedIn) void tradeAccount.fillAccount(authSession(), () => state.loggedIn);
   return publicState();
 }
 
@@ -199,6 +202,7 @@ function login() {
     return loginDone;
   }
   authSession();
+  tradeAccount.forgetTry();
   const parent = shared.mainWin && !shared.mainWin.isDestroyed() ? shared.mainWin : undefined;
   const win = new BrowserWindow({
     width: 980,

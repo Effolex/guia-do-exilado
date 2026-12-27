@@ -48,6 +48,7 @@
     "test:unique-search": "node --no-warnings scripts/test-unique-search.mjs",
     "test:req-level": "node --no-warnings scripts/test-req-level.mjs",
     "test:lootfilter": "node --no-warnings scripts/test-lootfilter.mjs",
+    "test:trade-account": "node --no-warnings scripts/test-trade-account.mjs",
     "test:author-filters": "node --no-warnings scripts/test-author-filters.mjs",
     "test:tree": "node --no-warnings scripts/test-tree-geometry.mjs",
     "test:keys": "node --no-warnings scripts/test-one-press.mjs",
