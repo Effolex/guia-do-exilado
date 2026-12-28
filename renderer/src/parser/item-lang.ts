@@ -310,7 +310,8 @@ const translateTags = (tags: string): string => tags.replace(/[^,—]+/g, (t) =>
 const MAX_HEADER = 300;
 export const modHeader = (line: string): string => (line.startsWith('{') && line.length <= MAX_HEADER ? line.replace(/\s+/g, ' ') : '');
 
-function translateHeader(raw: string): string {
+// The "{ ... }" line of a mod, in English whatever the game's language.
+export function translateHeader(raw: string): string {
   const line = modHeader(raw);
   if (!line) return raw;
   // Without the word "Modificador" (Corruption Enhancement / Enhancement).

@@ -1,4 +1,7 @@
 // What a craft cost: the stacks the player copied before and after, plus the item at both ends. Pure (scripts/test-craft-cost.mjs).
+import { translateHeader } from '../../parser/item-lang';
+import { LEGACY_RANGE, dropReminders } from '../../parser/item-parser';
+import { ROLL_RANGE, UNSCALABLE } from '../item-check/item-tiers-view';
 
 export interface CraftStack {
   id: string;
@@ -112,15 +115,62 @@ export interface ItemLine {
   changed: boolean;
 }
 
-// The blocks under the name; `other` marks what the craft changed.
-export function itemBlocks(text: string, other: string): ItemLine[][] {
-  const known = new Set(clean(other).split('\n'));
-  const blocks: ItemLine[][] = [[]];
+export interface ItemRow {
+  lines: ItemLine[];
+  side: '' | 'prefix' | 'suffix';
+  // 1 = the best, as the game writes it.
+  tier: number | null;
+  // 'fractured', 'rune'...: the label of the price check (price.tag.*).
+  tag: string;
+}
+
+const TAGS = ['fractured', 'desecrated', 'crafted', 'implicit', 'rune', 'enchant', 'corrupted'];
+const TAG_PT: Record<string, string> = { implícito: 'implicit', runa: 'rune', encantamento: 'enchant', melhoria: 'enchant', profanado: 'desecrated', criado: 'crafted', rompido: 'fractured', fraturado: 'fractured' };
+const LINE_TAG = /\s\((implicit|rune|enchant|desecrated|crafted|fractured|implícito|runa|encantamento|melhoria|profanado|criado|rompido|fraturado)\)$/i;
+
+// { Fractured Prefix Modifier "Slavedriver's" (Tier: 1) — Minion, Gem }
+function modRow(header: string): ItemRow {
+  const en = /Modifier|Enhancement/.test(header) ? header : translateHeader(header);
+  const words = en.replace(/["(—].*/, '').toLowerCase();
+  return {
+    lines: [],
+    side: words.includes('prefix') ? 'prefix' : words.includes('suffix') ? 'suffix' : '',
+    tier: Number(/\(Tier: (\d+)\)/i.exec(en)?.[1]) || null,
+    tag: TAGS.find((t) => words.includes(t)) ?? (words.includes('enhancement') ? 'enchant' : ''),
+  };
+}
+
+// The blocks under the name, as the item card shows them: no mod headers, roll ranges or reminder texts.
+function readBlocks(text: string): ItemRow[][] {
+  const blocks: string[][] = [[]];
   for (const l of clean(text).split('\n')) {
     if (l === SEP) blocks.push([]);
-    else if (l) blocks[blocks.length - 1].push({ text: l, changed: !known.has(l) });
+    else if (l) blocks[blocks.length - 1].push(l);
   }
-  return blocks.slice(1).filter((b) => b.length);
+  return blocks
+    .slice(1)
+    .map((block) => {
+      const rows: ItemRow[] = [];
+      let mod: ItemRow | null = null;
+      for (const l of dropReminders(block)) {
+        if (l.startsWith('{') && l.endsWith('}')) {
+          rows.push((mod = modRow(l)));
+          continue;
+        }
+        const own = LINE_TAG.exec(l)?.[1].toLowerCase() ?? '';
+        const line = { text: l.replace(LINE_TAG, '').replace(/ \(augmented\)$/, '').replace(UNSCALABLE, '').replace(ROLL_RANGE, '$1').replace(LEGACY_RANGE, ''), changed: false };
+        if (mod) mod.lines.push(line);
+        else rows.push({ lines: [line], side: '', tier: null, tag: TAG_PT[own] ?? own });
+      }
+      return rows.filter((r) => r.lines.length);
+    })
+    .filter((b) => b.length);
+}
+
+// `other` marks what the craft changed.
+export function itemBlocks(text: string, other: string): ItemRow[][] {
+  const known = new Set(readBlocks(other).flatMap((b) => b.flatMap((r) => r.lines.map((l) => l.text))));
+  return readBlocks(text).map((b) => b.map((r) => ({ ...r, lines: r.lines.map((l) => ({ ...l, changed: !known.has(l.text) })) })));
 }
 
 // ---------- The craft ----------

@@ -352,7 +352,50 @@ const pt = (r, n) => `Classe do Item: Anéis\nRaridade: ${r}\n${n}\n--------\nN�
 ok(sameItem(pt('Normal', 'Anel de Safira'), pt('Raro', 'Volta Sombria\nAnel de Safira')) && itemHead(pt('Mágico', 'Anel de Safira da Raposa')).rarity === 'magic', 'jogo em português');
 const warned = 'Item Class: Rings\nRarity: Rare\nYou cannot use this item. Its stats will be ignored\n--------\nDread Turn\nSapphire Ring\n--------\nItem Level: 82\n';
 same([itemHead(warned).name, sameItem(warned, RING)], ['Dread Turn', true], 'aviso de item que não dá para usar fica fora do nome');
-same(itemBlocks(RARE, RING).map((b) => b.map((l) => l.changed)), [[false], [true, true]], 'o que mudou no item fica marcado');
+same(itemBlocks(RARE, RING).map((b) => b.map((r) => r.lines[0].changed)), [[false], [true, true]], 'o que mudou no item fica marcado');
+const short = (text, other = '') => itemBlocks(text, other).flat().map((r) => [r.side && r.side[0] + (r.tier ?? ''), r.tag, ...r.lines.map((l) => l.text)]);
+const SCEPTRE = `Item Class: Sceptres
+Rarity: Rare
+Dread Call
+Rattling Sceptre
+--------
+Quality: +20% (augmented)
+--------
+Item Level: 82
+--------
++36% to Cold Resistance (rune)
+--------
+{ Fractured Prefix Modifier "Slavedriver's" (Tier: 1) — Minion, Gem }
++4 to Level of all Minion Skills
+{ Prefix Modifier "Stalker's" (Tier: 4) — Evasion }
++40(40-50) to Evasion Rating
+-15(-20--10)% to Chaos Resistance
+(Reminder text that
+takes two lines)
+{ Suffix Modifier "of Progression" (Tier: 2) — Elemental, Fire, Cold, Lightning, Resistance }
+Allies in your Presence have +15(15-16)% to all Elemental Resistances
+{ Crafted Suffix Modifier "of the Stars" }
++15 to Spirit — Unscalable Value`;
+same(
+  short(SCEPTRE),
+  [
+    ['', '', 'Quality: +20%'],
+    ['', '', 'Item Level: 82'],
+    ['', 'rune', '+36% to Cold Resistance'],
+    ['p1', 'fractured', '+4 to Level of all Minion Skills'],
+    ['p4', '', '+40 to Evasion Rating', '-15% to Chaos Resistance'],
+    ['s2', '', 'Allies in your Presence have +15% to all Elemental Resistances'],
+    ['s', 'crafted', '+15 to Spirit'],
+  ],
+  'cópia avançada: lado, tier e texto limpo, sem cabeçalho, faixa nem lembrete',
+);
+same(
+  short('Classe do Item: Botas\nRaridade: Raro\nTrilha\nSabatões\n--------\n{ Rompido: Modificador de Prefixo "do Cão Infernal"(Nível: 1) — Velocidade }\nVelocidade de movimento aumentada em 35%\n{ Modificador de Sufixo "do Magma"(Nível: 2) — Fogo }\n+38(36-40)% à resistência a dano de fogo'),
+  [['p1', 'fractured', 'Velocidade de movimento aumentada em 35%'], ['s2', '', '+38% à resistência a dano de fogo']],
+  'e com o jogo em português',
+);
+const rolled = SCEPTRE.replace('+40(40-50)', '+47(40-50)');
+same(itemBlocks(rolled, SCEPTRE).flat().flatMap((r) => r.lines).filter((l) => l.changed).map((l) => l.text), ['+47 to Evasion Rating'], 'só a linha que mudou de valor fica marcada');
 
 // ---------- Saved data ----------
 same([readCraft(null), readCraft('{'), readCraft('{"id":"1"}'), readHistory('{}'), readHistory('[null,{"id":"1"}]')], [null, null, null, [], []], 'dado estragado é ignorado');

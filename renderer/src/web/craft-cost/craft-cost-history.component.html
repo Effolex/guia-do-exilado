@@ -86,8 +86,20 @@
             }
             @for (b of i.blocks; track $index) {
               <div class="blk">
-                @for (l of b; track $index) {
-                  <p [class.chg]="l.changed">{{ l.text }}</p>
+                @for (r of b; track $index) {
+                  <div class="md">
+                    @if (r.side) {
+                      <span class="tier" [class]="r.tier ? tierTone(r.tier) : 't-low'" [title]="'craftcost.' + r.side | t">{{ 'craftcost.' + r.side + '.s' | t }}{{ r.tier }}</span>
+                    }
+                    <div class="ls">
+                      @for (l of r.lines; track $index) {
+                        <p [class.chg]="l.changed">{{ l.text }}</p>
+                      }
+                    </div>
+                    @if (r.tag) {
+                      <small>{{ 'price.tag.' + r.tag | t }}</small>
+                    }
+                  </div>
                 }
               </div>
             }

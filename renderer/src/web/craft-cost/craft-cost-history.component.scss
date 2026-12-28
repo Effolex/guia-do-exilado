@@ -1,3 +1,5 @@
+@use '../ui/mod-row' as mod;
+
 .list {
   max-height: 70vh;
   overflow-y: auto;
@@ -106,6 +108,31 @@
   padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--text-2);
+}
+
+.md {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  + .md {
+    margin-top: 5px;
+  }
+  small {
+    flex: none;
+    color: var(--muted);
+  }
+}
+
+.ls {
+  flex: 1;
+  min-width: 0;
+}
+
+.tier {
+  @include mod.tier;
+  min-width: 24px;
+  box-sizing: border-box;
+  text-align: center;
 }
 
 // What the craft took away and what it gave.

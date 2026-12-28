@@ -138,7 +138,7 @@ const UNSCALABLE = /\s+—\s+Unscalable Value$/;
 const VEILED = /^Desecrated (Prefix|Suffix)$/;
 
 // Like EE2: reminder text in parentheses may span several lines.
-function dropReminders(lines: string[]): string[] {
+export function dropReminders(lines: string[]): string[] {
   let inside = false;
   return lines.filter((l) => {
     if (l.startsWith('(')) inside = true;
@@ -149,7 +149,7 @@ function dropReminders(lines: string[]): string[] {
 }
 
 // Like EE2: textual ranges "(Amethyst-Topaz)", "(...)" and an empty "()" are not part of the mod text.
-const LEGACY_RANGE = /\s*\((?:\.\.\.|[^\d()\s]+-[^\d()\s]+)?\)/;
+export const LEGACY_RANGE = /\s*\((?:\.\.\.|[^\d()\s]+-[^\d()\s]+)?\)/;
 
 function cleanSuffix(line: string): { text: string; kind?: ModKind } {
   const m = /\s\((implicit|rune|enchant|desecrated|crafted|fractured)\)$/i.exec(line);

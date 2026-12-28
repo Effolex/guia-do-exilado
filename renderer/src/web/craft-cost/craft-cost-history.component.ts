@@ -7,6 +7,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { PriceService } from '../price-check/trade/price.service';
 import { UNIT_ICON } from '../stash-prices/stash-art';
 import { IconComponent } from '../ui/icon.component';
+import { tierTone } from '../ui/mod-row';
 import { type SavedCraft, costOf, itemBlocks, itemHead } from './craft-cost';
 import { CraftCostService } from './craft-cost.service';
 
@@ -28,6 +29,7 @@ export class CraftCostHistoryComponent {
   private cfg = inject(ConfigService);
 
   protected readonly unitIcon = UNIT_ICON;
+  protected readonly tierTone = tierTone;
   protected readonly key = computed(() => this.cfg.config().hotkeys.stashPrices || '—');
   private readonly picked = signal('');
   protected readonly sureId = signal('');

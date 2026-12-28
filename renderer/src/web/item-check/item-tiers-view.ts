@@ -20,10 +20,10 @@ const KINDS = new Set<string>(['fractured', 'desecrated', 'crafted']);
 const SHOWN = new Set(['prefix', 'suffix', 'desecrated', 'explicit']);
 const SEP = /^-{8}$/;
 // Same as the item parser: "92(80-99)" shows as "92".
-const ROLL_RANGE = /([+-]?\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?(?:[-–][+-]?\d+(?:\.\d+)?)?\)/g;
+export const ROLL_RANGE = /([+-]?\d+(?:\.\d+)?)\([+-]?\d+(?:\.\d+)?(?:[-–][+-]?\d+(?:\.\d+)?)?\)/g;
 
 // Same as the item parser, in both game languages.
-const UNSCALABLE = /\s+—\s+(Unscalable Value|Valor não escalável)$/i;
+export const UNSCALABLE = /\s+—\s+(Unscalable Value|Valor não escalável)$/i;
 
 const partsText = (parts: ModPart[]): string => parts.map((p) => p.text ?? p.shown ?? '').join('');
 
