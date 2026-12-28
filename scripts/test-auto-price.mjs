@@ -227,6 +227,34 @@ await test('anel: força e vida por inimigo morto não entram na busca nem fazem
   assert.ok(s.price <= 0.03, `preço ${s.price}`);
 });
 
+// Amethyst Ring from a real report (28/12/2026): only the implicit's chaos resistance was asked for, 10000 listings.
+const weakRing = () =>
+  plan(
+    [
+      { key: 'pseudo.chaos', kind: 'stat', tradeId: 'pseudo.pseudo_total_chaos_resistance', tag: 'pseudo', text: '+12% chaos', value: 12, enabled: true, min: 12, max: null },
+      stat({ key: '# to evasion rating', tier: 5, roll: 0.6, value: 103 }),
+      stat({ key: '#% increased chaos damage', tier: 4, roll: 0.2, value: 20 }),
+      stat({ key: '# to intelligence', tier: 4, roll: 0.3, value: 22 }),
+      stat({ key: '# to strength', tier: 1, roll: 0.3, value: 31 }),
+      stat({ key: '# to dexterity', tier: 4, roll: 0.5, value: 23 }),
+    ],
+    { category: 'accessory.ring' },
+  );
+
+await test('anel fraco: um só mod principal e anúncios demais = pede também os menores, o máximo que ainda traz anúncios', async () => {
+  const site = (enough) => async (p) => (shape(p).on.length === 1 ? 10000 : shape(p).on.length <= enough ? 12 : 2);
+  const r = await autoTune(weakRing(), site(4), { relaxPct: 0 });
+  assert.deepEqual(shape(r.plan).on.sort(), ['# to dexterity', '# to intelligence', '# to strength', 'pseudo.chaos']);
+  assert.deepEqual([r.mode, r.used, r.of, r.total], ['top', 4, 6, 12]);
+  assert.ok(r.probes <= AUTO_MAX_PROBES);
+  assert.equal((await autoTune(weakRing(), site(6), { relaxPct: 0 })).mode, 'all');
+  // no combination has enough listings, or the site's limit: the main one stays
+  assert.deepEqual(shape((await autoTune(weakRing(), site(1), { relaxPct: 0 })).plan).on, ['pseudo.chaos']);
+  assert.deepEqual(shape((await autoTune(weakRing(), async (p) => (shape(p).on.length === 1 ? 10000 : null), { relaxPct: 0 })).plan).on, ['pseudo.chaos']);
+  // few listings already tell the item apart
+  assert.equal((await autoTune(weakRing(), async () => 40, { relaxPct: 0 })).probes, 1);
+});
+
 await test('preço: só anúncios distantes não levam a sugestão acima do mais caro deles', () => {
   const s = suggestPrice([1, 3].map((div) => ({ div, instant: true, values: { a: div === 3 ? 7 : 1 } })), [{ key: 'a', value: 10, weight: 1 }], { now: NOW });
   assert.equal(s.basis, 'closest');

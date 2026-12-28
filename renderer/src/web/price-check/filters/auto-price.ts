@@ -151,6 +151,9 @@ export function planWithTop(plan: PricePlan, order: number[], k: number, rest = 
 
 // Comparable listings wanted from a step of the ladder: few, but close to the item, beat many that lack a modifier.
 export const LADDER_TARGET = 5;
+// One or two main modifiers and more listings than this: they say little about the item, so its minor ones are asked for too.
+const THIN_CORE = 2;
+export const THIN_TOTAL = 100;
 // "All present, one may be weaker": how much further below the search margin that one may be.
 const SOFT_EXTRA_PCT = 25;
 
@@ -262,6 +265,25 @@ export async function autoTune(
       // Enough listings: the last step. Otherwise the tightest step that found the most.
       const last = tried[tried.length - 1];
       const pick = last.total >= (opts.ladderTarget ?? LADDER_TARGET) ? last : tried.reduce((a, b) => (b.total > a.total ? b : a));
+      if (pick.step.top === c && pick.step.soft === null && !props.length && c <= THIN_CORE && pick.total > THIN_TOTAL) {
+        // Best tier first, fillers included: with so few main ones, three attributes together tell the item apart.
+        const own = (i: number) => autoScore(plan.stats[i], false, opts.learned);
+        const minor = order.filter((i) => plan.stats[i].kind === 'stat' && !core.includes(i)).sort((a, b) => own(b) - own(a) || a - b);
+        let best: { plan: PricePlan; total: number; k: number } | null = null;
+        // The most minor ones that still bring enough listings.
+        for (let lo = 1, hi = minor.length; lo <= hi; ) {
+          const k = Math.ceil((lo + hi) / 2);
+          const p = ladderPlan(relaxedPlan, [...core, ...minor.slice(0, k)], props, order, null, 0);
+          const t = await ask(p);
+          if (t === null && (failed || probes >= maxProbes)) break;
+          if (t !== null && t >= target) {
+            best = { plan: p, total: t, k };
+            lo = k + 1;
+          } else hi = k - 1;
+        }
+        const of = c + minor.length;
+        if (best) return { plan: best.plan, mode: best.k === minor.length ? 'all' : 'top', used: c + best.k, of, total: best.total, probes, relaxed: relaxPct > 0, rest: 0, compare };
+      }
       const mode = pick.step.soft !== null ? 'soft' : pick.step.top === c ? 'all' : 'top';
       return { plan: pick.plan, mode, used: pick.step.soft ?? pick.step.top, of: c, total: pick.total, probes, relaxed: relaxPct > 0, rest: 0, compare };
     }
