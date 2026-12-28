@@ -169,6 +169,9 @@ export class StashOverlayComponent implements OnDestroy {
   private loadToken = 0;
   private readonly onResize = () => this.fitScale();
 
+  // Nothing over the stash: minimised, or hidden by the player.
+  protected readonly bare = computed(() => !!this.craft()?.mini || !!this.craft()?.noStash);
+
   constructor() {
     document.body.classList.add('hud-mode');
     fetch('data/stash-tabs.json')
@@ -297,7 +300,7 @@ export class StashOverlayComponent implements OnDestroy {
     const hot = [...el.querySelectorAll('.hot')];
     const rect = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
     const k = this.scale();
-    const follow = ((!this.craft()?.mini && this.placed()?.buttons) || []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
+    const follow = ((!this.bare() && this.placed()?.buttons) || []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
     bridge.stash.rects({ strip: hot.map((e) => rect(e.getBoundingClientRect())), follow });
   }
 }

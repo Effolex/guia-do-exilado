@@ -398,6 +398,17 @@ same(cost.view().mini, true, 'e respondida, volta a minimizar');
 on.cmd({ type: 'mini' });
 on.cmd({ type: 'discard' });
 
+// Only the stash prices hidden.
+on.cmd({ type: 'stash' });
+same([cost.view().noStash, cost.view().mini], [true, false], 'esconder o baú vale sem craft e não minimiza');
+await take(RING, false);
+await orb('exalted', 300);
+await orb('exalted', 280);
+same([cost.view().noStash, total()], [true, '2 c = 20 ex'], 'com o baú escondido continua contando');
+on.cmd({ type: 'stash' });
+same(cost.view().noStash, false, 'e volta a mostrar');
+on.cmd({ type: 'discard' });
+
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');
 ok(!sameItem(RING, item('Rare', ['Dread Turn', 'Sapphire Ring'], [], { cls: 'Amulets' })), 'classe diferente');

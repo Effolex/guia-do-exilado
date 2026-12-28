@@ -546,6 +546,8 @@ export interface CraftCostView {
   finishing: boolean;
   // Only the amount spent is shown; off while a question waits for the player.
   mini: boolean;
+  // The prices, pictures and tab list over the stash are hidden; the craft panel stays.
+  noStash: boolean;
   // Stacks not copied again yet.
   pending: number;
   total: { n: string; unit: 'div' | 'ex' | 'c' }[];
@@ -559,7 +561,7 @@ export interface CraftCostView {
   other: string;
 }
 
-export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'finish' | 'mini' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number } | { type: 'edit'; id: string; had: number; now: number | null };
+export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number } | { type: 'edit'; id: string; had: number; now: number | null };
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }

@@ -1,7 +1,7 @@
 <div class="sp" [class.demo]="demo">
   @if (frame(); as f) {
     <div class="frame" [style.width.px]="box().w" [style.height.px]="box().h" [style.transform]="demo ? 'scale(' + fit() + ')' : null">
-      @if (!craft()?.mini) {
+      @if (!bare()) {
         @for (o of outlines(); track o.key) {
           <div class="outline" [style.left.px]="o.left" [style.top.px]="o.top" [style.width.px]="o.size" [style.height.px]="o.size"></div>
         }
@@ -39,7 +39,7 @@
         </div>
       }
       @if (craft(); as c) {
-        <app-craft-panel class="hot" [style.left.px]="side().left + (c.mini ? 0 : CRAFT_LEFT)" [style.top.px]="side().top" [view]="c" [icon]="iconOf" (command)="run($event)" (resized)="measure()" />
+        <app-craft-panel class="hot" [style.left.px]="side().left + (bare() ? 0 : CRAFT_LEFT)" [style.top.px]="side().top" [view]="c" [icon]="iconOf" (command)="run($event)" (resized)="measure()" />
       }
     </div>
   }

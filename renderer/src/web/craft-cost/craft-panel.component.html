@@ -14,6 +14,7 @@
     @if (v.canUndo) {
       <button type="button" class="ib" (click)="cmd({ type: 'undo' })" [title]="'craftcost.undo' | t" [attr.aria-label]="'craftcost.undo' | t"><app-icon name="undo" [size]="16" /></button>
     }
+    <button type="button" class="ib" [class.on]="v.noStash" [attr.aria-pressed]="v.noStash" (click)="cmd({ type: 'stash' })" [title]="(v.noStash ? 'craftcost.stash.show' : 'craftcost.stash.hide') | t" [attr.aria-label]="'craftcost.stash.hide' | t"><app-icon [name]="v.noStash ? 'eyeOff' : 'eye'" [size]="16" /></button>
     <button type="button" class="ib" (click)="cmd({ type: 'mini' })" [title]="'craftcost.mini' | t" [attr.aria-label]="'craftcost.mini' | t"><app-icon name="minus" [size]="16" /></button>
     @if (v.phase === 'done') {
       <button type="button" class="ib" (click)="cmd({ type: 'close' })" [title]="'craftcost.close' | t" [attr.aria-label]="'craftcost.close' | t">×</button>

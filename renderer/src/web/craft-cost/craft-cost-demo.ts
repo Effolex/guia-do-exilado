@@ -4,9 +4,9 @@ import type { CraftCostView } from '../background/models';
 
 export function demoCraftView(phase: string): CraftCostView {
   const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, paid: 0, now, spent: now === null ? null : had - now, wait: false });
-  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], finishing: false, mini: false, other: '' };
+  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], finishing: false, mini: false, noStash: false, other: '' };
   if (phase === 'idle') return base;
-  const open = phase === 'open' || phase === 'mini' || ['pay', 'buy', 'finishing'].includes(phase);
+  const open = phase === 'open' || phase === 'mini' || ['nostash', 'pay', 'buy', 'finishing'].includes(phase);
   const done = phase === 'done';
   return {
     ...base,
@@ -14,6 +14,7 @@ export function demoCraftView(phase: string): CraftCostView {
     before: { name: 'Sapphire Ring', rarity: 'normal' },
     after: open ? null : { name: 'Dread Turn', rarity: 'rare' },
     mini: phase === 'mini',
+    noStash: phase === 'nostash',
     finishing: phase === 'finishing',
     rows: [
       row('transmute', 'Orb of Transmutation', 120, open ? null : 119),
