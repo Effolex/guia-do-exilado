@@ -200,7 +200,7 @@ export class StashOverlayComponent implements OnDestroy {
       this.box();
       this.message();
       this.craft();
-      setTimeout(() => this.sendRects(), 0);
+      this.measure();
     });
   }
 
@@ -284,6 +284,11 @@ export class StashOverlayComponent implements OnDestroy {
     if (!l.ok) throw new Error(l.error);
     this.league = l.data.suggested;
     return this.league;
+  }
+
+  // After the page is drawn.
+  protected measure(): void {
+    setTimeout(() => this.sendRects(), 0);
   }
 
   private sendRects(): void {

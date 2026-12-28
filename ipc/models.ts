@@ -555,7 +555,7 @@ export interface CraftCostView {
   other: string;
 }
 
-export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number };
+export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number } | { type: 'edit'; id: string; had: number; now: number | null };
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }

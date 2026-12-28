@@ -53,6 +53,9 @@
         @if (v.phase === 'end' && (r.now === null || r.now === 0)) {
           <button type="button" class="btn2" [class.on]="r.now === 0" [attr.aria-pressed]="r.now === 0" (click)="cmd({ type: 'empty', id: r.id })">{{ 'craftcost.empty' | t }}</button>
         }
+        @if (!payers().length) {
+          <button type="button" class="ib" [class.on]="edited()?.id === r.id" [attr.aria-pressed]="edited()?.id === r.id" (click)="edit(r)" [title]="'craftcost.edit' | t" [attr.aria-label]="'craftcost.edit' | t"><app-icon name="edit" [size]="14" /></button>
+        }
         @if (v.phase !== 'done') {
           <button type="button" class="ib" (click)="cmd({ type: 'remove', id: r.id })" [title]="'craftcost.remove' | t" [attr.aria-label]="'craftcost.remove' | t">×</button>
         }
@@ -100,6 +103,24 @@
     <div class="acts">
       <button type="button" class="btn2 on" [disabled]="!canPay()" (click)="cmd({ type: 'pay', id: payer(), n: +typed() })">{{ 'craftcost.pay.ok' | t }}</button>
       <button type="button" class="btn2" (click)="cmd({ type: 'pay-skip' })" [title]="'craftcost.pay.skip.d' | t">{{ 'craftcost.pay.skip' | t }}</button>
+    </div>
+  </div>
+} @else if (edited(); as r) {
+  <div class="pay">
+    <p [class.bad]="editError()">{{ editError() ? (editError() | t: { n: r.paid }) : ('craftcost.edit.q' | t: { item: r.name }) }}</p>
+    <div class="who two">
+      <button type="button" class="btn2" [class.on]="field() === 'had'" [attr.aria-pressed]="field() === 'had'" (click)="pick('had')">{{ 'craftcost.edit.had' | t }} <b>{{ had() || '—' }}</b></button>
+      <button type="button" class="btn2" [class.on]="field() === 'now'" [attr.aria-pressed]="field() === 'now'" (click)="pick('now')">{{ 'craftcost.edit.now' | t }} <b>{{ now() || '—' }}</b></button>
+    </div>
+    <div class="keys">
+      @for (k of KEYS; track k) {
+        <button type="button" class="btn2" (click)="write(k)">{{ k }}</button>
+      }
+    </div>
+    <div class="acts">
+      <button type="button" class="btn2 on" [disabled]="!!editError()" (click)="save()">{{ 'craftcost.edit.ok' | t }}</button>
+      <button type="button" class="btn2" (click)="write('')">{{ 'craftcost.pay.clear' | t }}</button>
+      <button type="button" class="btn2" (click)="cancel()">{{ 'craftcost.edit.cancel' | t }}</button>
     </div>
   </div>
 } @else if (v.phase === 'open' || v.phase === 'end') {

@@ -9,7 +9,7 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { exchangeItem } from '../price-check/filters/create-exchange-plan';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
-import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
+import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
@@ -150,6 +150,7 @@ export class CraftCostService {
     const asked = this.paying();
     // The stack in question was left out: nothing to ask any more.
     if (asked && !(next && this.payers(next, asked.bought).length)) this.paying.set(null);
+    if (next?.done) this.history.update((h) => saveCraft(h, next));
     if (!next || next.done || this.paying() || !isComplete(next)) return this.craft.set(next);
     const done = { ...next, done: true };
     this.craft.set(done);
@@ -174,6 +175,8 @@ export class CraftCostService {
     const back = past[past.length - 1];
     // Going back into the craft takes it out of the history until it ends again.
     if (now?.done && !back?.done) this.remove(now.id);
+    // A correction made after the craft was saved.
+    if (now?.done && back?.done && now.id === back.id) this.history.update((h) => saveCraft(h, back));
     this.past.set(past.slice(0, -1));
     this.craft.set(back);
     this.paying.set(null);
@@ -189,6 +192,13 @@ export class CraftCostService {
     this.change(payWith(c, id, n), this.i18n.t('craftcost.did.paid', { n, item: this.data.gameName(row.text) }));
   }
 
+  private edit(id: string, had: number, now: number | null): void {
+    const c = this.craft();
+    const next = c && editRow(c, id, had, now);
+    if (!next || next === c) return;
+    this.change(next, this.i18n.t('craftcost.did.edited', { item: this.data.gameName(next.rows.find((r) => r.id === id)!.text) }));
+  }
+
   run(cmd: CraftCostCommand): void {
     const c = this.craft();
     const other = untracked(() => this.other());
@@ -202,6 +212,8 @@ export class CraftCostService {
         return isActive(c) && this.payers(c, '').length ? this.paying.set({ bought: '' }) : undefined;
       case 'pay':
         return this.pay(cmd.id, cmd.n);
+      case 'edit':
+        return this.edit(cmd.id, cmd.had, cmd.now);
       case 'pay-skip':
         this.paying.set(null);
         // The last stack may have been copied while the question was open.

@@ -156,6 +156,15 @@ export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; 
 // The purchase took `n` of this stack.
 export const payWith = (c: Craft, id: string, n: number): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, paid: r.paid + n, now: again(c, r) } : r)) });
 
+// Typed by the player. `had` is the number on the panel: the start plus what was bought.
+export function editRow(c: Craft, id: string, had: number, now: number | null): Craft {
+  const row = c.rows.find((r) => r.id === id);
+  const whole = [had, now ?? 0].every((n) => Number.isInteger(n) && n >= 0);
+  if (!row || !whole || had < row.paid || (now ?? 0) > had - row.paid || (c.done && now === null)) return c;
+  if (had === row.start + row.bought && now === row.now) return c;
+  return { ...c, rows: c.rows.map((r) => (r === row ? { ...r, start: had, bought: 0, now } : r)) };
+}
+
 // No stack left to copy; a second click takes the mark back.
 export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 ? null : 0 } : r)) });
 
@@ -176,7 +185,9 @@ export function costOf(rows: readonly { n: number; one: number | null }[]): { di
 export const spentRows = (c: Craft): SpentRow[] => c.rows.map((r) => ({ text: r.text, image: r.image, n: spentOf(r) ?? 0, one: r.one })).filter((r) => r.n > 0);
 
 export function saveCraft(list: SavedCraft[], c: Craft): SavedCraft[] {
-  const saved: SavedCraft = { id: c.id, at: c.at, before: c.before, after: c.after ?? c.before, rows: spentRows(c), base: null, sold: null };
+  // Corrected after it was saved: the prices the player wrote down stay.
+  const old = list.find((s) => s.id === c.id);
+  const saved: SavedCraft = { id: c.id, at: c.at, before: c.before, after: c.after ?? c.before, rows: spentRows(c), base: old?.base ?? null, sold: old?.sold ?? null };
   return [saved, ...list.filter((s) => s.id !== c.id)].slice(0, MAX_SAVED);
 }
 

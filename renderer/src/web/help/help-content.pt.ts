@@ -366,6 +366,7 @@ export const HELP_PT: HelpSection[] = [
           'Abra o baú, aperte [[hk:stashPrices]] e use **Ctrl+C** no item que vai craftar. Depois, use **Ctrl+C** em cada currency que pretende gastar.',
           'Faça o craft. Se comprar mais currency no meio, clique em **Somar compra** e use **Ctrl+C** na pilha comprada, antes de guardar. Depois diga com que currency pagou e quanto: esse valor não conta como gasto do craft. Se a compra não é para o craft, clique em **Só paguei**.',
           'No fim, use **Ctrl+C** no mesmo item e de novo em cada currency. Se alguma acabou, clique em **Acabou**.',
+          'Se alguma quantidade ficou errada, clique no lápis da currency para corrigir quanto **tinha** e quanto **sobrou**. Funciona também com o craft já salvo, enquanto ele estiver no painel.',
           'O craft vai para o histórico, com o item inicial, o item final, as currencies gastas e o total. Lá você pode anotar o preço do item base e o de venda.',
         ],
       },

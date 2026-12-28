@@ -37,7 +37,7 @@
         }
       </div>
       @if (craft(); as c) {
-        <app-craft-panel class="hot" [style.left.px]="side().left + CRAFT_LEFT" [style.top.px]="side().top" [view]="c" [icon]="iconOf" (command)="run($event)" />
+        <app-craft-panel class="hot" [style.left.px]="side().left + CRAFT_LEFT" [style.top.px]="side().top" [view]="c" [icon]="iconOf" (command)="run($event)" (resized)="measure()" />
       }
     </div>
   }

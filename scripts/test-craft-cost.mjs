@@ -263,6 +263,34 @@ on.cmd({ type: 'remove', id: 'exalted' });
 same([cost.view().phase, cost.view().paying], ['done', []], 'tirar da conta a única moeda da pergunta: ela some e o craft termina');
 same(readCraft(JSON.stringify({ ...cost.craft(), rows: cost.craft().rows.map(({ paid, ...r }) => r) })).rows[0].paid, 0, 'craft salvo pela versão anterior continua valendo');
 
+// Amounts corrected by hand.
+await take(RING, false);
+await orb('exalted', 300);
+await orb('regal', 5);
+on.cmd({ type: 'edit', id: 'exalted', had: 250, now: null });
+same([rows()[0], cost.view().note], [['exalted', 250, null, null], 'craftcost.did.edited'], 'valor inicial corrigido, final ainda por copiar');
+on.cmd({ type: 'undo' });
+same(rows()[0][1], 300, 'desfazer volta o valor');
+on.cmd({ type: 'buy' });
+await orb('regal', 3);
+on.cmd({ type: 'pay', id: 'exalted', n: 100 });
+for (const [had, now] of [[99, null], [300, 201], [-1, null], [1.5, null], [300, NaN]]) on.cmd({ type: 'edit', id: 'exalted', had, now });
+same(rows()[0], ['exalted', 300, null, null], 'menos do que o pago, ou sobrando mais do que tinha: não muda');
+on.cmd({ type: 'edit', id: 'regal', had: 10, now: null });
+same(rows()[1], ['regal', 10, null, null], 'o valor inicial é o da tela, já com a compra');
+await take(RARE, false);
+await orb('exalted', 180);
+on.cmd({ type: 'edit', id: 'regal', had: 10, now: 4 });
+same([cost.view().phase, rows()], ['done', [['exalted', 300, 180, 20], ['regal', 10, 4, 6]]], 'valor final digitado no lugar da cópia termina o craft');
+const size = cost.history().length;
+cost.patch(cost.history()[0].id, { base: 2, sold: 5 });
+on.cmd({ type: 'edit', id: 'regal', had: 10, now: null });
+on.cmd({ type: 'edit', id: 'regal', had: 10, now: 9 });
+const last = () => [cost.history().length - size, cost.history()[0].rows.map((r) => r.n), cost.history()[0].base, cost.history()[0].sold];
+same([cost.view().phase, last()], ['done', [0, [20, 1], 2, 5]], 'corrigir depois de salvo atualiza o histórico e mantém os preços anotados');
+on.cmd({ type: 'undo' });
+same([cost.view().phase, last()], ['done', [0, [20, 6], 2, 5]], 'e desfazer também');
+
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');
 ok(!sameItem(RING, item('Rare', ['Dread Turn', 'Sapphire Ring'], [], { cls: 'Amulets' })), 'classe diferente');

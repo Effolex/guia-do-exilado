@@ -35,7 +35,32 @@ export class CraftPanelComponent {
   protected readonly tooMuch = computed(() => this.left() !== null && Number(this.typed()) > this.left()!);
   protected readonly canPay = computed(() => this.left() !== null && Number(this.typed()) > 0 && !this.tooMuch());
 
+  // Correcting a row by hand. It closes by itself when a copy changes that row.
+  private readonly editing = signal<{ id: string; had: number; now: number | null } | null>(null);
+  protected readonly edited = computed(() => {
+    const e = this.editing();
+    return (e && !this.payers().length && this.view().rows.find((r) => r.id === e.id && r.had === e.had && r.now === e.now)) || null;
+  });
+  protected readonly field = signal<'had' | 'now'>('had');
+  protected readonly had = signal('');
+  // '' = not copied yet.
+  protected readonly now = signal('');
+  // The first key replaces the number that was there.
+  private fresh = true;
+  protected readonly editError = computed(() => {
+    const r = this.edited();
+    if (!r) return '';
+    if (this.had() === '' || (this.now() === '' && this.view().phase === 'done')) return 'craftcost.edit.missing';
+    return Number(this.had()) < r.paid || Number(this.now()) > Number(this.had()) - r.paid ? 'craftcost.edit.max' : '';
+  });
+  // The panel changed size on its own: the overlay has to measure it again.
+  readonly resized = output<void>();
+
   constructor() {
+    effect(() => {
+      this.edited();
+      this.resized.emit();
+    });
     effect(() => {
       this.asked();
       this.typed.set('');
@@ -49,6 +74,36 @@ export class CraftPanelComponent {
 
   protected press(key: string): void {
     this.typed.update((v) => (v + key).replace(/^0+/, '').slice(0, 6));
+  }
+
+  protected edit(r: CraftCostView['rows'][number]): void {
+    if (this.edited()?.id === r.id) return this.editing.set(null);
+    this.editing.set({ id: r.id, had: r.had, now: r.now });
+    this.had.set(String(r.had));
+    this.now.set(r.now === null ? '' : String(r.now));
+    this.pick(r.now === null ? 'had' : 'now');
+  }
+
+  protected pick(field: 'had' | 'now'): void {
+    this.field.set(field);
+    this.fresh = true;
+  }
+
+  protected write(key: string): void {
+    const target = this.field() === 'had' ? this.had : this.now;
+    const before = this.fresh ? '' : target();
+    this.fresh = false;
+    target.set(key && String(Number((before + key).slice(0, 6))));
+  }
+
+  protected save(): void {
+    const r = this.edited();
+    if (r && !this.editError()) this.cmd({ type: 'edit', id: r.id, had: Number(this.had()), now: this.now() === '' ? null : Number(this.now()) });
+    this.editing.set(null);
+  }
+
+  protected cancel(): void {
+    this.editing.set(null);
   }
 
   protected cmd(c: CraftCostCommand): void {
