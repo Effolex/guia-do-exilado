@@ -209,13 +209,22 @@ export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; 
 // The purchase took `n` of this stack.
 export const payWith = (c: Craft, id: string, n: number): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, paid: r.paid + n, now: again(c, r) } : r)) });
 
-// Typed by the player. `had` is the number on the panel: the start plus what was bought.
-export function editRow(c: Craft, id: string, had: number, now: number | null): Craft {
+// The purchase just copied was of `n`, not of `copied`. null = not possible.
+export function rebuy(c: Craft, id: string, copied: number, n: number): Craft | null {
   const row = c.rows.find((r) => r.id === id);
-  const whole = [had, now ?? 0].every((n) => Number.isInteger(n) && n >= 0);
+  const bought = (row?.bought ?? 0) + n - copied;
+  if (!row || !Number.isInteger(n) || n <= 0 || bought < 0 || row.start + bought < row.paid) return null;
+  return n === copied ? c : { ...c, rows: c.rows.map((r) => (r === row ? { ...r, bought } : r)) };
+}
+
+// Typed by the player.
+export function editRow(c: Craft, id: string, start: number, bought: number, now: number | null): Craft {
+  const had = start + bought;
+  const row = c.rows.find((r) => r.id === id);
+  const whole = [start, bought, now ?? 0].every((n) => Number.isInteger(n) && n >= 0);
   if (!row || !whole || had < row.paid || (now ?? 0) > had - row.paid || (c.done && now === null)) return c;
-  if (had === row.start + row.bought && now === row.now && !row.early) return c;
-  return { ...c, rows: c.rows.map((r) => (r === row ? { ...r, start: had, bought: 0, now, early: c.after === null && now !== null } : r)) };
+  if (start === row.start && bought === row.bought && now === row.now && !row.early) return c;
+  return { ...c, rows: c.rows.map((r) => (r === row ? { ...r, start, bought, now, early: c.after === null && now !== null } : r)) };
 }
 
 // No stack left to copy; a second click takes the mark back.

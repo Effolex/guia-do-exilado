@@ -31,29 +31,44 @@ export class CraftPanelComponent {
   protected readonly refused = signal(false);
   protected readonly typed = signal('');
   protected readonly payer = signal('');
-  private readonly asked = computed(() => this.view().paying.join());
+  // What was bought, as copied until the player corrects it.
+  protected readonly amount = signal('');
+  protected readonly purchase = computed(() => {
+    const p = this.view().purchase;
+    const row = p && this.view().rows.find((r) => r.id === p.id);
+    return p && row ? { row, n: p.n } : null;
+  });
+  // Less than what already left this stack.
+  protected readonly badAmount = computed(() => {
+    const p = this.purchase();
+    return !!p && (Number(this.amount()) <= 0 || p.row.had - p.n + Number(this.amount()) < p.row.paid);
+  });
+  private readonly asked = computed(() => [...this.view().paying, this.purchase()?.row.id, this.purchase()?.n, this.purchase()?.row.had].join());
   protected readonly payers = computed(() => this.view().rows.filter((r) => this.view().paying.includes(r.id)));
   protected readonly left = computed(() => {
     const r = this.payers().find((p) => p.id === this.payer());
     return r ? r.had - r.paid : null;
   });
   protected readonly tooMuch = computed(() => this.left() !== null && Number(this.typed()) > this.left()!);
-  protected readonly canPay = computed(() => this.left() !== null && Number(this.typed()) > 0 && !this.tooMuch());
+  protected readonly canPay = computed(() => this.left() !== null && Number(this.typed()) > 0 && !this.tooMuch() && !this.badAmount());
 
   // Correcting a row by hand. It closes by itself when a copy changes that row.
-  private readonly editing = signal<{ id: string; had: number; now: number | null } | null>(null);
+  private readonly editing = signal<{ id: string; had: number; bought: number; now: number | null } | null>(null);
   protected readonly edited = computed(() => {
     const e = this.editing();
-    return (e && !this.payers().length && this.view().rows.find((r) => r.id === e.id && r.had === e.had && r.now === e.now)) || null;
+    return (e && !this.payers().length && this.view().rows.find((r) => r.id === e.id && r.had === e.had && r.bought === e.bought && r.now === e.now)) || null;
   });
-  protected readonly had = signal('');
+  // At the start, without the purchases.
+  protected readonly start = signal('');
+  protected readonly bought = signal('');
   // '' = not copied yet.
   protected readonly now = signal('');
   protected readonly editError = computed(() => {
     const r = this.edited();
     if (!r) return '';
-    if (this.had() === '' || (this.now() === '' && this.view().phase === 'done')) return 'craftcost.edit.missing';
-    return Number(this.had()) < r.paid || Number(this.now()) > Number(this.had()) - r.paid ? 'craftcost.edit.max' : '';
+    if (this.start() === '' || (this.now() === '' && this.view().phase === 'done')) return 'craftcost.edit.missing';
+    const left = Number(this.start()) + Number(this.bought()) - r.paid;
+    return left < 0 || Number(this.now()) > left ? 'craftcost.edit.max' : '';
   });
   // The panel changed size on its own: the overlay has to measure it again.
   readonly resized = output<void>();
@@ -67,6 +82,7 @@ export class CraftPanelComponent {
     effect(() => {
       this.asked();
       this.typed.set('');
+      this.amount.set(untracked(() => String(this.purchase()?.n ?? '')));
       // Only one: nothing to choose.
       this.payer.set(untracked(() => (this.payers().length === 1 ? this.payers()[0].id : '')));
     });
@@ -86,7 +102,7 @@ export class CraftPanelComponent {
   };
 
   // Typing opens only once the window has the keyboard: until then the keys would go to the game.
-  protected async type(field: 'pay' | 'had' | 'now'): Promise<void> {
+  protected async type(field: 'pay' | 'amount' | 'start' | 'bought' | 'now'): Promise<void> {
     if (this.typing()) return this.select(field);
     const got = await bridge.stash.focus().catch(() => false);
     this.refused.set(!got);
@@ -124,21 +140,30 @@ export class CraftPanelComponent {
   }
 
   protected pay(): void {
-    if (this.canPay()) this.cmd({ type: 'pay', id: this.payer(), n: Number(this.typed()) });
+    if (this.canPay()) this.cmd({ type: 'pay', id: this.payer(), n: Number(this.typed()), ...this.fixed() });
+    // Enter on what was bought goes on to the payment.
+    else if (this.payer() && !this.badAmount()) void this.type('pay');
   }
+
+  protected skip(): void {
+    this.cmd({ type: 'pay-skip', ...this.fixed() });
+  }
+
+  private readonly fixed = (): { bought?: number } => (this.purchase() ? { bought: Number(this.amount()) } : {});
 
   protected edit(r: CraftCostView['rows'][number]): void {
     if (this.edited()?.id === r.id) return this.editing.set(null);
-    this.editing.set({ id: r.id, had: r.had, now: r.now });
-    this.had.set(String(r.had));
+    this.editing.set({ id: r.id, had: r.had, bought: r.bought, now: r.now });
+    this.start.set(String(r.had - r.bought));
+    this.bought.set(String(r.bought));
     this.now.set(r.now === null ? '' : String(r.now));
-    void this.type(r.now === null ? 'had' : 'now');
+    void this.type(r.now === null ? 'start' : 'now');
   }
 
   protected save(): void {
     const r = this.edited();
     if (!r || this.editError()) return;
-    this.cmd({ type: 'edit', id: r.id, had: Number(this.had()), now: this.now() === '' ? null : Number(this.now()) });
+    this.cmd({ type: 'edit', id: r.id, start: Number(this.start()), bought: Number(this.bought()), now: this.now() === '' ? null : Number(this.now()) });
     this.editing.set(null);
   }
 

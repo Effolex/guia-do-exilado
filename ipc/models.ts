@@ -540,8 +540,8 @@ export interface CraftCostView {
   phase: 'idle' | 'open' | 'end' | 'done';
   before: { name: string; rarity: string } | null;
   after: { name: string; rarity: string } | null;
-  // key = the English name as iconKey() writes it, to find its place in the stash. paid = left in a purchase, not in the craft. now = last quantity copied; spent only when it is known. wait = to copy (again) at the end.
-  rows: { id: string; key: string; name: string; image: string; had: number; paid: number; now: number | null; spent: number | null; wait: boolean }[];
+  // key = the English name as iconKey() writes it, to find its place in the stash. had = the start plus what was bought. paid = left in a purchase, not in the craft. now = last quantity copied; spent only when it is known. wait = to copy (again) at the end.
+  rows: { id: string; key: string; name: string; image: string; had: number; bought: number; paid: number; now: number | null; spent: number | null; wait: boolean }[];
   // The player asked to finish before copying the finished item: that copy ends the craft.
   finishing: boolean;
   // Only the amount spent is shown; off while a question waits for the player.
@@ -552,16 +552,19 @@ export interface CraftCostView {
   pending: number;
   total: { n: string; unit: 'div' | 'ex' | 'c' }[];
   note: string;
-  canUndo: boolean;
+  // The step that undo takes back, in words; '' = nothing to undo.
+  undo: string;
   // The next stack copied was bought in the middle of the craft.
   buying: boolean;
   // Rows the purchase may have been paid with, while the player is asked; empty = no question.
   paying: string[];
+  // The purchase that question is about, with the quantity copied; null = only a payment.
+  purchase: { id: string; n: number } | null;
   // Another item was copied: the player says which one it is.
   other: string;
 }
 
-export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number } | { type: 'edit'; id: string; had: number; now: number | null };
+export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number; bought?: number } | { type: 'pay-skip'; bought?: number } | { type: 'edit'; id: string; start: number; bought: number; now: number | null };
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }

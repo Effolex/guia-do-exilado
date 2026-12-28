@@ -311,29 +311,75 @@ same(readCraft(JSON.stringify({ ...cost.craft(), rows: cost.craft().rows.map(({ 
 await take(RING, false);
 await orb('exalted', 300);
 await orb('regal', 5);
-on.cmd({ type: 'edit', id: 'exalted', had: 250, now: null });
+on.cmd({ type: 'edit', id: 'exalted', start: 250, bought: 0, now: null });
 same([rows()[0], cost.view().note], [['exalted', 250, null, null], 'craftcost.did.edited'], 'valor inicial corrigido, final ainda por copiar');
 on.cmd({ type: 'undo' });
 same(rows()[0][1], 300, 'desfazer volta o valor');
 on.cmd({ type: 'buy' });
 await orb('regal', 3);
 on.cmd({ type: 'pay', id: 'exalted', n: 100 });
-for (const [had, now] of [[99, null], [300, 201], [-1, null], [1.5, null], [300, NaN]]) on.cmd({ type: 'edit', id: 'exalted', had, now });
+for (const [start, bought, now] of [[99, 0, null], [300, 0, 201], [-1, 0, null], [1.5, 0, null], [300, 0, NaN], [300, -1, null], [50, 49, null]]) on.cmd({ type: 'edit', id: 'exalted', start, bought, now });
 same(rows()[0], ['exalted', 300, null, null], 'menos do que o pago, ou sobrando mais do que tinha: não muda');
-on.cmd({ type: 'edit', id: 'regal', had: 10, now: null });
-same(rows()[1], ['regal', 10, null, null], 'o valor inicial é o da tela, já com a compra');
+on.cmd({ type: 'edit', id: 'regal', start: 10, bought: 0, now: null });
+same(rows()[1], ['regal', 10, null, null], 'início e compra corrigidos');
 await take(RARE, false);
 await orb('exalted', 180);
-on.cmd({ type: 'edit', id: 'regal', had: 10, now: 4 });
+on.cmd({ type: 'edit', id: 'regal', start: 10, bought: 0, now: 4 });
 same([cost.view().phase, rows()], ['done', [['exalted', 300, 180, 20], ['regal', 10, 4, 6]]], 'valor final digitado no lugar da cópia termina o craft');
 const size = cost.history().length;
 cost.patch(cost.history()[0].id, { base: 2, sold: 5 });
-on.cmd({ type: 'edit', id: 'regal', had: 10, now: null });
-on.cmd({ type: 'edit', id: 'regal', had: 10, now: 9 });
+on.cmd({ type: 'edit', id: 'regal', start: 10, bought: 0, now: null });
+on.cmd({ type: 'edit', id: 'regal', start: 10, bought: 0, now: 9 });
 const last = () => [cost.history().length - size, cost.history()[0].rows.map((r) => r.n), cost.history()[0].base, cost.history()[0].sold];
 same([cost.view().phase, last()], ['done', [0, [20, 1], 2, 5]], 'corrigir depois de salvo atualiza o histórico e mantém os preços anotados');
 on.cmd({ type: 'undo' });
 same([cost.view().phase, last()], ['done', [0, [20, 6], 2, 5]], 'e desfazer também');
+
+// Undo says what it took back and what comes next.
+await take(RING, false);
+await orb('exalted', 300);
+await orb('exalted', 400);
+same([cost.view().note, cost.view().undo], ['craftcost.did.more', 'craftcost.did.read'], 'o passo tem nome curto, e o aviso continua');
+const undone = [];
+for (let i = 0; i < 3; i++) {
+  on.cmd({ type: 'undo' });
+  undone.push(cost.view().undo);
+}
+same(undone.slice(0, 2), ['craftcost.did.recorded', 'craftcost.step.begin'], 'desfazer mostra o próximo passo que será desfeito');
+same(cost.view().note, 'craftcost.undone', 'e o que acabou de ser desfeito');
+await take(RING, false);
+on.cmd({ type: 'discard' });
+same([cost.view().phase, cost.view().undo], ['idle', 'craftcost.step.discard'], 'descartar também tem nome');
+
+// The purchase was not the whole copied stack.
+await take(RING, false);
+await orb('exalted', 300);
+await orb('regal', 5);
+on.cmd({ type: 'buy' });
+await orb('regal', 40);
+same(cost.view().purchase, { id: 'regal', n: 40 }, 'a pergunta mostra quanto foi copiado na compra');
+for (const bought of [0, -1, 1.5, NaN]) {
+  on.cmd({ type: 'pay', id: 'exalted', n: 100, bought });
+  on.cmd({ type: 'pay-skip', bought });
+}
+same([cost.view().paying, cost.view().rows[1].bought], [['exalted'], 40], 'quantidade comprada que não vale: continua perguntando');
+on.cmd({ type: 'pay', id: 'exalted', n: 100, bought: 12 });
+same([cost.view().rows.map((r) => [r.had, r.bought, r.paid]), cost.view().purchase], [[[300, 0, 100], [17, 12, 0]], null], 'compra corrigida junto com o pagamento');
+on.cmd({ type: 'undo' });
+same(cost.view().rows.map((r) => [r.had, r.paid]), [[300, 0], [45, 0]], 'e um desfazer volta os dois');
+on.cmd({ type: 'buy' });
+await orb('regal', 8);
+on.cmd({ type: 'pay-skip', bought: 3 });
+same([cost.view().rows[1].bought, cost.view().paying], [43, []], 'Paguei com outra também usa a quantidade corrigida, só da última compra');
+on.cmd({ type: 'edit', id: 'regal', start: 5, bought: 20, now: null });
+same([cost.view().rows[1].had, cost.view().rows[1].bought], [25, 20], 'pelo lápis, a compra muda e o início fica');
+on.cmd({ type: 'edit', id: 'exalted', start: 300, bought: 7, now: null });
+same(cost.view().rows[0].bought, 7, 'compra esquecida, digitada sem Ctrl+C');
+await orb('regal', 21);
+same(rows()[1], ['regal', 25, 21, 4], 'e o gasto conta com ela');
+on.cmd({ type: 'pay-only' });
+same(cost.view().purchase, null, 'Só paguei não pergunta quanto comprou');
+on.cmd({ type: 'discard' });
 
 // Used more after looking at the cost.
 await take(RING, false);

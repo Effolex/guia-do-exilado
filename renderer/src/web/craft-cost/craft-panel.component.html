@@ -11,9 +11,6 @@
 } @else {
   <div class="head">
     <span class="lbl">{{ 'craftcost.title' | t }}</span>
-    @if (v.canUndo) {
-      <button type="button" class="ib" (click)="cmd({ type: 'undo' })" [title]="'craftcost.undo' | t" [attr.aria-label]="'craftcost.undo' | t"><app-icon name="undo" [size]="16" /></button>
-    }
     <button type="button" class="ib" [class.on]="v.noStash" [attr.aria-pressed]="v.noStash" (click)="cmd({ type: 'stash' })" [title]="(v.noStash ? 'craftcost.stash.show' : 'craftcost.stash.hide') | t" [attr.aria-label]="'craftcost.stash.hide' | t"><app-icon [name]="v.noStash ? 'eyeOff' : 'eye'" [size]="16" /></button>
     <button type="button" class="ib" (click)="cmd({ type: 'mini' })" [title]="'craftcost.mini' | t" [attr.aria-label]="'craftcost.mini' | t"><app-icon name="minus" [size]="16" /></button>
     @if (v.phase === 'done') {
@@ -50,7 +47,7 @@
           <span class="tx">
             <span class="nm">{{ r.name }}</span>
             <span class="qt">
-              {{ r.had }}
+              {{ r.bought && r.had > r.bought ? r.had - r.bought + ' + ' + r.bought : r.had }}
               @if (r.now !== null) {
                 → {{ r.now }}
               }
@@ -85,12 +82,30 @@
     </p>
   }
 
-  @if (v.note) {
+  @if (v.note && v.note !== v.undo) {
     <p class="said">{{ v.note }}</p>
+  }
+  @if (v.undo) {
+    <div class="undo">
+      <span>{{ 'craftcost.last' | t }} <b>{{ v.undo }}</b></span>
+      <button type="button" class="btn2" (click)="cmd({ type: 'undo' })"><app-icon name="undo" [size]="14" /> {{ 'craftcost.undo' | t }}</button>
+    </div>
   }
 
   @if (payers().length) {
     <div class="pay">
+      @if (purchase(); as p) {
+        <label class="fld" data-typing>
+          {{ 'craftcost.edit.bought' | t }}
+          @if (icon()(p.row.key) || p.row.image; as src) {
+            <img [src]="src" [alt]="p.row.name" [title]="p.row.name" draggable="false" />
+          }
+          <input data-f="amount" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!typing()" [value]="amount()" (click)="type('amount')" (input)="amount.set(digits($event))" (keydown.enter)="pay()" (keydown.escape)="stop($event)" />
+        </label>
+        @if (badAmount()) {
+          <p class="bad">{{ 'craftcost.pay.bought' | t }}</p>
+        }
+      }
       <p [class.bad]="tooMuch()">{{ tooMuch() ? ('craftcost.pay.max' | t: { n: left() ?? 0 }) : ('craftcost.pay.q' | t) }}</p>
       <div class="who">
         @for (r of payers(); track r.id) {
@@ -112,16 +127,20 @@
       }
       <div class="acts">
         <button type="button" class="btn2 on" [disabled]="!canPay()" (click)="pay()">{{ 'craftcost.pay.ok' | t }}</button>
-        <button type="button" class="btn2" (click)="cmd({ type: 'pay-skip' })" [title]="'craftcost.pay.skip.d' | t">{{ 'craftcost.pay.skip' | t }}</button>
+        <button type="button" class="btn2" [disabled]="badAmount()" (click)="skip()" [title]="'craftcost.pay.skip.d' | t">{{ 'craftcost.pay.skip' | t }}</button>
       </div>
     </div>
   } @else if (edited(); as r) {
     <div class="pay">
       <p [class.bad]="editError()">{{ editError() ? (editError() | t: { n: r.paid }) : ('craftcost.edit.q' | t: { item: r.name }) }}</p>
-      <div class="two">
+      <div class="three">
         <label class="fld" data-typing>
           {{ 'craftcost.edit.had' | t }}
-          <input data-f="had" type="text" inputmode="numeric" autocomplete="off" placeholder="—" [readOnly]="!typing()" [value]="had()" (click)="type('had')" (input)="had.set(digits($event))" (keydown.enter)="save()" (keydown.escape)="cancel()" />
+          <input data-f="start" type="text" inputmode="numeric" autocomplete="off" placeholder="—" [readOnly]="!typing()" [value]="start()" (click)="type('start')" (input)="start.set(digits($event))" (keydown.enter)="save()" (keydown.escape)="cancel()" />
+        </label>
+        <label class="fld" data-typing>
+          {{ 'craftcost.edit.bought' | t }}
+          <input data-f="bought" type="text" inputmode="numeric" autocomplete="off" placeholder="—" [readOnly]="!typing()" [value]="bought()" (click)="type('bought')" (input)="bought.set(digits($event))" (keydown.enter)="save()" (keydown.escape)="cancel()" />
         </label>
         <label class="fld" data-typing>
           {{ 'craftcost.edit.now' | t }}
