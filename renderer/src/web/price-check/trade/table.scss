@@ -34,8 +34,8 @@
   background: var(--warn);
 }
 
-.tr:nth-child(even) {
-  background: rgba(255, 255, 255, 0.03);
+.tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.028);
 }
 
 .tbl .th,
@@ -50,14 +50,26 @@
 
 .tbl .c-price {
   color: #f1c453;
-  font-size: 16px;
+  font-size: 15px;
+}
+
+// The only part of the card that scrolls: it shrinks to the room left under the filters.
+.tbl {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+// A few rows stay visible when the filters are tall; a short list keeps its own height.
+.tbl:has(> .tr ~ .tr ~ .tr ~ .tr) {
+  min-height: 7rem;
 }
 
 .th {
   position: sticky;
-  top: -6px;
+  top: 0;
   z-index: 1;
-  background: #1f1b17;
+  background: #1d1915;
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
@@ -76,8 +88,7 @@
   grid-template-columns: var(--cols);
   align-items: center;
   gap: 6px;
-  border-bottom: none;
-  padding: 3px 0;
+  height: 26px;
   font-size: 14px;
 }
 
@@ -126,7 +137,7 @@
 .skel-r {
   display: flex;
   align-items: center;
-  height: 27px;
+  height: 26px;
   padding: 0 4px;
 }
 

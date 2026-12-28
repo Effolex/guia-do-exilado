@@ -1,0 +1,115 @@
+<ng-template #money let-div>
+  @for (a of total(div); track a.unit; let first = $first) {
+    <span class="amt" [class.alt]="!first">{{ first ? '' : '= ' }}{{ a.n }}<img [src]="unitIcon[a.unit]" [alt]="a.unit" /></span>
+  }
+</ng-template>
+
+@if (open(); as o) {
+  <div class="two">
+    <section class="card pn">
+      <header class="ph">
+        <h3>{{ 'craftcost.list' | t }}</h3>
+        <span class="gr"></span>
+        <span class="mut">{{ list().length }}</span>
+      </header>
+      <div class="rows z list">
+        @for (x of list(); track x.c.id) {
+          <button type="button" class="cr" [class.sel]="x.c.id === o.c.id" [attr.aria-pressed]="x.c.id === o.c.id" (click)="pick(x.c.id)">
+            <span class="tx">
+              <b [class]="x.head.rarity">{{ x.head.name }}</b>
+              <small>{{ x.when }}</small>
+            </span>
+            <span class="amt">{{ total(x.div)[0].n }}<img [src]="unitIcon[total(x.div)[0].unit]" [alt]="total(x.div)[0].unit" /></span>
+          </button>
+        }
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="card pn">
+        <header class="ph">
+          <h3>{{ 'craftcost.spent' | t }}</h3>
+          <span class="gr"></span>
+          <span class="big">{{ 'craftcost.total' | t }} <ng-container *ngTemplateOutlet="money; context: { $implicit: o.div }" /></span>
+          <button type="button" class="btn small ghost danger" (click)="remove(o.c.id)" [title]="'craftcost.delete' | t" [attr.aria-label]="'craftcost.delete' | t">
+            <app-icon name="trash" [size]="16" />
+            @if (sureId() === o.c.id) {
+              {{ 'craftcost.delete.sure' | t }}
+            }
+          </button>
+        </header>
+        <div class="rows z">
+          @for (r of rows(); track r.name) {
+            <div class="sp">
+              @if (r.icon) {
+                <img [src]="r.icon" alt="" />
+              }
+              <b>{{ r.n }}×</b>
+              <span class="el">{{ r.name }}</span>
+              <span class="gr"></span>
+              @if (r.div !== null) {
+                <ng-container *ngTemplateOutlet="money; context: { $implicit: r.div }" />
+              } @else {
+                <small>{{ 'craftcost.noPrice' | t }}</small>
+              }
+            </div>
+          } @empty {
+            <p class="empty">{{ 'craftcost.nothing' | t }}</p>
+          }
+        </div>
+        <div class="extra">
+          <label>{{ 'craftcost.base' | t }} (div) <input #base type="text" inputmode="decimal" [value]="o.c.base ?? ''" (change)="setPrice(o.c, 'base', base)" /></label>
+          <label>{{ 'craftcost.sold' | t }} (div) <input #sold type="text" inputmode="decimal" [value]="o.c.sold ?? ''" (change)="setPrice(o.c, 'sold', sold)" /></label>
+          @if (o.c.base) {
+            <span class="big">{{ 'craftcost.withBase' | t }} <ng-container *ngTemplateOutlet="money; context: { $implicit: o.div + o.c.base }" /></span>
+          }
+          @if (o.c.sold) {
+            @let gain = o.c.sold - o.div - (o.c.base ?? 0);
+            <span class="big" [class.up]="gain >= 0" [class.down]="gain < 0">{{ (gain >= 0 ? 'craftcost.profit' : 'craftcost.loss') | t }} <ng-container *ngTemplateOutlet="money; context: { $implicit: abs(gain) }" /></span>
+          }
+        </div>
+        <p class="note">
+          <app-icon name="info" [size]="16" /> {{ 'craftcost.approx' | t }}
+          @if (o.unpriced) {
+            {{ 'haul.unpriced' | t: { n: o.unpriced } }}
+          }
+        </p>
+      </section>
+
+      <div class="pair">
+        @for (i of items(); track i.label) {
+          <section class="card pn it" [class.new]="i.side === 'new'">
+            <span class="mut">{{ i.label | t }}</span>
+            <h3 [class]="i.head.rarity">{{ i.head.name }}</h3>
+            @if (i.head.base && i.head.base !== i.head.name) {
+              <p class="mut">{{ i.head.base }}</p>
+            }
+            @for (b of i.blocks; track $index) {
+              <div class="blk">
+                @for (r of b; track $index) {
+                  <div class="md">
+                    @if (r.side) {
+                      <span class="tier" [class]="r.tier ? tierTone(r.tier) : 't-low'" [title]="'craftcost.' + r.side | t">{{ 'craftcost.' + r.side + '.s' | t }}{{ r.tier }}</span>
+                    }
+                    <div class="ls">
+                      @for (l of r.lines; track $index) {
+                        <p [class.chg]="l.changed">{{ l.text }}</p>
+                      }
+                    </div>
+                    @if (r.tag) {
+                      <small>{{ 'price.tag.' + r.tag | t }}</small>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  </div>
+} @else {
+  <section class="card pn">
+    <p class="empty">{{ 'craftcost.none' | t: { key: key() } }}</p>
+  </section>
+}

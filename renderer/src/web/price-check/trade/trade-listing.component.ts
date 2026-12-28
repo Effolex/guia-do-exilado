@@ -10,6 +10,8 @@ import {
 import { bridge } from '../../background/bridge';
 import { ConfigService } from '../../background/config.service';
 import { I18n, TPipe } from '../../i18n/i18n';
+import { BusyDirective } from '../../ui/busy.directive';
+import { IconComponent } from '../../ui/icon.component';
 import { GamePipe, GameTextService } from '../game-text.service';
 import type { PricePlan } from '../filters/interfaces';
 import { PriceService, type ListingRow } from './price.service';
@@ -23,8 +25,8 @@ const COLUMN = {
   quality: '34px',
   dps: '46px',
   itemLevel: '36px',
-  seller: 'minmax(0,88px)',
-  listed: 'minmax(0,74px)',
+  seller: 'minmax(0,112px)',
+  listed: 'minmax(0,84px)',
   action: '22px',
   actions: '50px',
 };
@@ -41,7 +43,7 @@ export interface Extraction {
 
 @Component({
   selector: 'app-trade-listing',
-  imports: [TPipe, GamePipe],
+  imports: [BusyDirective, TPipe, GamePipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trade-listing.component.html',
   styleUrl: './trade-listing.component.scss',

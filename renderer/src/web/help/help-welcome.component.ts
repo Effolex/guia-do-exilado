@@ -10,7 +10,7 @@ import { hotkeyState } from '../ui/hotkey-state';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="back" role="presentation">
-      <div class="box" role="dialog" aria-modal="true" [attr.aria-label]="'help.welcome' | t" (keydown.escape)="close.emit()">
+      <div class="box" role="dialog" aria-modal="true" [attr.aria-label]="'help.welcome' | t" (document:keydown.escape)="close.emit()">
         <h2>{{ 'help.welcome' | t }}</h2>
         <ol>
           <li><b>1</b><span>{{ 'help.welcome.1' | t }}</span></li>
@@ -19,7 +19,7 @@ import { hotkeyState } from '../ui/hotkey-state';
             <b>3</b><span>{{ 'help.welcome.3' | t }} <kbd>{{ priceKey() }}</kbd></span>
           </li>
         </ol>
-        <button type="button" class="go" (click)="close.emit()">{{ 'help.welcome.go' | t }}</button>
+        <button type="button" class="btn primary go" (click)="close.emit()">{{ 'help.welcome.go' | t }}</button>
       </div>
     </div>
   `,
@@ -33,6 +33,7 @@ import { hotkeyState } from '../ui/hotkey-state';
       background: rgba(0, 0, 0, 0.6);
     }
     .box {
+      position: relative;
       display: grid;
       gap: var(--space-lg);
       width: min(540px, 92vw);
@@ -61,9 +62,9 @@ import { hotkeyState } from '../ui/hotkey-state';
       justify-items: center;
       gap: 6px;
       padding: var(--space-md);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      background: var(--bg-2);
+      border: 1px solid var(--glass-line);
+      border-radius: 12px;
+      background: var(--glass);
       font-size: var(--fs-sm);
       color: var(--text-2);
       text-align: center;
@@ -81,19 +82,10 @@ import { hotkeyState } from '../ui/hotkey-state';
       color: var(--copper-2);
       font-size: var(--fs-xs);
     }
+    // Global .btn.primary look.
     .go {
       justify-self: end;
       padding: 8px 20px;
-      border: 1px solid var(--copper);
-      border-radius: 8px;
-      background: rgba(201, 138, 82, 0.15);
-      color: var(--copper-2);
-      font-size: var(--fs-md);
-      font-weight: 600;
-      cursor: pointer;
-      &:hover {
-        background: rgba(201, 138, 82, 0.28);
-      }
     }
   `,
 })
@@ -105,5 +97,5 @@ export class HelpWelcomeComponent {
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>('.go')?.focus());
   }
-  protected readonly priceKey = computed(() => hotkeyState(this.cfg.config(), 'priceCheck').keys || '—');
+  protected readonly priceKey = computed(() => hotkeyState(this.cfg.config(), 'priceLocked').keys || '—');
 }

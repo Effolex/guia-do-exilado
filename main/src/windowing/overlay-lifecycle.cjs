@@ -4,6 +4,7 @@ const compareWindow = require('./compare-window.cjs');
 const itemWindow = require('./item-window.cjs');
 const macroMenu = require('./macro-menu.cjs');
 const priceWindow = require('./price-window.cjs');
+const { destroyBackdrop } = require('./price-backdrop.cjs');
 const regexMenu = require('./regex-menu.cjs');
 const layoutWindow = require('./layout-window.cjs');
 // --- slot: gems ---
@@ -25,12 +26,16 @@ const noticeWindow = require('./notice-window.cjs');
 // --- slot: live ---
 const liveWindow = require('./live-window.cjs');
 
+// --- slot: castles ---
+const castlesWindow = require('./castles-window.cjs');
+
 // Closed after 3 min without the game (frees ~320 MB for people not playing).
 let overlayCoolTimer = null;
 
 let overlaysWarm = false;
 
 function trackGameForOverlays(inGame) {
+  if (shared.quitting) return;
   if (inGame) {
     if (overlayCoolTimer) clearTimeout(overlayCoolTimer);
     overlayCoolTimer = null;
@@ -67,11 +72,15 @@ function trackGameForOverlays(inGame) {
       // --- slot: live ---
       if (shared.liveWin && !liveWindow.isLiveOpen()) shared.liveWin.destroy();
 
+      // --- slot: castles ---
+      if (shared.castlesWin && !castlesWindow.isCastlesOpen()) shared.castlesWin.destroy();
+
       if (shared.itemWin && !itemWindow.isItemVisible()) shared.itemWin.destroy();
       if (shared.compareWin && !compareWindow.isCompareVisible() && !compareWindow.hasPendingCompare()) shared.compareWin.destroy();
       if (shared.priceWin && !priceWindow.isPriceVisible() && !priceWindow.hasPendingPrice()) {
         shared.priceWin.destroy();
         if (shared.priceTipWin) shared.priceTipWin.destroy();
+        destroyBackdrop();
       }
     }, 3 * 60 * 1000);
   }

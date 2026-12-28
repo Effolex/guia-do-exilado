@@ -57,21 +57,28 @@ export function parseQuick(input: string): { qty: number; text: string } {
 const key = (cat: string, name: string): string => `${cat}\n${name.toLowerCase()}`;
 
 // Other priced items of the same categories follow (known: false), so a reward missing from the list can still be found.
+// A reward is priced by name in any category: poe.ninja moves items between pages (Sagas went to Ritual, Alloys to Verisium).
 export function buildRows(defs: readonly RewardDef[], lines: readonly PriceLine[]): RewardRow[] {
   const priced = new Map<string, PriceLine>();
-  for (const l of lines) if (Number.isFinite(l.div) && l.div > 0) priced.set(key(l.cat, l.name), l);
+  const byName = new Map<string, PriceLine>();
+  for (const l of lines) {
+    if (!Number.isFinite(l.div) || l.div <= 0) continue;
+    priced.set(key(l.cat, l.name), l);
+    if (!byName.has(l.name.toLowerCase())) byName.set(l.name.toLowerCase(), l);
+  }
   const seen = new Set<string>();
   const rows: RewardRow[] = [];
   for (const d of defs) {
     const k = key(d.cat, d.name);
     if (seen.has(k)) continue;
     seen.add(k);
-    const p = priced.get(k);
+    const p = priced.get(k) ?? byName.get(d.name.toLowerCase());
     rows.push({ name: d.name, cat: d.cat, qty: [...d.qty], div: p ? p.div : null, image: p?.image ?? '', known: true });
   }
   const cats = new Set(defs.map((d) => d.cat));
+  const knownNames = new Set(defs.map((d) => d.name.toLowerCase()));
   for (const [k, p] of priced) {
-    if (seen.has(k) || !cats.has(p.cat)) continue;
+    if (seen.has(k) || !cats.has(p.cat) || knownNames.has(p.name.toLowerCase())) continue;
     seen.add(k);
     rows.push({ name: p.name, cat: p.cat, qty: [1], div: p.div, image: p.image, known: false });
   }
@@ -145,6 +152,15 @@ export function bestPick(totals: readonly PickTotal[]): string | null {
   let best: PickTotal | null = null;
   for (const t of totals) if (t.total !== null && (best === null || t.total > best.total!)) best = t;
   return best ? best.name : null;
+}
+
+// How much the best total is above the next one, in Divine; null with nothing to compare it to.
+export function leadOver(totals: readonly PickTotal[]): number | null {
+  const priced = totals.map((t) => t.total).filter((v): v is number => v !== null).sort((a, b) => b - a);
+  if (priced.length < 2) return null;
+  const lead = priced[0] - priced[1];
+  // 3 x 0.1 and 0.3 are a tie.
+  return lead < 1e-9 ? 0 : lead;
 }
 
 // `rates` = units of each currency per Divine; unknown rate = null (shown in Divine).

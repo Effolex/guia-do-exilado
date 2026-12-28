@@ -1,4 +1,10 @@
+import { TRADE_SEARCH_BASE } from '../../background/trade-site';
+import { tradeSearchUrl } from '../../background/trade-link';
+import { CANNON_BASE } from '../filters/item-classes';
 import type { Listing, NumFilter, PricePlan, RarityOption, StatFilter } from '../filters/interfaces';
+
+// "Cannot load or fire Ammunition"
+const CANNON_STAT = 'implicit.stat_3663551379';
 
 const STATUS: Record<Listing, string> = { securable: 'securable', available: 'available', online: 'online', any: 'any' };
 
@@ -16,6 +22,9 @@ export function impliedRarity(plan: PricePlan): RarityOption {
 // `simple`: without "special OR normal" groups (each counts as 2 filters); used after "Query is too complex".
 
 export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOption?: string, simple = false): unknown {
+  // "All present, some near the value" asks for each filter twice: with the origin groups on top the site always refuses it.
+  // The normal id also finds fractured and desecrated modifiers (checked on the site, 26/12/2026).
+  if (plan.countGroup?.soft) simple = true;
   // Unchecked filters stay in the search as disabled so the player can re-enable them on the site.
   const withDisabled = !simple;
   const filters: Record<string, { filters: Record<string, unknown> }> = {};
@@ -33,6 +42,7 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
     query['type'] = plan.baseType;
   } else if (plan.category) {
     set('type_filters', 'category', { option: plan.category });
+    if (plan.category === 'weapon.crossbow' && !plan.baseType?.includes(CANNON_BASE)) (query['stats'] as unknown[]).push({ type: 'not', filters: [{ id: CANNON_STAT, value: {}, disabled: false }] });
   }
   const range = (v: NumFilter, withMax = true): Record<string, number> => {
     const r: Record<string, number> = {};
@@ -51,7 +61,8 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   };
   setRange('type_filters', 'ilvl', f.ilvl);
   setRange('type_filters', 'quality', f.quality);
-  setRange('equipment_filters', 'rune_sockets', f.sockets);
+  // The total, as the item shows it: "rune_sockets" leaves out the ones filled for good.
+  setRange('equipment_filters', 'total_augment_sockets', f.sockets);
   if (f.reqLevel.enabled && f.reqLevel.max) set('req_filters', 'lvl', { max: f.reqLevel.max });
   setRange('misc_filters', 'gem_level', f.gemLevel);
   setRange('misc_filters', 'gem_sockets', f.gemSockets);
@@ -66,6 +77,8 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   if (twice && f.sanctified !== 'yes' && (f.twiceCorrupted === 'yes' || !plan.isWaystone)) set('misc_filters', 'twice_corrupted', { option: f.twiceCorrupted === 'yes' ? 'true' : 'false' });
   if (f.mirrored !== 'any') set('misc_filters', 'mirrored', { option: f.mirrored === 'yes' ? 'true' : 'false' });
   if (f.noFractured) set('misc_filters', 'fractured_item', { option: 'false' });
+  // Like EE2: searching unrevealed mods also asks for items that still have them.
+  if (plan.stats.some((s) => s.enabled && s.tradeId === 'pseudo.pseudo_number_of_unrevealed_mods')) set('misc_filters', 'veiled', { option: 'true' });
   if (f.sanctified === 'yes') set('misc_filters', 'sanctified', { option: 'true' });
   else if (f.sanctified === 'no' && f.corrupted !== 'yes') set('misc_filters', 'sanctified', { option: 'false' });
   const cur = f.currency || currencyOption;
@@ -74,7 +87,16 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
   set('trade_filters', 'collapse', { option: 'true' });
 
   const list = (query['stats'] as { filters: unknown[] }[])[0].filters;
-  for (const s of plan.stats) {
+  const inCount = new Set(plan.countGroup?.ids ?? []);
+  const softMin = plan.countGroup?.soft;
+  for (const member of plan.stats) {
+    let s = member;
+    if (s.kind === 'stat' && inCount.has(s.tradeId)) {
+      // A member of the "count" group: alone it is not required, unless the group also asks for it at a lower value.
+      const soft = softMin?.[s.tradeId];
+      if (soft === undefined) continue;
+      s = { ...s, enabled: true, min: soft, max: null };
+    }
     if (!s.enabled) {
       if (withDisabled && s.kind === 'stat' && s.tradeId && !s.hidden) {
         const v: Record<string, number | string> = {};
@@ -104,11 +126,21 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
     else if (s.kind === 'prop') set('equipment_filters', s.propKey!, value);
     else set('map_filters', s.propKey!, value);
   }
+  // Automatic search: "at least N of these" (every id of a filter goes in; an item carries only one of them).
+  if (plan.countGroup) {
+    const members = plan.stats.filter((s) => s.kind === 'stat' && inCount.has(s.tradeId));
+    const filters = members.flatMap((s) => {
+      const value: Record<string, number | string> = {};
+      if (s.min !== null) value['min'] = s.min;
+      if (s.max !== null) value['max'] = s.max;
+      return (simple ? [s.anyOrigin && s.alt ? s.alt : s.tradeId] : statIds(s)).map((id) => ({ id, value, disabled: false }));
+    });
+    if (members.length >= plan.countGroup.min) (query['stats'] as unknown[]).push({ type: 'count', value: { min: plan.countGroup.min }, filters });
+  }
   return { query, sort: { price: 'asc' } };
 }
 
 // Without a search id (the search failed) the site still opens the same search from the address.
 export function searchSiteUrl(league: string, id: string, body: unknown): string {
-  const base = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}`;
-  return id ? `${base}/${encodeURIComponent(id)}` : `${base}?q=${encodeURIComponent(JSON.stringify(body))}`;
+  return id ? `${TRADE_SEARCH_BASE}${encodeURIComponent(league)}/${encodeURIComponent(id)}` : tradeSearchUrl(league, body);
 }

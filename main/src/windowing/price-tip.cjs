@@ -2,11 +2,17 @@
 const { BrowserWindow, screen, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
-const { priceZoom, applyZoom } = require('./zoom.cjs');
+const { priceZoom, applyZoom, kindZoom } = require('./zoom.cjs');
 const overlays = require('./overlays.cjs');
 const priceWindow = require('./price-window.cjs');
 
-const priceTip = { rowTop: 0, height: 200, hideTimer: null, shown: false };
+// anchor: the window the tooltip sits beside (the price check, the live search card or the trade requests card).
+const priceTip = { rowTop: 0, height: 200, hideTimer: null, shown: false, item: null, anchor: 'price' };
+
+function anchorWin() {
+  if (priceTip.anchor === 'treq') return shared.treqWin;
+  return priceTip.anchor === 'live' ? shared.liveWin : shared.priceWin;
+}
 
 function priceTipWidth() {
   return Math.round(380 * priceZoom());
@@ -33,11 +39,16 @@ function createPriceTipWindow() {
   shared.priceTipWin.loadURL(overlays.overlayUrl('price-tip', 'price'));
   shared.priceTipWin.webContents.on('did-finish-load', () => applyZoom(shared.priceTipWin));
   shared.priceTipWin.on('closed', () => (shared.priceTipWin = null));
+  // The first hover opens this window: its item was sent before the page could hear it.
+  void overlays.whenOverlayReady(shared.priceTipWin, 'app-price-tip').then((ok) => {
+    if (ok && priceTip.shown) overlays.send(shared.priceTipWin, 'price:tip', priceTip.item);
+  });
 }
 
 function placePriceTip() {
-  if (!shared.priceTipWin || shared.priceTipWin.isDestroyed() || !shared.priceWin || shared.priceWin.isDestroyed()) return;
-  const b = shared.priceWin.getBounds();
+  const anchor = anchorWin();
+  if (!shared.priceTipWin || shared.priceTipWin.isDestroyed() || !anchor || anchor.isDestroyed()) return;
+  const b = anchor.getBounds();
   const { bounds } = screen.getDisplayNearestPoint({ x: b.x + Math.round(b.width / 2), y: b.y + 10 });
   const w = priceTipWidth();
   const h = Math.min(Math.round(priceTip.height * priceZoom()), bounds.height - 12);
@@ -55,24 +66,40 @@ function hidePriceTip() {
   if (shared.priceTipWin && !shared.priceTipWin.isDestroyed() && shared.priceTipWin.isVisible()) shared.priceTipWin.hide();
 }
 
+// null item = mouse left the row. rowTop is in the anchor page's pixels.
+function showTip(anchor, item, rowTop, zoom) {
+  if (!item || typeof item !== 'object') {
+    if (priceTip.anchor !== anchor) return;
+    if (priceTip.hideTimer) clearTimeout(priceTip.hideTimer);
+    priceTip.hideTimer = setTimeout(hidePriceTip, 80);
+    return;
+  }
+  if (!shared.priceTipWin) createPriceTipWindow();
+  if (priceTip.hideTimer) clearTimeout(priceTip.hideTimer);
+  priceTip.hideTimer = null;
+  priceTip.anchor = anchor;
+  priceTip.item = item;
+  priceTip.rowTop = Math.max(0, Number(rowTop) || 0) * zoom;
+  overlays.send(shared.priceTipWin, 'price:tip', item);
+  placePriceTip();
+  if (!priceTip.shown) {
+    priceTip.shown = true;
+    shared.priceTipWin.showInactive();
+  }
+}
+
 function registerPriceTipIpc() {
-  // null = mouse left the row.
   ipcMain.on('price:tip', (_e, item, rowTop) => {
     if (!shared.priceTipWin || shared.priceTipWin.isDestroyed() || !priceWindow.isPriceVisible()) return;
-    if (!item || typeof item !== 'object') {
-      if (priceTip.hideTimer) clearTimeout(priceTip.hideTimer);
-      priceTip.hideTimer = setTimeout(hidePriceTip, 80);
-      return;
-    }
-    if (priceTip.hideTimer) clearTimeout(priceTip.hideTimer);
-    priceTip.hideTimer = null;
-    priceTip.rowTop = Math.max(0, Number(rowTop) || 0) * priceZoom();
-    overlays.send(shared.priceTipWin, 'price:tip', item);
-    placePriceTip();
-    if (!priceTip.shown) {
-      priceTip.shown = true;
-      shared.priceTipWin.showInactive();
-    }
+    showTip('price', item, rowTop, priceZoom());
+  });
+  ipcMain.on('live:tip', (_e, item, rowTop) => {
+    if (!shared.liveWin || shared.liveWin.isDestroyed() || !shared.liveWin.isVisible()) return;
+    showTip('live', item, rowTop, kindZoom('live'));
+  });
+  ipcMain.on('treq:tip', (e, item, rowTop) => {
+    if (!shared.treqWin || shared.treqWin.isDestroyed() || e.sender !== shared.treqWin.webContents || !shared.treqWin.isVisible()) return;
+    showTip('treq', item, rowTop, kindZoom('treq'));
   });
   ipcMain.on('price:tip-size', (_e, height) => {
     priceTip.height = Math.max(60, Math.min(1400, Math.round(Number(height) || 200)));
@@ -80,4 +107,12 @@ function registerPriceTipIpc() {
   });
 }
 
-Object.assign(exports, { createPriceTipWindow, hidePriceTip, registerPriceTipIpc });
+function hideLiveTip() {
+  if (priceTip.anchor === 'live') hidePriceTip();
+}
+
+function hideTreqTip() {
+  if (priceTip.anchor === 'treq') hidePriceTip();
+}
+
+Object.assign(exports, { createPriceTipWindow, hidePriceTip, hideLiveTip, hideTreqTip, registerPriceTipIpc });

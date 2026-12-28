@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
 import { CURRENCY_OPTIONS, LISTED_OPTIONS, type Listing } from '../filters/interfaces';
 import { PriceCheckState } from '../price-check.state';
+import { PriceService } from '../trade/price.service';
 
 @Component({
   selector: 'app-result-options',
@@ -12,6 +13,7 @@ import { PriceCheckState } from '../price-check.state';
 })
 export class ResultOptionsComponent {
   protected state = inject(PriceCheckState);
+  protected svc = inject(PriceService);
 
   protected readonly listings: Listing[] = ['securable', 'available', 'online', 'any'];
   protected readonly listedOptions = LISTED_OPTIONS;

@@ -35,4 +35,12 @@
       </div>
     }
   </div>
+  <div class="own">
+    <button class="own-b" [class.on]="svc.hideMine()" [attr.aria-pressed]="svc.hideMine()" (click)="state.toggleHideMine()" [title]="'price.hideMineHint' | t">
+      <i></i>{{ 'price.hideMine' | t }}@if (svc.hiddenMine(); as n) { ({{ n }})}
+    </button>
+    @if (svc.hideMine() && !svc.knowsAccount()) {
+      <span class="own-n">{{ 'price.hideMineNoAccount' | t }}</span>
+    }
+  </div>
 }

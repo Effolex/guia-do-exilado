@@ -28,6 +28,10 @@ export interface ListingRow {
   whisper: string;
   // Instant buyout listings only; short-lived.
   hideoutToken: string;
+  // When it was listed (ms); 0 = unknown.
+  indexedAt: number;
+  // The listing's numbers under the item's filter keys, to compare it with the item (see listing-values.ts).
+  values?: Record<string, number>;
 }
 
 export interface BulkRow {

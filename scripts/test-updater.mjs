@@ -108,6 +108,22 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   same((await up.check()).state, 'available', 'depois de um erro, confere de novo normalmente');
 }
 {
+  // Regression: up to date and then offline, the footer offered the version already installed.
+  process.env.GDE_FAKE_VERSION = '0.8.4';
+  const up = new Updater(() => undefined);
+  reply = { body: { tag_name: 'v0.8.4', html_url: 'x', assets: [] } };
+  await up.check();
+  reply = new Error('offline');
+  const st = await up.check();
+  same([st.state, st.latest], ['error', undefined], 'em dia e depois sem internet: não oferece a versão que já tem');
+  process.env.GDE_FAKE_VERSION = '0.8.3';
+  const old = new Updater(() => undefined);
+  reply = { body: { tag_name: 'v0.8.4', html_url: 'x', assets: [] } };
+  await old.check();
+  reply = new Error('offline');
+  same((await old.check()).latest, '0.8.4', 'com versão nova e depois sem internet: continua oferecendo');
+}
+{
   process.env.GDE_FAKE_VERSION = '0.8.3';
   const up = new Updater(() => undefined);
   up.busy = true;
@@ -149,6 +165,18 @@ for (const tag of ['', null, undefined, 'latest', 'nightly', 'abc.def.ghi', 'v',
   fetched = [];
   await devUp.install();
   same([devUp.status.state, fetched.length], ['error', 0], 'modo dev: instalar só avisa');
+
+  // A cached release that is not newer never gets downloaded (install is reachable without a fresh "available").
+  for (const tag of ['0.8.3', '0.8.0', 'nightly']) {
+    const old = new Updater(() => undefined);
+    old.kind = 'portable';
+    old.portableFile = path.join(os.tmpdir(), 'gde-fake-portable.exe');
+    old.release = { tag_name: tag, assets: [{ name: 'Guia-portatil.exe', browser_download_url: 'https://github.com/x/Guia-portatil.exe', size: 1, digest: 'sha256:00' }] };
+    fetched = [];
+    await old.install();
+    same(fetched.length, 0, `release ${tag} não é mais nova: não baixa`);
+    ok(old.status.state !== 'downloading' && old.status.state !== 'installing', `release ${tag}: não instala`);
+  }
 }
 
 done();

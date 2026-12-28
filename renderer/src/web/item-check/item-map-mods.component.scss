@@ -1,9 +1,9 @@
+// Sized for the price check's scale, like the Waystone card it opens from.
 .hint {
   margin: 0;
-  padding: 6px 14px;
-  font-size: 17.5px;
-  color: #b3a593;
-  font-style: italic;
+  padding-top: 4px;
+  color: #a99c8a;
+  font-size: 14px;
 }
 
 .rank-0 {
@@ -14,23 +14,10 @@
   --mc: var(--r1);
 }
 
-.rank-2 {
-  --mc: var(--r2);
-}
-
-.rank-3 {
-  --mc: var(--r3);
-}
-
-.rank-4 {
-  --mc: var(--r4);
-}
-
 .map-mods {
   display: flex;
   flex-direction: column;
-  padding-bottom: 3px;
-  border-top: 1px solid #2f261e;
+  padding-top: 5px;
 }
 
 .map-mods .mm {
@@ -38,9 +25,9 @@
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 4px 18px;
+  padding: 3px 0;
   font-family: var(--font-body);
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 600;
   text-align: left;
   background: transparent;
@@ -54,8 +41,8 @@
 }
 
 .map-mods .mm .dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   flex: none;
@@ -66,17 +53,19 @@
   min-width: 0;
 }
 
-.map-mods .mm .mm-val {
-  font-variant-numeric: tabular-nums;
-}
-
 .map-mods .mm.unknown {
   cursor: default;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 500;
   color: #b3a593;
 }
 
 .map-mods .mm-label::first-letter {
   text-transform: uppercase;
+}
+
+.map-mods .stars {
+  margin-right: 5px;
+  color: #e9b765;
+  font-size: 14px;
 }

@@ -1,11 +1,14 @@
 'use strict';
-const { BrowserWindow, app, shell } = require('electron');
+const { BrowserWindow, app } = require('electron');
+const { openExternalHttps } = require('../app/security.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
+const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
 const { appZoom } = require('./zoom.cjs');
 const gameFocus = require('../shortcuts/game-focus.cjs');
 const overlays = require('./overlays.cjs');
+const { reloadOnCrash } = require('./crash-reload.cjs');
 const splashWindow = require('./splash-window.cjs');
 
 function showMainOverGame() {
@@ -40,6 +43,20 @@ function hideMain() {
 
 let overGameAt = 0;
 
+// Height of the app's top bar in CSS px (shell.component.scss .toprow); the window buttons match it at any interface scale.
+const TOPBAR_PX = 52;
+const titleBarHeight = () => Math.round(TOPBAR_PX * appZoom());
+
+function syncTitleBar() {
+  const win = shared.mainWin;
+  if (!win || win.isDestroyed()) return;
+  try {
+    win.setTitleBarOverlay({ height: titleBarHeight() });
+  } catch (err) {
+    dlog('janela: botões da barra não ajustaram', { msg: String(err?.message || err).slice(0, 120) });
+  }
+}
+
 function createMainWindow() {
   shared.mainWin = new BrowserWindow({
     width: 1320,
@@ -50,7 +67,7 @@ function createMainWindow() {
     backgroundColor: '#181613',
     title: 'Guia do Exilado',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#c9a27a', height: 40 },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#c9a27a', height: titleBarHeight() },
     webPreferences: {
       preload: PRELOAD,
       contextIsolation: true,
@@ -63,6 +80,7 @@ function createMainWindow() {
   // Old zoom stored in the profile: the main window stays at 100%.
   shared.mainWin.webContents.on('did-finish-load', () => {
     shared.mainWin?.webContents.setZoomFactor(appZoom());
+    syncTitleBar();
     splashWindow.finishSplash();
   });
   shared.mainWin.once('ready-to-show', () => {
@@ -77,6 +95,7 @@ function createMainWindow() {
     if (e.isMainFrame && !e.isSameDocument) dropKeyCapture();
   });
   shared.mainWin.webContents.on('render-process-gone', dropKeyCapture);
+  reloadOnCrash(shared.mainWin, 'principal', () => overlays.rendererUrl('campanha'));
   shared.mainWin.webContents.on('before-input-event', (ev, input) => {
     if (input.key !== 'Escape' || input.type !== 'keyDown' || !shared.overGame) return;
     if (shared.escHeld || shared.keyCapture || input.isAutoRepeat || Date.now() - overGameAt < 400) return;
@@ -111,9 +130,9 @@ function createMainWindow() {
     app.quit();
   });
   shared.mainWin.webContents.setWindowOpenHandler(({ url }) => {
-    if (typeof url === 'string' && /^https:\/\//.test(url)) shell.openExternal(url);
+    openExternalHttps(url);
     return { action: 'deny' };
   });
 }
 
-Object.assign(exports, { showMainOverGame, showMain, hideMain, createMainWindow });
+Object.assign(exports, { showMainOverGame, showMain, hideMain, createMainWindow, syncTitleBar });

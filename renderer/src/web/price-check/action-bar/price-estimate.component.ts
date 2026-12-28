@@ -1,38 +1,49 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
+import { suggestPrice } from '../filters/auto-price';
 import { PriceCheckState } from '../price-check.state';
 import { PriceService } from '../trade/price.service';
 
 @Component({
   selector: 'app-price-estimate',
-  imports: [TPipe],
+  imports: [TPipe, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './price-estimate.component.html',
   styleUrl: './price-estimate.component.scss',
 })
 export class PriceEstimateComponent {
-  private state = inject(PriceCheckState);
+  protected state = inject(PriceCheckState);
   protected svc = inject(PriceService);
 
-  // Computed only from listings the site already returned; no item data goes to third parties.
-  private readonly rare = computed(() => {
+  // Computed only from listings the site already returned and poe.ninja; no item data goes to third parties.
+  protected readonly shown = computed(() => {
     const p = this.state.plan();
-    return !!p && p.mode === 'search' && p.rarity === 'Rare' && !p.unique;
+    return !!p && (p.mode === 'search' || p.mode === 'bulk');
   });
-  // The box shows "loading" while the first search runs, so the window does not grow when the price arrives.
-  protected readonly loading = computed(() => this.rare() && this.svc.busy() && !this.svc.listings().length);
+  private readonly bulkMode = computed(() => this.state.plan()?.mode === 'bulk');
+  // The box shows "loading" while the modifiers are picked and the first search runs, so the window does not grow when the price arrives.
+  protected readonly loading = computed(() => this.shown() && (this.state.autoBusy() || (this.svc.busy() && !this.svc.listings().length && !this.svc.bulk().length)));
+  // Exchange items (currency, runes, essences...): poe.ninja's price next to the offers.
+  protected readonly ninjaRef = computed(() => (this.bulkMode() ? (this.svc.reference()?.div ?? null) : this.state.uniqueRef()));
 
   protected readonly estimate = computed(() => {
-    if (!this.rare()) return null;
-    const divs = this.svc
-      .listings()
-      .slice(0, 10)
-      .map((r) => r.div)
-      .filter((d): d is number => d !== null)
-      .sort((a, b) => a - b);
-    if (divs.length < 2) return null;
-    const mid = divs[Math.floor(divs.length / 2)];
-    const total = this.svc.total();
-    return { low: divs[0], mid, high: divs[divs.length - 1], n: divs.length, level: total >= 20 && divs.length >= 8 ? 'high' : total >= 5 ? 'mid' : 'low' };
+    if (!this.shown() || this.state.autoBusy()) return null;
+    // The exchange has one price per unit and nothing to compare: the cheapest offer that is not bait.
+    const s = this.bulkMode() ? suggestPrice(this.svc.bulk()) : suggestPrice(this.svc.listings(), this.state.compare(), { variant: this.state.variant() });
+    if (!s) return null;
+    const total = this.bulkMode() ? this.svc.bulk().length : this.svc.total();
+    const close = s.basis === 'similar' ? s.near : s.basis === 'price' ? s.n : 0;
+    // poe.ninja is shown next to it but never changes the price or the confidence: its average of a unique is often far off.
+    return { ...s, unique: !!this.state.plan()?.unique, level: total >= 20 && close >= 5 ? 'high' : total >= 5 && close >= 2 ? 'mid' : 'few' };
   });
+
+  protected readonly amounts = computed(() => {
+    const est = this.estimate();
+    return est ? this.svc.amounts(est.price).map((a) => ({ ...a, text: this.svc.currencyText(a.id) })) : [];
+  });
+
+  // Unique without listings on the market: only the poe.ninja reference.
+  protected readonly refOnly = computed(() => this.shown() && !this.state.autoBusy() && !this.svc.busy() && this.svc.searched() && !this.estimate() && this.ninjaRef() !== null);
+  protected readonly canResearch = computed(() => this.shown() && this.state.compare().length > 0);
 }

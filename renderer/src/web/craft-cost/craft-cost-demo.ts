@@ -1,0 +1,34 @@
+// Sample for the browser only (#/stash-prices?demo=1&craft=open).
+import { iconKey } from '../background/icons.service';
+import type { CraftCostView } from '../background/models';
+
+export function demoCraftView(phase: string): CraftCostView {
+  const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, bought: 0, paid: 0, now, spent: now === null ? null : had - now, wait: false });
+  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '' };
+  if (phase === 'idle') return base;
+  const open = phase === 'open' || phase === 'mini' || ['nostash', 'undone', 'pay', 'buy', 'finishing'].includes(phase);
+  const done = phase === 'done';
+  return {
+    ...base,
+    note: phase === 'undone' ? 'Desfeito: Orb of Transmutation: sobraram 118' : '',
+    phase: open ? 'open' : done ? 'done' : 'end',
+    before: { name: 'Sapphire Ring', rarity: 'normal' },
+    after: open ? null : { name: 'Dread Turn', rarity: 'rare' },
+    mini: phase === 'mini',
+    noStash: phase === 'nostash',
+    finishing: phase === 'finishing',
+    rows: [
+      row('transmute', 'Orb of Transmutation', 120, open ? null : 119),
+      row('greater-regal-orb', 'Greater Regal Orb', 6, open ? null : 5),
+      row('exalted', 'Exalted Orb', 340, phase === 'open' || phase === 'mini' ? 325 : open ? null : 311),
+      { ...row('omen', 'Omen of Sinistral Exaltation', phase === 'pay' ? 4 : 1, done ? 0 : null), bought: phase === 'pay' ? 3 : 0, wait: !open && !done },
+    ],
+    pending: open ? 4 : done ? 0 : 1,
+    total: open ? [{ n: phase === 'open' || phase === 'mini' ? '15' : '0', unit: 'ex' }] : [{ n: '1,4', unit: 'div' }, { n: '56', unit: 'c' }],
+    undo: 'Exalted Orb: sobraram 325',
+    buying: phase === 'buy',
+    paying: phase === 'pay' ? ['transmute', 'greater-regal-orb', 'exalted'] : [],
+    purchase: phase === 'pay' ? { id: 'omen', n: 3 } : null,
+    other: phase === 'other' ? 'Gale Knuckle' : '',
+  };
+}
