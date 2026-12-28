@@ -268,6 +268,12 @@ export class PriceService {
       .map((x) => ({ id: x.id, n: this.num(x.v), short: x.id === 'divine' ? 'div' : x.id === 'exalted' ? 'ex' : 'c' }));
   }
 
+  // The same total ready to draw; nothing counted is "0 ex".
+  totalIn(div: number): { n: string; unit: 'div' | 'ex' | 'c' }[] {
+    const list = div > 0 ? this.amounts(div) : [];
+    return list.length ? list.map((a) => ({ n: a.n, unit: a.short })) : [{ n: this.num(div), unit: div > 0 ? 'div' : 'ex' }];
+  }
+
   parts(div: number | null | undefined): { n: string; id: string; text: string } {
     const core = this.core();
     const perDiv = this.rates[core];

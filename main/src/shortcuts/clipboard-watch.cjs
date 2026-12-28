@@ -221,7 +221,7 @@ function stopClipboardWatch() {
 }
 
 function startClipboardWatch() {
-  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || currencyCount.isOn() || anyItemRouteOn();
+  const enabled = shared.config?.itemInfo?.enabled !== false || shared.config?.price?.enabled !== false || shared.config?.pob?.enabled === true || currencyCount.isOn() || shared.config?.stash?.enabled !== false || anyItemRouteOn();
   if (enabled && !clipTimer) {
     // Not read at start (GGG policy); the Windows sequence number is enough to ignore older copies.
     lastClip = '';

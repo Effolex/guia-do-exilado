@@ -1,0 +1,232 @@
+// Usage: npm run test:craft-cost
+// Cost of a craft in the F7 overlay: the key as a toggle, which copies count, start and end by the item, and the history.
+import { createRequire } from 'node:module';
+import { collector, installTsHarness, provide, requireMain, signal } from './fixtures/test-harness.mjs';
+
+const { ok, same, done } = collector('gasto de craft');
+const stack = (name, n) => `Item Class: Stackable Currency\r\nRarity: Currency\r\n${name}\r\n--------\r\nStack Size: ${n}/20\r\n`;
+const item = (rarity, names, mods = [], { cls = 'Rings', level = 82 } = {}) => `Item Class: ${cls}\r\nRarity: ${rarity}\r\n${names.join('\r\n')}\r\n--------\r\nItem Level: ${level}\r\n${mods.length ? '--------\r\n' + mods.join('\r\n') + '\r\n' : ''}`;
+const RING = item('Normal', ['Sapphire Ring']);
+const MAGIC = item('Magic', ["Beryl Sapphire Ring of the Fox"], ['+20 to maximum Life']);
+const RARE = item('Rare', ['Dread Turn', 'Sapphire Ring'], ['+90 to maximum Life', '+30% to Fire Resistance']);
+
+const settle = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r));
+};
+
+// ---------- F7 shows and hides; which copies go to the craft ----------
+{
+  const require = createRequire(import.meta.url);
+  const shared = require('../main/src/app/shared.cjs');
+  const clip = { seq: 1, text: '' };
+  const st = { c: false, focused: true, ready: true };
+  const sent = [];
+  const calls = [];
+  const ipc = {};
+  class BrowserWindow {
+    webContents = { on() {}, getZoomFactor: () => 1 };
+    __ready = false;
+    shown = false;
+    setAlwaysOnTop() {}
+    setIgnoreMouseEvents() {}
+    loadURL() {}
+    on() {}
+    isDestroyed = () => false;
+    setBounds() {}
+    getBounds = () => ({ x: 0, y: 0, width: 1, height: 1 });
+    showInactive() {
+      this.shown = true;
+    }
+    hide() {
+      this.shown = false;
+    }
+  }
+  const watch = requireMain('shortcuts/clipboard-watch.cjs', {
+    electron: { BrowserWindow, clipboard: { readText: async () => clip.text }, ipcMain: { on: (ch, fn) => (ipc[ch] = fn) }, screen: { getDisplayNearestPoint: () => ({ bounds: { width: 1920, height: 1080 }, scaleFactor: 1 }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) } },
+    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs', 'shortcuts/craft-cost.cjs', 'windowing/stash-window.cjs'],
+    stubs: {
+      'app/constants.cjs': { PRELOAD: '' },
+      'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : vk === 0x11), COPY_WAIT_MS: 1000, gameClientRect: () => null },
+      'windowing/overlays.cjs': { send: (_w, ch, v) => sent.push([ch, v]), whenOverlayReady: async (w) => (await new Promise((r) => setImmediate(r)), (w.__ready = st.ready)) },
+      'windowing/price-window.cjs': { priceRequestAge: () => -1, hasPendingPrice: () => false, takePendingPrice: () => null },
+      'windowing/compare-window.cjs': { compareRequestAge: () => -1, hasPendingCompare: () => false, takePendingCompare: () => null },
+    },
+    calls,
+  });
+  const currency = require('../main/src/shortcuts/currency-count.cjs');
+  const craft = require('../main/src/shortcuts/craft-cost.cjs');
+  const stash = require('../main/src/windowing/stash-window.cjs');
+  currency.registerCurrencyIpc();
+  craft.registerCraftIpc();
+  shared.config = { itemInfo: { enabled: true } };
+  shared.hotkeysActive = true;
+  const press = async () => (stash.toggleStash(), await settle(), stash.isStashOpen());
+  same([await press(), await press(), await press()], [true, false, true], 'F7 liga, desliga e liga');
+  stash.hideStash();
+  shared.stashWin.__ready = false;
+  stash.toggleStash();
+  stash.toggleStash();
+  await settle();
+  same(stash.isStashOpen(), false, 'F7 de novo enquanto carrega: não abre depois');
+  st.focused = false;
+  same(await press(), false, 'fora do jogo não abre');
+  st.focused = true;
+  same(await press(), true, 'e a próxima vez abre normalmente');
+  stash.hideStash();
+  st.ready = false;
+  shared.stashWin.__ready = false;
+  same(await press(), false, 'página não carregou');
+  st.ready = true;
+  same(await press(), true, 'a tecla volta a abrir depois da falha');
+
+  const copy = async (text) => {
+    clip.text = text;
+    clip.seq++;
+    sent.length = calls.length = 0;
+    await watch.clipboardTick();
+    return [sent.find(([ch]) => /:item$/.test(ch))?.[0] ?? '', calls.some(([, fn]) => fn === 'showItem')];
+  };
+  same(await copy(RING), ['', true], 'sem a janela principal pronta: tudo como antes');
+  ipc['craft:state']({}, { phase: 'idle' });
+  same(await copy(stack('Exalted Orb', 5)), ['', true], 'pilha sem craft começado: abre a janela do item');
+  same(await copy(RING), ['craft:item', false], 'item com o F7 aberto: vai para o craft');
+  ipc['craft:state']({}, { phase: 'open' });
+  currency.toggle();
+  same(await copy(stack('Exalted Orb', 5)), ['craft:item', false], 'pilha durante o craft: não soma também no mapa');
+  same(sent.find(([ch]) => ch === 'craft:item')[1].stack, true, 'diz que é uma pilha');
+  st.c = true;
+  same([await copy(RING), await copy(RING)], [['craft:item', false], ['', false]], 'Ctrl+C segurado conta uma vez');
+  st.c = false;
+  currency.watchKey();
+  ipc['craft:state']({}, { phase: 'done' });
+  same(await copy(stack('Exalted Orb', 6)), ['currency:item', false], 'craft terminado: a pilha volta para o mapa');
+  ipc['craft:state']({}, { phase: 'open' });
+  stash.hideStash();
+  same(await copy(stack('Exalted Orb', 7)), ['currency:item', false], 'F7 fechado: a pilha vai para o mapa');
+  same(await copy(RING), ['', true], 'F7 fechado: o item abre a janela dele');
+  watch.stopClipboardWatch();
+  shared.hotkeysActive = false;
+}
+
+// ---------- The craft ----------
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+globalThis.fetch = async () => ({ ok: false, status: 404 });
+const on = {};
+const values = { divine: 1, exalted: 1 / 400, chaos: 1 / 40, regal: 1 / 100 };
+const names = { divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', regal: 'Regal Orb', mystery: 'Mystery Orb' };
+const bridge = {
+  craft: { onItem: (cb) => (on.item = cb), onCommand: (cb) => (on.cmd = cb), sendState() {} },
+  price: {
+    leagues: async () => ({ ok: true, data: { list: [{ id: 'L', text: 'L' }], suggested: 'L' } }),
+    data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }] } }),
+    authStatus: async () => ({ ok: true, data: { loggedIn: false } }),
+    ninja: async () => ({ ok: true, data: { rates: { exalted: 400, chaos: 40 }, primary: 'divine', lines: Object.fromEntries(Object.entries(values).map(([id, value]) => [id, { value, name: names[id] }])) } }),
+  },
+};
+class I18n {}
+installTsHarness({ virtual: { '../i18n/i18n': { I18n, TPipe: class {} }, '../../i18n/i18n': { I18n, TPipe: class {} }, './bridge': { bridge }, '../background/bridge': { bridge }, '../../background/bridge': { bridge }, rxjs: { Subject: class {} } } });
+const web = '../renderer/src/web/';
+const { ConfigService } = await import(web + 'background/config.service.ts');
+const { DataService } = await import(web + 'background/data.service.ts');
+const { ItemLangService } = await import(web + 'item-check/item-lang.service.ts');
+const { PriceDataService } = await import(web + 'price-check/trade/price-data.service.ts');
+const { PriceService } = await import(web + 'price-check/trade/price.service.ts');
+const { CraftCostService } = await import(web + 'craft-cost/craft-cost.service.ts');
+const { itemBlocks, itemHead, readCraft, readHistory, sameItem } = await import(web + 'craft-cost/craft-cost.ts');
+
+provide(ConfigService, { config: signal({ price: { league: '', accountName: '', coreCurrency: 'exalted' } }), patch() {} });
+provide(DataService, { gameName: (n) => n });
+provide(I18n, { t: (k) => k, lang: () => 'pt-BR' });
+provide(ItemLangService, { isPt: () => false, translate: (t) => t });
+provide(PriceDataService, new PriceDataService());
+provide(PriceService, new PriceService());
+const cost = new CraftCostService();
+const take = async (text, isStack = true) => {
+  on.item({ text, stack: isStack });
+  await settle();
+};
+const orb = (id, n) => take(stack(names[id], n));
+const total = () => cost.view().total.map((a) => a.n + ' ' + a.unit).join(' = ');
+const rows = () => cost.view().rows.map((r) => [r.id, r.had, r.now, r.spent]);
+
+same(cost.view().phase, 'idle', 'nada começado');
+await take(RING, false);
+same([cost.view().phase, cost.view().before], ['open', { name: 'Sapphire Ring', rarity: 'normal' }], 'Ctrl+C no item começa o craft');
+await take(RING, false);
+same([cost.view().phase, cost.view().note], ['open', 'craftcost.unchanged'], 'o mesmo item sem mudança não finaliza');
+await orb('exalted', 300);
+await orb('regal', 5);
+await orb('chaos', 20);
+await orb('chaos', 20);
+same([rows(), cost.view().note], [[['exalted', 300, null, null], ['regal', 5, null, null], ['chaos', 20, null, null]], 'craftcost.did.equal'], 'pilhas gravadas; copiar duas vezes sem gastar não conta como lida');
+on.cmd({ type: 'buy' });
+await orb('regal', 3);
+same([rows()[1], cost.view().buying], [['regal', 8, null, null], false], 'compra no meio soma no que havia, uma pilha por clique');
+await take(item('Rare', ['Gale Knuckle', 'Ruby Ring']), false);
+same([cost.view().phase, cost.view().other], ['open', 'Gale Knuckle'], 'outro item: pergunta em vez de finalizar');
+await take(RARE, false);
+same([cost.view().phase, cost.view().after, cost.view().pending, cost.view().other], ['end', { name: 'Dread Turn', rarity: 'rare' }, 3, ''], 'o mesmo item craftado finaliza, com outro nome e raridade');
+await orb('divine', 2);
+same([rows().length, cost.view().note], [3, 'craftcost.did.late'], 'currency que não foi gravada antes: avisa e não entra');
+await orb('exalted', 100);
+await orb('regal', 7);
+same([cost.view().phase, cost.history().length], ['end', 0], 'falta uma pilha: ainda não salva');
+on.cmd({ type: 'empty', id: 'chaos' });
+same([cost.view().phase, rows()], ['done', [['exalted', 300, 100, 200], ['regal', 8, 7, 1], ['chaos', 20, 0, 20]]], 'Acabou fecha a última e o craft termina sozinho');
+same(total(), '1,01 div = 40,4 c', 'total: 0,5 + 0,01 + 0,5 divine');
+const saved = cost.history()[0];
+same([saved.rows.map((r) => [r.text, r.n]), itemHead(saved.before).name, itemHead(saved.after).name], [[['Exalted Orb', 200], ['Regal Orb', 1], ['Chaos Orb', 20]], 'Sapphire Ring', 'Dread Turn'], 'histórico: gasto, item inicial e item final');
+on.cmd({ type: 'undo' });
+same([cost.view().phase, cost.history().length], ['end', 0], 'desfazer reabre o craft e tira do histórico');
+await orb('chaos', 20);
+same([cost.view().phase, cost.history()[0].rows.length], ['done', 2], 'currency que sobrou inteira não aparece no gasto');
+cost.patch(saved.id, { base: 2, sold: 5 });
+same([cost.history()[0].base, cost.history()[0].sold], [2, 5], 'preço do item base e de venda');
+
+// Stacks copied before the item at the end, and prices.
+await new Promise((r) => setTimeout(r, 2));
+await take(MAGIC, false);
+same(cost.view().phase, 'open', 'outro Ctrl+C em item depois de terminar começa um craft novo');
+await orb('exalted', 10);
+await orb('mystery', 4);
+await orb('exalted', 6);
+await orb('mystery', 1);
+same(cost.view().phase, 'open', 'pilhas copiadas antes do item: espera o item');
+await take(RARE, false);
+same([cost.view().phase, total(), cost.view().note, cost.history().length], ['done', '4 ex', 'haul.unpriced', 2], 'e termina com ele; sem preço avisa e fica fora do total');
+
+// The item is not recognised: the player decides.
+await take(RING, false);
+await orb('exalted', 10);
+await take(item('Rare', ['X', 'Sapphire Ring'], [], { level: 10 }), false);
+same(cost.view().other, 'X', 'nível do item diferente: pergunta');
+on.cmd({ type: 'same' });
+same([cost.view().phase, cost.view().after.name], ['end', 'X'], 'É o mesmo');
+await orb('exalted', 15);
+same([cost.view().note, rows()[0][3]], ['craftcost.did.more', 0], 'mais do que havia: avisa, e o gasto não fica negativo');
+on.cmd({ type: 'undo' });
+on.cmd({ type: 'discard' });
+same([cost.view().phase, cost.history().length], ['idle', 2], 'descartar não salva');
+on.item({ text: stack('Exalted Orb', 9), stack: true });
+await take(RING, false);
+same(rows(), [], 'cópia de antes do craft não entra no craft novo');
+await take(RARE, false);
+same([cost.view().phase, cost.view().note, cost.history().length], ['end', 'craftcost.noStacks', 2], 'sem nenhuma currency gravada: não salva um craft vazio');
+
+// ---------- Recognising the item ----------
+ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');
+ok(!sameItem(RING, item('Rare', ['Dread Turn', 'Sapphire Ring'], [], { cls: 'Amulets' })), 'classe diferente');
+ok(!sameItem(RING, item('Magic', ['Beryl Ruby Ring'])), 'base diferente no nome do mágico');
+ok(sameItem(item('Normal', ['Superior Sapphire Ring']), RARE), 'qualidade no nome não atrapalha');
+const pt = (r, n) => `Classe do Item: Anéis\nRaridade: ${r}\n${n}\n--------\nNível do Item: 82\n`;
+ok(sameItem(pt('Normal', 'Anel de Safira'), pt('Raro', 'Volta Sombria\nAnel de Safira')) && itemHead(pt('Mágico', 'Anel de Safira da Raposa')).rarity === 'magic', 'jogo em português');
+const warned = 'Item Class: Rings\nRarity: Rare\nYou cannot use this item. Its stats will be ignored\n--------\nDread Turn\nSapphire Ring\n--------\nItem Level: 82\n';
+same([itemHead(warned).name, sameItem(warned, RING)], ['Dread Turn', true], 'aviso de item que não dá para usar fica fora do nome');
+same(itemBlocks(RARE, RING).map((b) => b.map((l) => l.changed)), [[false], [true, true]], 'o que mudou no item fica marcado');
+
+// ---------- Saved data ----------
+same([readCraft(null), readCraft('{'), readCraft('{"id":"1"}'), readHistory('{}'), readHistory('[null,{"id":"1"}]')], [null, null, null, [], []], 'dado estragado é ignorado');
+same(readHistory(JSON.stringify(cost.history())), cost.history(), 'o histórico volta igual depois de reabrir');
+same(readCraft(JSON.stringify(cost.craft())), cost.craft(), 'o craft em andamento também');
+done();

@@ -379,6 +379,14 @@ contextBridge.exposeInMainWorld('exilado', {
     start: () => ipcRenderer.send('currency:start'),
     stop: () => ipcRenderer.send('currency:stop'),
   },
+  craft: {
+    sendState: (view) => ipcRenderer.send('craft:state', view),
+    onState: on('craft:state'),
+    ready: () => ipcRenderer.send('craft:ready'),
+    onItem: on('craft:item'),
+    command: (cmd) => ipcRenderer.send('craft:command', cmd),
+    onCommand: on('craft:command'),
+  },
   hud: {
     sendState: (snapshot) => ipcRenderer.send('hud:state', snapshot),
     onState: on('hud:state'),

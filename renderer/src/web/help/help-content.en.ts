@@ -355,10 +355,21 @@ export const HELP_EN: HelpSection[] = [
         rows: [
           { hk: 'zoneLayouts', text: 'Shows the layouts of the current area. Pick the one that matches your minimap.' },
           { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. Green is a new point, white stays and red goes away.' },
-          { hk: 'stashPrices', text: 'Hold it with a special stash tab open, such as Currency or Essences, to see the price of each item.' },
+          { hk: 'stashPrices', text: 'Shows the price of each item of a special stash tab, such as Currency or Essences, with a faint picture of what is missing. Press again to hide it. It also records the cost of a craft.' },
           { hk: 'runeshape', text: 'Shows the possible rune rewards, with the price of each one.' },
         ],
       },
+      { t: 'h', text: 'Cost of a craft' },
+      {
+        t: 'list',
+        items: [
+          'Open the stash, press [[hk:stashPrices]] and use **Ctrl+C** on the item you will craft. Then use **Ctrl+C** on each currency you plan to spend.',
+          'Do the craft. If you buy more currency along the way, click **Add a purchase** and use **Ctrl+C** on the bought stack before you store it.',
+          'At the end, use **Ctrl+C** on the same item and again on each currency. If one ran out, click **Ran out**.',
+          'The craft goes to the history, with the item before and after, the currency spent and the total. There you can write down the price of the base item and the sale price.',
+        ],
+      },
+      { t: 'goto', label: 'Open Craft cost', route: '/ferramentas?tab=craft-cost' },
       { t: 'h', text: 'Move, pin and close' },
       {
         t: 'list',

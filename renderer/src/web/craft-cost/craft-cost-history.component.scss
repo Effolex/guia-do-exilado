@@ -1,0 +1,117 @@
+.list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.cr,
+.sp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 10px;
+}
+
+.cr {
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: rgba(201, 138, 82, 0.12);
+  }
+}
+
+.sp > img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.magic {
+  color: #8f9bff;
+}
+.rare {
+  color: #f2e06a;
+}
+.unique {
+  color: #d9793a;
+}
+
+.amt {
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  img {
+    width: 20px;
+    height: 20px;
+    margin-left: 3px;
+    vertical-align: -5px;
+  }
+  &.alt {
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+.big {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  font-size: var(--fs-md);
+}
+
+.up .amt:not(.alt) {
+  color: #8fd17c;
+}
+.down .amt:not(.alt) {
+  color: var(--danger);
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 14px;
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-2);
+  }
+  label input:not([type='range']):not([type='checkbox']) {
+    width: 84px;
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.it p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.blk {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+// What the craft took away and what it gave.
+.chg {
+  color: var(--muted);
+}
+.new .chg {
+  color: #8fb4ff;
+}

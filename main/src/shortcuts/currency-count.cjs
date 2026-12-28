@@ -1,11 +1,13 @@
 'use strict';
 // Currency counting for the map: while it is on, each stack the player copies with their own Ctrl+C goes to the main window.
+// A craft being recorded in the F7 overlay takes the copy first (craft-cost.cjs), so no stack counts twice.
 // The app sends nothing to the game here.
 const { ipcMain } = require('electron');
 const { isKeyDown } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const overlays = require('../windowing/overlays.cjs');
+const craftCost = require('./craft-cost.cjs');
 
 const VK_C = 0x43;
 const STACK = /^(?:Stack Size|Tamanho da Pilha):/m;
@@ -35,12 +37,15 @@ function watchKey() {
   if (held !== null && !isKeyDown(VK_C)) held = null;
 }
 
-// True when the copy was a stack: no item window opens for it.
+// True when the copy was counted: no item window opens for it.
 function takeCopy(text) {
-  if (!on || !(STACK.test(text) || SINGLE.test(text) || UNCUT.test(text))) return false;
+  const stack = STACK.test(text) || SINGLE.test(text) || UNCUT.test(text);
+  const craft = craftCost.takes(stack);
+  if (!craft && !(on && stack)) return false;
   if (held === text) return true;
   held = isKeyDown(VK_C) ? text : null;
-  overlays.send(shared.mainWin, 'currency:item', text);
+  if (craft) craftCost.give(text, stack);
+  else overlays.send(shared.mainWin, 'currency:item', text);
   return true;
 }
 

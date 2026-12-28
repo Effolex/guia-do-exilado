@@ -5,6 +5,7 @@ import { CraftDataService } from '../craft/craft-data.service';
 import { MacrosComponent } from '../macros/macros.component';
 import { AlarmsComponent } from '../alarms/alarms.component';
 import { CraftComponent } from '../craft/craft.component';
+import { CraftCostHistoryComponent } from '../craft-cost/craft-cost-history.component';
 import { NotesComponent } from '../notes/notes.component';
 // --- slot: anoints --- (import the Anoints tab component here and add it to `imports`)
 import { AnointsComponent } from '../anoints/anoints.component';
@@ -15,7 +16,7 @@ import { type Tab, staysOnMacros, tabOf } from './tool-tabs';
 
 @Component({
   selector: 'app-tools',
-  imports: [AlarmsComponent, CraftComponent, NotesComponent, MacrosComponent, AnointsComponent, LiveSearchComponent, ClassWheelComponent],
+  imports: [AlarmsComponent, CraftComponent, CraftCostHistoryComponent, NotesComponent, MacrosComponent, AnointsComponent, LiveSearchComponent, ClassWheelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tools.component.html',
   styleUrl: './tools.component.scss',

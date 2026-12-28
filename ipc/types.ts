@@ -1,6 +1,8 @@
 import type {
   AppConfig,
   CharacterStage,
+  CraftCostCommand,
+  CraftCostView,
   EnvInfo,
   FollowBuild,
   FollowItem,
@@ -969,6 +971,15 @@ export interface ExiladoBridge {
     start(): void;
     stop(): void;
   };
+  // Cost of a craft: Ctrl+C on the item and on each stack, before and after, with the F7 overlay open.
+  craft: {
+    sendState(view: CraftCostView): void;
+    onState(cb: (view: CraftCostView | null) => void): Unsub;
+    ready(): void;
+    onItem(cb: (copy: { text: string; stack: boolean }) => void): Unsub;
+    command(cmd: CraftCostCommand): void;
+    onCommand(cb: (cmd: CraftCostCommand) => void): Unsub;
+  };
   hud: {
     sendState(s: HudSnapshot): void;
     onState(cb: (s: HudSnapshot) => void): Unsub;
@@ -1109,7 +1120,7 @@ export interface StashRect {
 }
 export interface ExiladoStashApi {
   onShow(cb: (s: StashShow) => void): Unsub;
-  // strip: the mouse is released over them; follow: a click on the game's rune sub-tab buttons switches the tab too.
+  // strip: the tab list and the craft panel, the mouse is released over them; follow: a click on the game's rune sub-tab buttons switches the tab too.
   rects(rects: { strip: StashRect[]; follow: (StashRect & { tab: string })[] }): void;
   setTab(tab: string): void;
 }

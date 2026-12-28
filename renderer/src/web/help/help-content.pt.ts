@@ -355,10 +355,21 @@ export const HELP_PT: HelpSection[] = [
         rows: [
           { hk: 'zoneLayouts', text: 'Mostra os layouts da área atual. Escolha o desenho igual ao seu minimapa.' },
           { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. Verde é ponto novo, branco continua e vermelho sai.' },
-          { hk: 'stashPrices', text: 'Segure com uma aba especial do baú aberta, como Moedas ou Essências, para ver o preço de cada item.' },
+          { hk: 'stashPrices', text: 'Mostra o preço de cada item de uma aba especial do baú, como Moedas ou Essências, com a imagem apagada do que falta. Aperte de novo para esconder. Também grava o gasto de um craft.' },
           { hk: 'runeshape', text: 'Mostra as recompensas possíveis das runas, com o preço de cada uma.' },
         ],
       },
+      { t: 'h', text: 'Gasto de um craft' },
+      {
+        t: 'list',
+        items: [
+          'Abra o baú, aperte [[hk:stashPrices]] e use **Ctrl+C** no item que vai craftar. Depois, use **Ctrl+C** em cada currency que pretende gastar.',
+          'Faça o craft. Se comprar mais currency no meio, clique em **Somar compra** e use **Ctrl+C** na pilha comprada, antes de guardar.',
+          'No fim, use **Ctrl+C** no mesmo item e de novo em cada currency. Se alguma acabou, clique em **Acabou**.',
+          'O craft vai para o histórico, com o item inicial, o item final, as currencies gastas e o total. Lá você pode anotar o preço do item base e o de venda.',
+        ],
+      },
+      { t: 'goto', label: 'Abrir Gasto de craft', route: '/ferramentas?tab=craft-cost' },
       { t: 'h', text: 'Mover, fixar e fechar' },
       {
         t: 'list',

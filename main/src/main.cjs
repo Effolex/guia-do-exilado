@@ -24,6 +24,7 @@ const snapshot = require('./app/snapshot.cjs');
 const logSession = require('./host-files/log-session.cjs');
 const obsMirror = require('./server/obs-mirror.cjs');
 const clipboardWatch = require('./shortcuts/clipboard-watch.cjs');
+const craftCost = require('./shortcuts/craft-cost.cjs');
 const currencyCount = require('./shortcuts/currency-count.cjs');
 const gameFocus = require('./shortcuts/game-focus.cjs');
 const hotkeys = require('./shortcuts/hotkeys.cjs');
@@ -138,6 +139,7 @@ function registerIpc() {
   layoutWindow.registerLayoutIpc();
   widgets.registerWidgetIpc();
   currencyCount.registerCurrencyIpc();
+  craftCost.registerCraftIpc();
   hudWindow.registerHudIpc();
   obsMirror.registerObsIpc();
   // --- slot: anoints ---

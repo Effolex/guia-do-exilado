@@ -1,0 +1,201 @@
+// What a craft cost: the stacks the player copied before and after, plus the item at both ends. Pure (scripts/test-craft-cost.mjs).
+
+export interface CraftStack {
+  id: string;
+  group: string;
+  // English name, as the trade site writes it.
+  text: string;
+  image: string;
+  n: number;
+  // Divine per unit; null = no price.
+  one: number | null;
+}
+
+export interface CraftRow extends Omit<CraftStack, 'n'> {
+  start: number;
+  // Added in the middle of the craft.
+  bought: number;
+  // Last quantity copied after the first; null = not copied again yet.
+  now: number | null;
+}
+
+export interface Craft {
+  id: string;
+  at: number;
+  // Item texts as the game copied them, in the game's language.
+  before: string;
+  after: string | null;
+  done: boolean;
+  rows: CraftRow[];
+}
+
+export interface SpentRow {
+  text: string;
+  image: string;
+  n: number;
+  one: number | null;
+}
+
+export interface SavedCraft {
+  id: string;
+  at: number;
+  before: string;
+  after: string;
+  rows: SpentRow[];
+  // In divine, typed by the player.
+  base: number | null;
+  sold: number | null;
+}
+
+const MAX_SAVED = 100;
+
+// ---------- The item ----------
+
+const HEAD = /^(?:Item Class|Rarity|Classe do Item|Raridade): /;
+const field = (text: string, re: RegExp): string => re.exec(text)?.[1].trim() ?? '';
+
+export interface ItemHead {
+  itemClass: string;
+  rarity: string;
+  name: string;
+  // '' when the name hides it (magic items carry the base inside the name).
+  base: string;
+  level: string;
+}
+
+const RARITY: Record<string, string> = { normal: 'normal', magic: 'magic', mágico: 'magic', rare: 'rare', raro: 'rare', unique: 'unique', único: 'unique' };
+
+export function itemHead(text: string): ItemHead {
+  const lines = clean(text).split('\n');
+  const end = lines.findIndex((l) => l === SEP);
+  const names = lines.slice(0, end < 0 ? lines.length : end).filter((l) => l && !HEAD.test(l));
+  const rarity = RARITY[field(text, /^(?:Rarity|Raridade): (.+)$/m).toLowerCase()] ?? '';
+  const plain = (s: string) => s.replace(/^Superior | Superior$/i, '');
+  return {
+    itemClass: field(text, /^(?:Item Class|Classe do Item): (.+)$/m),
+    rarity,
+    name: names[0] ?? '',
+    base: plain(names[1] ?? (rarity === 'magic' ? '' : (names[0] ?? ''))),
+    level: field(text, /^(?:Item Level|Nível do Item): (\d+)/m),
+  };
+}
+
+// Crafting changes the name, the rarity and the mods; the class, the item level and the base stay.
+export function sameItem(a: string, b: string): boolean {
+  const x = itemHead(a);
+  const y = itemHead(b);
+  if (x.itemClass !== y.itemClass || (x.level && y.level && x.level !== y.level)) return false;
+  if (x.base && y.base) return x.base === y.base;
+  if (x.base) return y.name.includes(x.base);
+  return !y.base || x.name.includes(y.base);
+}
+
+const SEP = '--------';
+const WARNING = /^(?:You cannot use this item|Você não pode usar este item)\./;
+
+// Without the "cannot use" warning, which comes in its own block before the name.
+export function clean(text: string): string {
+  const lines = text.replace(/[\r\u200b]/g, '').trim().split('\n').map((l) => l.trim());
+  const at = lines.findIndex((l) => WARNING.test(l));
+  if (at >= 0) lines.splice(at, lines[at + 1] === SEP ? 2 : 1);
+  return lines.join('\n');
+}
+
+export interface ItemLine {
+  text: string;
+  // Not in the other item.
+  changed: boolean;
+}
+
+// The blocks under the name; `other` marks what the craft changed.
+export function itemBlocks(text: string, other: string): ItemLine[][] {
+  const known = new Set(clean(other).split('\n'));
+  const blocks: ItemLine[][] = [[]];
+  for (const l of clean(text).split('\n')) {
+    if (l === SEP) blocks.push([]);
+    else if (l) blocks[blocks.length - 1].push({ text: l, changed: !known.has(l) });
+  }
+  return blocks.slice(1).filter((b) => b.length);
+}
+
+// ---------- The craft ----------
+
+export const newCraft = (text: string, at: number): Craft => ({ id: String(at), at, before: clean(text), after: null, done: false, rows: [] });
+
+export const isActive = (c: Craft | null): c is Craft => !!c && !c.done;
+
+export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : Math.max(0, r.start + r.bought - r.now));
+
+export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null).length;
+
+// The item was copied again and every stack was read.
+export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c);
+
+export type StackResult = 'recorded' | 'bought' | 'read' | 'equal' | 'late' | 'more';
+
+// First copy = what the player had; the next ones = what is left. `buy`: this stack was bought in the middle of the craft.
+export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; result: StackResult } {
+  const { n, ...kind } = s;
+  const old = c.rows.find((r) => r.id === s.id);
+  const put = (row: CraftRow): Craft => ({ ...c, rows: old ? c.rows.map((r) => (r === old ? row : r)) : [...c.rows, row] });
+  if (buy) return { craft: put(old ? { ...old, bought: old.bought + n } : { ...kind, start: 0, bought: n, now: null }), result: 'bought' };
+  if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, now: null }), result: 'recorded' } : { craft: c, result: 'late' };
+  // The same copy twice in a row says nothing before the craft ends.
+  if (c.after === null && old.now === null && n === old.start + old.bought) return { craft: c, result: 'equal' };
+  return { craft: put({ ...old, now: n }), result: n > old.start + old.bought ? 'more' : 'read' };
+}
+
+// No stack left to copy; a second click takes the mark back.
+export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 ? null : 0 } : r)) });
+
+export const removeRow = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.filter((r) => r.id !== id) });
+
+// In divine; `unpriced` = kinds left out of the total.
+export function costOf(rows: readonly { n: number; one: number | null }[]): { div: number; unpriced: number } {
+  let div = 0;
+  let unpriced = 0;
+  for (const r of rows) {
+    if (!r.n) continue;
+    if (r.one === null) unpriced++;
+    else div += r.one * r.n;
+  }
+  return { div, unpriced };
+}
+
+export const spentRows = (c: Craft): SpentRow[] => c.rows.map((r) => ({ text: r.text, image: r.image, n: spentOf(r) ?? 0, one: r.one })).filter((r) => r.n > 0);
+
+export function saveCraft(list: SavedCraft[], c: Craft): SavedCraft[] {
+  const saved: SavedCraft = { id: c.id, at: c.at, before: c.before, after: c.after ?? c.before, rows: spentRows(c), base: null, sold: null };
+  return [saved, ...list.filter((s) => s.id !== c.id)].slice(0, MAX_SAVED);
+}
+
+// ---------- Saved by an older version or damaged: only what is whole comes back ----------
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const amount = (v: unknown): number | null => (isCount(v) && v > 0 ? v : null);
+
+function parse<T>(raw: string | null): Partial<T> | null {
+  try {
+    const v = JSON.parse(raw ?? 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readCraft(raw: string | null): Craft | null {
+  const v = parse<Craft>(raw);
+  if (!v || typeof v.id !== 'string' || !isCount(v.at) || typeof v.before !== 'string' || !Array.isArray(v.rows)) return null;
+  const rows = v.rows
+    .filter((r) => !!r && [r.id, r.group, r.text].every((s) => typeof s === 'string') && isCount(r.start) && isCount(r.bought))
+    .map((r) => ({ ...r, image: String(r.image ?? ''), now: isCount(r.now) ? r.now : null, one: amount(r.one) }));
+  return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows };
+}
+
+export function readHistory(raw: string | null): SavedCraft[] {
+  const v = parse<SavedCraft[]>(raw);
+  if (!Array.isArray(v)) return [];
+  return (v as (SavedCraft | null)[])
+    .filter((c): c is SavedCraft => !!c && typeof c.id === 'string' && isCount(c.at) && typeof c.before === 'string' && typeof c.after === 'string' && Array.isArray(c.rows))
+    .map((c) => ({ ...c, base: amount(c.base), sold: amount(c.sold), rows: c.rows.filter((r) => !!r && typeof r.text === 'string' && isCount(r.n)).map((r) => ({ text: r.text, image: String(r.image ?? ''), n: r.n, one: amount(r.one) })) }));
+}

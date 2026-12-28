@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { bridge, type StashShow } from '../background/bridge';
 import { ConfigService } from '../background/config.service';
+import { IconsService, iconKey } from '../background/icons.service';
+import type { CraftCostCommand, CraftCostView } from '../background/models';
+import { CraftPanelComponent } from '../craft-cost/craft-panel.component';
 import { I18n, TPipe } from '../i18n/i18n';
+import { ninjaImage } from '../ui/ninja-image';
 import { TAB_ICON, UNIT_ICON } from './stash-art';
 import { bestIds, formatPrice, layoutTab, passesMin, tabIds, validTab, type CoreCurrency, type PriceText, type StashTabsData } from './stash-layout';
 
@@ -16,6 +20,9 @@ const TAG_MIDDLE = 0.926;
 // More characters than this get a smaller font, or the tag would reach the next box.
 const TAG_CHARS = 4;
 
+// Room of the tab list, in CSS px.
+const CRAFT_LEFT = 180;
+
 type Status = 'idle' | 'loading' | 'ready' | 'offline';
 
 interface Tag {
@@ -29,6 +36,16 @@ interface Tag {
   long: boolean;
 }
 
+interface Ghost {
+  key: string;
+  left: number;
+  top: number;
+  size: number;
+  src: string;
+  // Part of the craft: still to copy, or already copied.
+  mark: '' | 'wait' | 'read';
+}
+
 const DEMO_RATES = { exalted: 400, chaos: 30 };
 
 function demoPrice(id: string): number {
@@ -40,7 +57,7 @@ function demoPrice(id: string): number {
 // Prices are cached by the main process; nothing is downloaded here and nothing is read from the screen.
 @Component({
   selector: 'app-stash-overlay',
-  imports: [TPipe],
+  imports: [TPipe, CraftPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stash-overlay.component.html',
   styleUrl: './stash-overlay.component.scss',
@@ -49,12 +66,18 @@ export class StashOverlayComponent implements OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
   private cfg = inject(ConfigService);
   private i18n = inject(I18n);
+  private icons = inject(IconsService);
 
   protected readonly demo = /[?&]demo=1/.test(location.hash);
   protected readonly frame = signal<StashShow | null>(null);
   private readonly data = signal<StashTabsData | null>(null);
   protected readonly status = signal<Status>('idle');
   private readonly prices = signal<Map<string, number>>(new Map());
+  // Pictures the app does not ship, by iconKey().
+  private readonly netIcons = signal<Record<string, string>>({});
+  private siteIcons: Promise<void> | null = null;
+  protected readonly craft = signal<CraftCostView | null>(null);
+  protected readonly CRAFT_LEFT = CRAFT_LEFT;
   private readonly rates = signal<Record<string, number>>({});
   // CSS px per game pixel: 1 / devicePixelRatio (the sample uses 1).
   protected readonly scale = signal(1);
@@ -116,6 +139,16 @@ export class StashOverlayComponent implements OnDestroy {
     });
   });
 
+  protected readonly iconOf = (key: string): string => this.icons.get(key) || (this.netIcons()[iconKey(key)] ?? '');
+
+  // Every slot, with or without a price: an empty one shows what is missing.
+  protected readonly ghosts = computed<Ghost[]>(() => {
+    const k = this.scale();
+    const c = this.craft();
+    const marks = new Map((c && c.phase !== 'done' ? c.rows : []).map((r) => [r.key, c!.phase === 'end' && r.now === null ? ('wait' as const) : ('read' as const)]));
+    return (this.placed()?.slots ?? []).map((s) => ({ key: s.name, left: s.x * k, top: s.y * k, size: s.size * k, src: this.iconOf(s.name), mark: marks.get(iconKey(s.name)) ?? '' }));
+  });
+
   protected readonly outlines = computed(() => {
     const p = this.placed();
     const k = this.scale();
@@ -130,6 +163,7 @@ export class StashOverlayComponent implements OnDestroy {
     return '';
   });
 
+  private readonly iconsLoaded = signal(false);
   private subs: (() => void)[] = [];
   private league = '';
   private loadToken = 0;
@@ -147,7 +181,13 @@ export class StashOverlayComponent implements OnDestroy {
         this.fitScale();
       }),
     );
+    this.subs.push(bridge.craft.onState((v) => this.craft.set(v)));
+    bridge.craft.ready();
+    void this.icons.load().then(() => this.iconsLoaded.set(true));
     window.addEventListener('resize', this.onResize);
+    effect(() => {
+      if (this.iconsLoaded() && this.frame() && this.ghosts().some((g) => !g.src)) untracked(() => this.loadSiteIcons());
+    });
     // Prices come from memory; the main process only downloads when they are old.
     // data() is tracked too: an F7 that beats stash-tabs.json would otherwise stay 'offline'.
     effect(() => {
@@ -159,6 +199,7 @@ export class StashOverlayComponent implements OnDestroy {
       this.tab();
       this.box();
       this.message();
+      this.craft();
       setTimeout(() => this.sendRects(), 0);
     });
   }
@@ -171,6 +212,23 @@ export class StashOverlayComponent implements OnDestroy {
   protected pick(tab: string): void {
     if (bridge.isElectron) bridge.stash.setTab(tab);
     else this.cfg.patch('stash', { tab });
+  }
+
+  protected run(cmd: CraftCostCommand): void {
+    bridge.craft.command(cmd);
+  }
+
+  // The trade site's list has a picture of everything it sells (kept on disk by the main process). Asked once, only for a tab with a gap.
+  private loadSiteIcons(): void {
+    this.siteIcons ??= bridge.price
+      .data()
+      .then((r) => {
+        if (!r.ok) return;
+        const groups = r.data.static as { entries: { text: string; image?: string }[] }[];
+        const found = groups.flatMap((g) => g.entries).flatMap((e) => (e.image ? [[iconKey(e.text), ninjaImage(e.image)] as const] : []));
+        this.netIcons.update((m) => ({ ...Object.fromEntries(found), ...m }));
+      })
+      .catch(() => undefined);
   }
 
   private fitScale(): void {
@@ -206,6 +264,8 @@ export class StashOverlayComponent implements OnDestroy {
         if (!r.ok || !r.data) continue;
         if (!Object.keys(rates).length) rates = r.data.rates;
         for (const [id, l] of Object.entries(r.data.lines)) if (!map.has(id)) map.set(id, l.value);
+        const images = [...Object.values(r.data.lines), ...Object.values(r.data.unpriced ?? {})].flatMap((l) => (l.image ? [[iconKey(l.name), ninjaImage(l.image)] as const] : []));
+        this.netIcons.update((m) => ({ ...m, ...Object.fromEntries(images) }));
       }
       if (!map.size) return this.status.set('offline');
       this.prices.set(map);
@@ -229,10 +289,10 @@ export class StashOverlayComponent implements OnDestroy {
   private sendRects(): void {
     if (!bridge.isElectron) return;
     const el = this.host.nativeElement as HTMLElement;
-    const strip = el.querySelector('.strip') as HTMLElement | null;
+    const hot = [...el.querySelectorAll('.hot')];
     const rect = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
     const k = this.scale();
     const follow = (this.placed()?.buttons ?? []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
-    bridge.stash.rects({ strip: strip ? [rect(strip.getBoundingClientRect())] : [], follow });
+    bridge.stash.rects({ strip: hot.map((e) => rect(e.getBoundingClientRect())), follow });
   }
 }

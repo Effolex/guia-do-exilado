@@ -1,7 +1,7 @@
 @use '../ui/overlay-panel' as panel;
 @use '../ui/price-tag' as price;
 
-// Only the tags and the tab list are drawn, the rest is see-through.
+// Only the tags, the faint pictures, the tab list and the craft panel are drawn, the rest is see-through.
 :host {
   display: block;
 }
@@ -32,6 +32,29 @@
   border-radius: 3px;
 }
 
+// Faint, so an empty slot shows what goes there and a full one keeps its number readable.
+.ghost {
+  position: absolute;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  img {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    opacity: 0.32;
+  }
+  // Stacks of the craft: still to copy, or already copied.
+  &.wait {
+    border-color: rgba(255, 160, 80, 0.85);
+  }
+  &.read {
+    border-color: rgba(120, 200, 110, 0.8);
+  }
+}
+
 .tag {
   @include price.tag;
   position: absolute;
@@ -52,7 +75,11 @@
   width: 172px;
 }
 
-// The only part that takes the mouse.
+app-craft-panel {
+  position: absolute;
+}
+
+// It and the craft panel are the only parts that take the mouse.
 .strip {
   @include panel.panel;
   pointer-events: auto;

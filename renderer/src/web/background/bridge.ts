@@ -9,6 +9,7 @@ import { DEMO_TIP_EVENT, demoRequestItem, demoRequestsCard } from '../trade-requ
 import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
 import { demoWhiteboardApi } from '../whiteboard/whiteboard-demo';
 import { demoMe, demoReminders, demoRequests, demoServices } from '../services/services-demo';
+import { demoCraftView } from '../craft-cost/craft-cost-demo';
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
@@ -546,6 +547,19 @@ function browserFallback(): ExiladoBridge {
       onItem: noop,
       start: () => {},
       stop: () => {},
+    },
+    // Browser test: #/stash-prices?demo=1&craft=end (idle, open, end or done).
+    craft: {
+      sendState: () => {},
+      onState: (cb) => {
+        const phase = /[?&]craft=(\w+)/.exec(location.hash)?.[1];
+        if (phase) setTimeout(() => cb(demoCraftView(phase)), 0);
+        return () => {};
+      },
+      ready: () => {},
+      onItem: noop,
+      command: () => {},
+      onCommand: noop,
     },
     hud: {
       sendState: (s) => hudPost('state', s),

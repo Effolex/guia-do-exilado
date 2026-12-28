@@ -43,15 +43,13 @@ export class MapHaulService {
     const on = this.on();
     if (!on && !(h?.stacks.length && isRunning(this.clock.clock()))) return null;
     const { div, unpriced } = h ? haulTotal(h) : { div: 0, unpriced: 0 };
-    const amounts = this.prices.amounts(div);
-    const total = div > 0 && amounts.length ? amounts : [{ n: this.prices.num(div), short: div > 0 ? ('div' as const) : ('ex' as const) }];
     const notes = [this.note() || (on && !h?.stacks.length ? this.i18n.t(h ? 'haul.hint' : 'haul.noMap') : ''), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''];
     const c = this.clock.clock();
     // App reopened in town: the clock starts empty, but the map history has the time.
     const time = h && c && sameMap(h, c) ? { secs: c.secs, since: c.since } : { secs: (h && this.maps.runOf(h.areaId, h.seed)?.secs) ?? 0, since: null };
     const n = h ? haulMaps(h) : 1;
     if (h && n > 1) for (const w of h.waiting) time.secs += this.maps.runOf(w.areaId, w.seed)?.secs ?? 0;
-    return { on, div, ...time, maps: n, map: h ? this.mapName(h.areaId) : '', total: total.map((a) => ({ n: a.n, unit: a.short })), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length };
+    return { on, div, ...time, maps: n, map: h ? this.mapName(h.areaId) : '', total: this.prices.totalIn(div), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length };
   });
 
   // Maps finished without counting: null when there is none to split with.

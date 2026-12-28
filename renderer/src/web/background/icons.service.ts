@@ -1,5 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
+// Some lists (stash-tabs.json) write the names without the apostrophe.
+export const iconKey = (name: string): string => name.toLowerCase().replace(/['’]/g, '');
+
 // Local game icons (npm run icons): check here before using an internet image.
 @Injectable({ providedIn: 'root' })
 export class IconsService {
@@ -16,7 +19,7 @@ export class IconsService {
         .catch(() => ((failed = true), {}));
     // A failed load is tried again on the next call (otherwise the app used internet icons until it restarted).
     this.started ??= Promise.all([names('icons.json'), names('icons-extra.json')]).then(([a, b]) => {
-      this.map.set({ ...b, ...a });
+      this.map.set(Object.fromEntries(Object.entries({ ...b, ...a }).map(([name, src]) => [iconKey(name), src])));
       if (failed) this.started = null;
     });
     return this.started;
@@ -24,6 +27,6 @@ export class IconsService {
 
   // '' if the app does not have it yet (then use the internet address).
   get(name: string): string {
-    return this.map()[name.toLowerCase()] ?? '';
+    return this.map()[iconKey(name)] ?? '';
   }
 }
