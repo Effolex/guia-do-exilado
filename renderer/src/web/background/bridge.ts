@@ -200,6 +200,8 @@ function browserFallback(): ExiladoBridge {
       },
       rects: () => {},
       setTab: () => {},
+      focus: async () => true,
+      blur: () => {},
     },
 
     // --- slot: runes ---

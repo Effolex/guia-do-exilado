@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { bridge } from '../background/bridge';
 import type { CraftCostCommand, CraftCostView } from '../background/models';
 import { TPipe } from '../i18n/i18n';
 import { UNIT_ICON } from '../stash-prices/stash-art';
@@ -11,9 +12,10 @@ import { IconComponent } from '../ui/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-panel.component.html',
   styleUrl: './craft-panel.component.scss',
-  host: { '[class.mini]': 'view().mini' },
+  host: { '[class.mini]': 'view().mini', '(document:click)': 'clicked($event)', '(window:blur)': 'typing.set(false)' },
 })
 export class CraftPanelComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly view = input.required<CraftCostView>();
   // Local picture of a currency, by its English name.
   readonly icon = input.required<(key: string) => string>();
@@ -23,8 +25,10 @@ export class CraftPanelComponent {
   // Discarding asks once more.
   protected readonly sure = signal(false);
 
-  // The overlay never takes the keyboard from the game: the amount is typed on these keys.
-  protected readonly KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  // The panel has the keyboard. Only a click on a field, or on what leads to one, takes it from the game.
+  protected readonly typing = signal(false);
+  // Windows kept the keyboard in the game.
+  protected readonly refused = signal(false);
   protected readonly typed = signal('');
   protected readonly payer = signal('');
   private readonly asked = computed(() => this.view().paying.join());
@@ -42,12 +46,9 @@ export class CraftPanelComponent {
     const e = this.editing();
     return (e && !this.payers().length && this.view().rows.find((r) => r.id === e.id && r.had === e.had && r.now === e.now)) || null;
   });
-  protected readonly field = signal<'had' | 'now'>('had');
   protected readonly had = signal('');
   // '' = not copied yet.
   protected readonly now = signal('');
-  // The first key replaces the number that was there.
-  private fresh = true;
   protected readonly editError = computed(() => {
     const r = this.edited();
     if (!r) return '';
@@ -60,12 +61,18 @@ export class CraftPanelComponent {
   constructor() {
     effect(() => {
       this.edited();
+      this.refused();
       this.resized.emit();
     });
     effect(() => {
       this.asked();
       this.typed.set('');
-      this.payer.set('');
+      // Only one: nothing to choose.
+      this.payer.set(untracked(() => (this.payers().length === 1 ? this.payers()[0].id : '')));
+    });
+    // The fields are gone: the keyboard goes back to the game.
+    effect(() => {
+      if (!this.payers().length && !this.edited()) untracked(() => this.stop());
     });
     effect(() => {
       this.view();
@@ -73,8 +80,51 @@ export class CraftPanelComponent {
     });
   }
 
-  protected press(key: string): void {
-    this.typed.update((v) => (v + key).replace(/^0+/, '').slice(0, 6));
+  protected readonly digits = (ev: Event): string => {
+    const el = ev.target as HTMLInputElement;
+    return (el.value = el.value.replace(/\D/g, '').slice(0, 6));
+  };
+
+  // Typing opens only once the window has the keyboard: until then the keys would go to the game.
+  protected async type(field: 'pay' | 'had' | 'now'): Promise<void> {
+    if (this.typing()) return this.select(field);
+    const got = await bridge.stash.focus().catch(() => false);
+    this.refused.set(!got);
+    if (!got) return;
+    if (!this.payers().length && !this.edited()) return bridge.stash.blur();
+    this.typing.set(true);
+    // After the field is drawn and unlocked.
+    setTimeout(() => this.select(field), 0);
+  }
+
+  private select(field: string): void {
+    const el = this.host.nativeElement.querySelector<HTMLInputElement>(`input[data-f="${field}"]`);
+    if (!el || document.activeElement === el) return;
+    el.focus();
+    el.select();
+  }
+
+  protected stop(ev?: Event): void {
+    ev?.preventDefault();
+    this.refused.set(false);
+    if (!this.typing()) return;
+    this.typing.set(false);
+    (document.activeElement as HTMLElement | null)?.blur();
+    bridge.stash.blur();
+  }
+
+  // Any other click in the overlay ends the typing.
+  protected clicked(ev: Event): void {
+    if (this.typing() && !(ev.target as Element).closest?.('[data-typing]')) this.stop();
+  }
+
+  protected pick(id: string): void {
+    this.payer.set(id);
+    void this.type('pay');
+  }
+
+  protected pay(): void {
+    if (this.canPay()) this.cmd({ type: 'pay', id: this.payer(), n: Number(this.typed()) });
   }
 
   protected edit(r: CraftCostView['rows'][number]): void {
@@ -82,24 +132,13 @@ export class CraftPanelComponent {
     this.editing.set({ id: r.id, had: r.had, now: r.now });
     this.had.set(String(r.had));
     this.now.set(r.now === null ? '' : String(r.now));
-    this.pick(r.now === null ? 'had' : 'now');
-  }
-
-  protected pick(field: 'had' | 'now'): void {
-    this.field.set(field);
-    this.fresh = true;
-  }
-
-  protected write(key: string): void {
-    const target = this.field() === 'had' ? this.had : this.now;
-    const before = this.fresh ? '' : target();
-    this.fresh = false;
-    target.set(key && String(Number((before + key).slice(0, 6))));
+    void this.type(r.now === null ? 'had' : 'now');
   }
 
   protected save(): void {
     const r = this.edited();
-    if (r && !this.editError()) this.cmd({ type: 'edit', id: r.id, had: Number(this.had()), now: this.now() === '' ? null : Number(this.now()) });
+    if (!r || this.editError()) return;
+    this.cmd({ type: 'edit', id: r.id, had: Number(this.had()), now: this.now() === '' ? null : Number(this.now()) });
     this.editing.set(null);
   }
 

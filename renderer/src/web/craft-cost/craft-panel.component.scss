@@ -198,35 +198,38 @@ p {
   }
 }
 
-.two .btn2 {
-  flex: 1;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
-.num {
+.fld {
   display: flex;
   align-items: center;
-  margin-top: 6px;
-  output {
+  gap: 8px;
+  margin-top: 7px;
+  color: #d0aa7c;
+  font-weight: 600;
+  input {
     flex: 1;
-    color: #fff4e4;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 26px;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.keys {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
-  margin-top: 4px;
-  .btn2 {
-    justify-content: center;
+    box-sizing: border-box;
+    width: 0;
+    min-width: 0;
     height: 30px;
-    font-size: 16px;
+    padding: 0 8px;
+    border: 1px solid #7d5a39;
+    border-radius: 6px;
+    outline: none;
+    background: #0f0c0a;
+    color: #fff4e4;
+    font: 600 16px var(--font-body);
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+    &:focus:not(:read-only) {
+      border-color: #e0a871;
+      box-shadow: 0 0 0 1px #e0a871;
+    }
   }
 }
 

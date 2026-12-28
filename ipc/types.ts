@@ -1123,6 +1123,9 @@ export interface ExiladoStashApi {
   // strip: the tab list and the craft panel, the mouse is released over them; follow: a click on the game's rune sub-tab buttons switches the tab too.
   rects(rects: { strip: StashRect[]; follow: (StashRect & { tab: string })[] }): void;
   setTab(tab: string): void;
+  // The keyboard, while the player types an amount. False when Windows refused.
+  focus(): Promise<boolean>;
+  blur(): void;
 }
 
 // --- slot: follow --- (followed build: the Minha build tab, the Alt+B card #/follow and the stage notice #/notice)

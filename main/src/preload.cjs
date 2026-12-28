@@ -164,6 +164,8 @@ contextBridge.exposeInMainWorld('exilado', {
     onShow: on('stash:show'),
     rects: (rects) => ipcRenderer.send('stash:rects', rects),
     setTab: (tab) => ipcRenderer.send('stash:tab', String(tab ?? '')),
+    focus: () => ipcRenderer.invoke('stash:focus'),
+    blur: () => ipcRenderer.send('stash:blur'),
   },
 
   // --- slot: runes ---

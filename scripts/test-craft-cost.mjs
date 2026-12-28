@@ -23,6 +23,8 @@ const settle = async () => {
   const sent = [];
   const calls = [];
   const ipc = {};
+  // Who has the keyboard; refuse: Windows keeps it in the game.
+  const os = { fg: 'game', refuse: false };
   class BrowserWindow {
     webContents = { on() {}, getZoomFactor: () => 1 };
     __ready = false;
@@ -32,6 +34,19 @@ const settle = async () => {
     loadURL() {}
     on() {}
     isDestroyed = () => false;
+    canFocus = false;
+    isVisible = () => this.shown;
+    isFocused = () => os.fg === this;
+    isFocusable = () => this.canFocus;
+    setFocusable(v) {
+      this.canFocus = v;
+    }
+    focus() {
+      if (this.canFocus && !os.refuse) os.fg = this;
+    }
+    blur() {
+      if (os.fg === this) os.fg = 'other';
+    }
     setBounds() {}
     getBounds = () => ({ x: 0, y: 0, width: 1, height: 1 });
     showInactive() {
@@ -42,11 +57,11 @@ const settle = async () => {
     }
   }
   const watch = requireMain('shortcuts/clipboard-watch.cjs', {
-    electron: { BrowserWindow, clipboard: { readText: async () => clip.text }, ipcMain: { on: (ch, fn) => (ipc[ch] = fn) }, screen: { getDisplayNearestPoint: () => ({ bounds: { width: 1920, height: 1080 }, scaleFactor: 1 }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) } },
-    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs', 'shortcuts/craft-cost.cjs', 'windowing/stash-window.cjs', 'windowing/overlay-exclusive.cjs'],
+    electron: { BrowserWindow, clipboard: { readText: async () => clip.text }, ipcMain: { on: (ch, fn) => (ipc[ch] = fn), handle: (ch, fn) => (ipc[ch] = fn) }, screen: { getDisplayNearestPoint: () => ({ bounds: { width: 1920, height: 1080 }, scaleFactor: 1 }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) } },
+    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs', 'shortcuts/craft-cost.cjs', 'windowing/stash-window.cjs', 'windowing/overlay-exclusive.cjs', 'windowing/overlay-show.cjs'],
     stubs: {
       'app/constants.cjs': { PRELOAD: '' },
-      'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : vk === 0x11), COPY_WAIT_MS: 1000, gameClientRect: () => null },
+      'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : vk === 0x11), COPY_WAIT_MS: 1000, gameClientRect: () => null, foregroundHandle: () => os.fg, sameWindow: (a, b) => a === b, restoreForeground: (h) => ((os.fg = h), true), focusGameWindow: () => ((os.fg = 'game'), true) },
       'windowing/overlays.cjs': { send: (_w, ch, v) => sent.push([ch, v]), whenOverlayReady: async (w) => (await new Promise((r) => setImmediate(r)), (w.__ready = st.ready)) },
       'windowing/price-window.cjs': { priceRequestAge: () => -1, hasPendingPrice: () => false, takePendingPrice: () => null },
       'windowing/compare-window.cjs': { compareRequestAge: () => -1, hasPendingCompare: () => false, takePendingCompare: () => null },
@@ -58,6 +73,7 @@ const settle = async () => {
   const stash = require('../main/src/windowing/stash-window.cjs');
   currency.registerCurrencyIpc();
   craft.registerCraftIpc();
+  stash.registerStashIpc();
   shared.config = { itemInfo: { enabled: true } };
   shared.hotkeysActive = true;
   const press = async () => (stash.toggleStash(), await settle(), stash.isStashOpen());
@@ -104,6 +120,21 @@ const settle = async () => {
   stash.hideStash();
   same(await copy(stack('Exalted Orb', 7)), ['currency:item', false], 'F7 fechado: a pilha vai para o mapa');
   same(await copy(RING), ['', true], 'F7 fechado: o item abre a janela dele');
+  // Typing an amount: the panel gets the keyboard on a click and the game gets it back.
+  stash.hideStash();
+  same([await ipc['stash:focus'](), os.fg], [false, 'game'], 'com o F7 fechado, o teclado não sai do jogo');
+  await press();
+  same([await ipc['stash:focus'](), os.fg === shared.stashWin, stash.isStashTyping()], [true, true, true], 'clicar no campo passa o teclado para o painel');
+  ipc['stash:blur']();
+  same([os.fg, shared.stashWin.canFocus, stash.isStashOpen()], ['game', false, true], 'terminar devolve o teclado ao jogo e o painel fica');
+  await ipc['stash:focus']();
+  await press();
+  same([os.fg, stash.isStashOpen()], ['game', false], 'fechar o F7 digitando também devolve');
+  await press();
+  os.refuse = true;
+  same([await ipc['stash:focus'](), os.fg, shared.stashWin.canFocus], [false, 'game', false], 'o Windows recusou: o teclado continua no jogo');
+  os.refuse = false;
+  stash.hideStash();
   // Shown only as its cost.
   const exclusive = require('../main/src/windowing/overlay-exclusive.cjs');
   ipc['craft:state']({}, { phase: 'open', mini: true });

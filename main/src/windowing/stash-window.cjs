@@ -2,7 +2,7 @@
 // Nothing is read from the screen: slot positions come from a fixed table scaled to the game window. No key is sent.
 // The mouse is released only over the tab list and the craft panel; a click on the game's rune sub-tabs still goes to the game.
 const { BrowserWindow, screen, ipcMain } = require('electron');
-const { foregroundInfo, gameClientRect, isKeyDown } = require('../app/win32.cjs');
+const { focusGameWindow, foregroundHandle, foregroundInfo, gameClientRect, isKeyDown, restoreForeground } = require('../app/win32.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { PRELOAD } = require('../app/constants.cjs');
@@ -11,10 +11,15 @@ const { gameBounds } = require('./game-place.cjs');
 const { sideBand, ultrawideMode } = require('./ultrawide.cjs');
 const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
+const { dropFocusable } = require('./overlay-show.cjs');
 
 // wanted: a second press during the slow first load cancels it.
 // pinned: a craft shown only as its cost; it keeps counting with the stash closed or another overlay open.
 const stashState = { pinned: false, wanted: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
+// Same as the runes panel: the keyboard moves between the panel and the game, and Windows may refuse.
+const FOCUS_GRACE_MS = 300;
+const FOCUS_CHECKS_MS = [0, 40, 80];
+const focusState = { prevFg: null, movedAt: 0 };
 const HIT_MS = 15;
 // Released a bit before reaching the strip, so the first click is not lost.
 const HIT_MARGIN = 8;
@@ -39,6 +44,7 @@ function createStashWindow() {
   });
   shared.stashWin.setAlwaysOnTop(true, 'screen-saver');
   shared.stashWin.setIgnoreMouseEvents(true);
+  shared.stashWin.on('blur', () => dropFocusable(shared.stashWin));
   // Own origin: Chromium zoom is per origin.
   shared.stashWin.loadURL(overlays.overlayUrl('stash-prices', 'stash'));
   shared.stashWin.webContents.on('did-finish-load', () => applyZoom(shared.stashWin));
@@ -101,9 +107,53 @@ function hideStash() {
   if (!stashState.visible) return;
   stashState.visible = false;
   stopHitTest();
+  giveBackFocus();
   if (!shared.stashWin || shared.stashWin.isDestroyed()) return;
   shared.stashWin.setIgnoreMouseEvents(true);
   shared.stashWin.hide();
+}
+
+function isStashFocused() {
+  return !!shared.stashWin && !shared.stashWin.isDestroyed() && shared.stashWin.isFocused();
+}
+
+// The player is typing an amount: that is not "away from the game".
+const isStashTyping = () => isStashFocused() || Date.now() - focusState.movedAt < FOCUS_GRACE_MS;
+
+// Only when the player clicks an amount field; it goes back to the game when they finish.
+async function takeFocus() {
+  const win = shared.stashWin;
+  if (!win || win.isDestroyed() || !stashState.visible) return false;
+  if (win.isFocused()) return true;
+  focusState.prevFg = foregroundHandle();
+  focusState.movedAt = Date.now();
+  win.setFocusable(true);
+  for (const ms of [...FOCUS_CHECKS_MS, FOCUS_CHECKS_MS.at(-1)]) {
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    if (win.isDestroyed() || !stashState.visible) return false;
+    if (win.isFocused()) return true;
+    win.focus();
+  }
+  if (win.isFocused()) return true;
+  dlog('baú: campo sem foco', { motivo: 'Windows recusou' });
+  dropFocusable(win);
+  focusState.prevFg = null;
+  focusState.movedAt = Date.now();
+  return false;
+}
+
+function giveBackFocus() {
+  const win = shared.stashWin;
+  const had = isStashFocused();
+  const back = focusState.prevFg;
+  focusState.prevFg = null;
+  if (!win || win.isDestroyed()) return;
+  if (had) {
+    focusState.movedAt = Date.now();
+    // Before blur(): it hands focus to whatever window is next, and Windows may then refuse ours.
+    if (!(back ? restoreForeground(back) : focusGameWindow())) win.blur();
+  }
+  dropFocusable(win);
 }
 
 function toggleStash() {
@@ -184,6 +234,8 @@ function registerStashIpc() {
     stashState.strip = cleanRects(rects?.strip, false);
     stashState.follow = cleanRects(rects?.follow, true);
   });
+  ipcMain.handle('stash:focus', () => takeFocus());
+  ipcMain.on('stash:blur', () => giveBackFocus());
   ipcMain.on('stash:tab', (_e, tab) => setStashTab(tab));
 }
 
@@ -194,4 +246,4 @@ function resizeStashWindow() {
 // Counts as open even while the page loads.
 overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.wanted || stashState.visible, close: hideStash, isPinned: isStashPinned, isShown: isStashOpen });
 
-Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, setStashPinned, isStashPinned, resizeStashWindow, registerStashIpc });
+Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, isStashTyping, setStashPinned, isStashPinned, resizeStashWindow, registerStashIpc });

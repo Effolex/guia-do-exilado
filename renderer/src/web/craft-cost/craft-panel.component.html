@@ -65,7 +65,7 @@
             <button type="button" class="btn2" [class.on]="r.now === 0 && !r.wait" [attr.aria-pressed]="r.now === 0 && !r.wait" (click)="cmd({ type: 'empty', id: r.id })">{{ 'craftcost.empty' | t }}</button>
           }
           @if (!payers().length) {
-            <button type="button" class="ib" [class.on]="edited()?.id === r.id" [attr.aria-pressed]="edited()?.id === r.id" (click)="edit(r)" [title]="'craftcost.edit' | t" [attr.aria-label]="'craftcost.edit' | t"><app-icon name="edit" [size]="14" /></button>
+            <button type="button" class="ib" [class.on]="edited()?.id === r.id" [attr.aria-pressed]="edited()?.id === r.id" data-typing (click)="edit(r)" [title]="'craftcost.edit' | t" [attr.aria-label]="'craftcost.edit' | t"><app-icon name="edit" [size]="14" /></button>
           }
           @if (v.phase !== 'done') {
             <button type="button" class="ib" (click)="cmd({ type: 'remove', id: r.id })" [title]="'craftcost.remove' | t" [attr.aria-label]="'craftcost.remove' | t">×</button>
@@ -93,7 +93,7 @@
       <p [class.bad]="tooMuch()">{{ tooMuch() ? ('craftcost.pay.max' | t: { n: left() ?? 0 }) : ('craftcost.pay.q' | t) }}</p>
       <div class="who">
         @for (r of payers(); track r.id) {
-          <button type="button" class="btn2" [class.on]="payer() === r.id" [attr.aria-pressed]="payer() === r.id" (click)="payer.set(r.id)" [title]="r.name" [attr.aria-label]="r.name">
+          <button type="button" class="btn2" [class.on]="payer() === r.id" [attr.aria-pressed]="payer() === r.id" data-typing (click)="pick(r.id)" [title]="r.name" [attr.aria-label]="r.name">
             @if (icon()(r.key) || r.image; as src) {
               <img [src]="src" alt="" draggable="false" />
             } @else {
@@ -102,35 +102,36 @@
           </button>
         }
       </div>
-      <div class="num">
-        <output>{{ typed() || '0' }}</output>
-        <button type="button" class="ib" (click)="typed.set('')" [title]="'craftcost.pay.clear' | t" [attr.aria-label]="'craftcost.pay.clear' | t">×</button>
-      </div>
-      <div class="keys">
-        @for (k of KEYS; track k) {
-          <button type="button" class="btn2" (click)="press(k)">{{ k }}</button>
-        }
-      </div>
+      <label class="fld" data-typing>
+        {{ 'craftcost.pay.n' | t }}
+        <input data-f="pay" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!typing()" [value]="typed()" (click)="type('pay')" (input)="typed.set(digits($event))" (keydown.enter)="pay()" (keydown.escape)="stop($event)" />
+      </label>
+      @if (refused()) {
+        <p class="bad">{{ 'craftcost.refused' | t }}</p>
+      }
       <div class="acts">
-        <button type="button" class="btn2 on" [disabled]="!canPay()" (click)="cmd({ type: 'pay', id: payer(), n: +typed() })">{{ 'craftcost.pay.ok' | t }}</button>
+        <button type="button" class="btn2 on" [disabled]="!canPay()" (click)="pay()">{{ 'craftcost.pay.ok' | t }}</button>
         <button type="button" class="btn2" (click)="cmd({ type: 'pay-skip' })" [title]="'craftcost.pay.skip.d' | t">{{ 'craftcost.pay.skip' | t }}</button>
       </div>
     </div>
   } @else if (edited(); as r) {
     <div class="pay">
       <p [class.bad]="editError()">{{ editError() ? (editError() | t: { n: r.paid }) : ('craftcost.edit.q' | t: { item: r.name }) }}</p>
-      <div class="who two">
-        <button type="button" class="btn2" [class.on]="field() === 'had'" [attr.aria-pressed]="field() === 'had'" (click)="pick('had')">{{ 'craftcost.edit.had' | t }} <b>{{ had() || '—' }}</b></button>
-        <button type="button" class="btn2" [class.on]="field() === 'now'" [attr.aria-pressed]="field() === 'now'" (click)="pick('now')">{{ 'craftcost.edit.now' | t }} <b>{{ now() || '—' }}</b></button>
+      <div class="two">
+        <label class="fld" data-typing>
+          {{ 'craftcost.edit.had' | t }}
+          <input data-f="had" type="text" inputmode="numeric" autocomplete="off" placeholder="—" [readOnly]="!typing()" [value]="had()" (click)="type('had')" (input)="had.set(digits($event))" (keydown.enter)="save()" (keydown.escape)="cancel()" />
+        </label>
+        <label class="fld" data-typing>
+          {{ 'craftcost.edit.now' | t }}
+          <input data-f="now" type="text" inputmode="numeric" autocomplete="off" placeholder="—" [readOnly]="!typing()" [value]="now()" (click)="type('now')" (input)="now.set(digits($event))" (keydown.enter)="save()" (keydown.escape)="cancel()" />
+        </label>
       </div>
-      <div class="keys">
-        @for (k of KEYS; track k) {
-          <button type="button" class="btn2" (click)="write(k)">{{ k }}</button>
-        }
-      </div>
+      @if (refused()) {
+        <p class="bad">{{ 'craftcost.refused' | t }}</p>
+      }
       <div class="acts">
         <button type="button" class="btn2 on" [disabled]="!!editError()" (click)="save()">{{ 'craftcost.edit.ok' | t }}</button>
-        <button type="button" class="btn2" (click)="write('')">{{ 'craftcost.pay.clear' | t }}</button>
         <button type="button" class="btn2" (click)="cancel()">{{ 'craftcost.edit.cancel' | t }}</button>
       </div>
     </div>
