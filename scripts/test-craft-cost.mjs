@@ -197,8 +197,8 @@ await orb('exalted', 6);
 await orb('mystery', 1);
 same([cost.view().phase, rows()[0], total()], ['open', ['exalted', 10, 6, 4], '4 ex'], 'durante o craft: copiar de novo mostra o gasto até agora e não mexe no início');
 await take(RARE, false);
-same([cost.view().phase, cost.view().early, cost.view().pending], ['end', true, 2], 'lidas antes do item: pode ter usado mais, não salva sozinho');
-on.cmd({ type: 'keep' });
+same([cost.view().phase, cost.view().pending], ['end', 2], 'lidas antes do item: pode ter usado mais, não salva sozinho');
+on.cmd({ type: 'finish' });
 same([cost.view().phase, total(), cost.view().note, cost.history().length], ['done', '4 ex', 'haul.unpriced', 2], 'e termina com ele; sem preço avisa e fica fora do total');
 
 // The item is not recognised: the player decides.
@@ -311,6 +311,37 @@ await orb('regal', 2);
 await take(RARE, false);
 on.cmd({ type: 'empty', id: 'regal' });
 same([cost.view().phase, rows()[0][3]], ['done', 5], 'Acabou também vale para uma lida no meio');
+
+// Finished without copying everything again.
+await take(RING, false);
+on.cmd({ type: 'finish' });
+same([cost.view().phase, cost.view().finishing], ['open', false], 'sem currency gravada não há o que finalizar');
+await orb('exalted', 300);
+await orb('regal', 5);
+await orb('chaos', 20);
+await take(RARE, false);
+await orb('exalted', 280);
+on.cmd({ type: 'finish' });
+same([cost.view().phase, rows().map((r) => r[3]), cost.history()[0].rows.map((r) => r.text)], ['done', [20, 0, 0], ['Exalted Orb']], 'Finalizar: o que não foi copiado de novo não foi gasto');
+on.cmd({ type: 'undo' });
+same([cost.view().phase, rows()[1]], ['end', ['regal', 5, null, null]], 'desfazer reabre o craft como estava');
+on.cmd({ type: 'discard' });
+await take(RING, false);
+await orb('exalted', 300);
+await orb('regal', 5);
+await orb('exalted', 290);
+const count = cost.history().length;
+on.cmd({ type: 'finish' });
+same([cost.view().phase, cost.view().finishing, cost.history().length], ['open', true, count], 'antes do item final: pede o item primeiro');
+await take(RARE, false);
+same([cost.view().phase, cost.view().finishing, rows().map((r) => r[3]), itemHead(cost.history()[0].after).name], ['done', false, [10, 0], 'Dread Turn'], 'e o Ctrl+C no item pronto já salva, com a última cópia de cada uma');
+await take(RING, false);
+await orb('exalted', 300);
+await orb('exalted', 299);
+on.cmd({ type: 'finish' });
+on.cmd({ type: 'finish' });
+same([cost.view().phase, cost.history()[0].after, cost.history()[0].rows[0].n], ['done', '', 1], 'segundo clique salva sem o item final');
+same(readHistory(JSON.stringify(cost.history())), cost.history(), 'e volta igual depois de reabrir');
 
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');

@@ -36,7 +36,7 @@ export class CraftCostHistoryComponent {
   protected readonly list = computed(() =>
     this.service.history().map((c) => {
       const { div, unpriced } = costOf(c.rows);
-      return { c, div, unpriced, head: itemHead(c.after), when: new Date(c.at).toLocaleString(this.i18n.locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) };
+      return { c, div, unpriced, head: itemHead(c.after || c.before), when: new Date(c.at).toLocaleString(this.i18n.locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) };
     }),
   );
   protected readonly open = computed(() => this.list().find((x) => x.c.id === this.picked()) ?? this.list()[0] ?? null);
@@ -49,8 +49,9 @@ export class CraftCostHistoryComponent {
     const c = this.open()?.c;
     if (!c) return [];
     return [
-      { label: 'craftcost.before', head: itemHead(c.before), blocks: itemBlocks(c.before, c.after), side: 'old' },
-      { label: 'craftcost.after', head: itemHead(c.after), blocks: itemBlocks(c.after, c.before), side: 'new' },
+      { label: 'craftcost.before', head: itemHead(c.before), blocks: itemBlocks(c.before, c.after || c.before), side: 'old' },
+      // Not there when the craft was finished without copying the item again.
+      ...(c.after ? [{ label: 'craftcost.after', head: itemHead(c.after), blocks: itemBlocks(c.after, c.before), side: 'new' }] : []),
     ];
   });
 

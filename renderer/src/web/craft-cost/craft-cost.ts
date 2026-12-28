@@ -44,6 +44,7 @@ export interface SavedCraft {
   id: string;
   at: number;
   before: string;
+  // '' = finished without copying the item again.
   after: string;
   rows: SpentRow[];
   // In divine, typed by the player.
@@ -170,8 +171,8 @@ export function editRow(c: Craft, id: string, had: number, now: number | null): 
 // No stack left to copy; a second click takes the mark back.
 export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 && !r.early ? null : 0, early: false } : r)) });
 
-// Nothing was used after the stacks were read.
-export const keepRead = (c: Craft): Craft => ({ ...c, rows: c.rows.map((r) => ({ ...r, early: false })) });
+// Finished by the player: a stack that was not copied again was not used, one read along the way keeps its last copy.
+export const settle = (c: Craft): Craft => ({ ...c, done: true, rows: c.rows.map((r) => ({ ...r, now: r.now ?? hadOf(r), early: false })) });
 
 export const removeRow = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.filter((r) => r.id !== id) });
 
@@ -192,7 +193,7 @@ export const spentRows = (c: Craft): SpentRow[] => c.rows.map((r) => ({ text: r.
 export function saveCraft(list: SavedCraft[], c: Craft): SavedCraft[] {
   // Corrected after it was saved: the prices the player wrote down stay.
   const old = list.find((s) => s.id === c.id);
-  const saved: SavedCraft = { id: c.id, at: c.at, before: c.before, after: c.after ?? c.before, rows: spentRows(c), base: old?.base ?? null, sold: old?.sold ?? null };
+  const saved: SavedCraft = { id: c.id, at: c.at, before: c.before, after: c.after ?? '', rows: spentRows(c), base: old?.base ?? null, sold: old?.sold ?? null };
   return [saved, ...list.filter((s) => s.id !== c.id)].slice(0, MAX_SAVED);
 }
 

@@ -25,7 +25,7 @@
     <button type="button" class="btn2" (click)="cmd({ type: 'new' })">{{ 'craftcost.other.new' | t }}</button>
   </div>
 } @else {
-  <p class="hint">{{ 'craftcost.hint.' + (v.early ? 'early' : v.phase) | t }}</p>
+  <p class="hint">{{ 'craftcost.hint.' + (v.finishing ? 'finishing' : v.phase) | t }}</p>
 }
 
 @if (v.rows.length) {
@@ -125,8 +125,8 @@
   </div>
 } @else if (v.phase === 'open' || v.phase === 'end') {
   <div class="acts">
-    @if (v.early) {
-      <button type="button" class="btn2 on" (click)="cmd({ type: 'keep' })">{{ 'craftcost.keep' | t }}</button>
+    @if (v.rows.length) {
+      <button type="button" class="btn2 on" (click)="cmd({ type: 'finish' })" [title]="'craftcost.finish.d' | t">{{ (v.finishing ? 'craftcost.finish.noItem' : 'craftcost.finish') | t }}</button>
     }
     <button type="button" class="btn2" [class.on]="v.buying" [attr.aria-pressed]="v.buying" (click)="cmd({ type: 'buy' })" [title]="'craftcost.buy.d' | t">{{ (v.buying ? 'craftcost.buying' : 'craftcost.buy') | t }}</button>
     @if (v.buying && v.rows.length) {
