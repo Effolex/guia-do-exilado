@@ -13,9 +13,10 @@ import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, 
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
+const MINI_KEY = 'gde.craftcost.mini';
 const MAX_UNDO = 30;
 
-const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], finishing: false, other: '' };
+const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], finishing: false, mini: false, other: '' };
 
 // The main window keeps the craft; the F7 overlay only draws it. Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -35,6 +36,7 @@ export class CraftCostService {
   private readonly paying = signal<{ bought: string } | null>(null);
   // Finish was clicked before the finished item was copied.
   private readonly finishing = signal(false);
+  private readonly mini = signal(localStorage.getItem(MINI_KEY) === 'true');
   // Text of an item that does not look like the one being crafted.
   private readonly other = signal('');
   // One stack at a time: the first Portuguese item waits for the lists.
@@ -42,7 +44,7 @@ export class CraftCostService {
 
   readonly view = computed<CraftCostView>(() => {
     const c = this.craft();
-    if (!c) return { ...IDLE, note: this.note(), canUndo: this.past().length > 0 };
+    if (!c) return { ...IDLE, mini: this.mini(), note: this.note(), canUndo: this.past().length > 0 };
     const head = (text: string) => {
       const h = itemHead(text);
       return { name: h.name, rarity: h.rarity };
@@ -55,6 +57,7 @@ export class CraftCostService {
       after: c.after === null ? null : head(c.after),
       rows: rows.map(({ one: _one, ...r }) => r),
       finishing: this.finishing(),
+      mini: this.mini() && !this.other() && !this.paying(),
       pending: pendingRows(c),
       total: this.prices.totalIn(div),
       note: [this.note(), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''].filter(Boolean).join(' · '),
@@ -68,6 +71,7 @@ export class CraftCostService {
   constructor() {
     this.keep(KEY, () => this.craft());
     this.keep(HISTORY_KEY, () => this.history());
+    this.keep(MINI_KEY, () => this.mini());
     effect(() => bridge.craft.sendState(this.view()));
     bridge.craft.onItem((copy) => (copy.stack ? this.onStack(copy.text) : this.onItem(copy.text)));
     bridge.craft.onCommand((cmd) => this.run(cmd));
@@ -207,6 +211,8 @@ export class CraftCostService {
   }
 
   run(cmd: CraftCostCommand): void {
+    // Only the look changes: a purchase being copied goes on.
+    if (cmd.type === 'mini') return this.mini.update((v) => !v);
     const c = this.craft();
     const other = untracked(() => this.other());
     if (cmd.type !== 'buy') this.buying.set(false);

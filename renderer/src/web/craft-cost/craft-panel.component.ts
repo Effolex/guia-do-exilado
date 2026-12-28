@@ -11,6 +11,7 @@ import { IconComponent } from '../ui/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-panel.component.html',
   styleUrl: './craft-panel.component.scss',
+  host: { '[class.mini]': 'view().mini' },
 })
 export class CraftPanelComponent {
   readonly view = input.required<CraftCostView>();

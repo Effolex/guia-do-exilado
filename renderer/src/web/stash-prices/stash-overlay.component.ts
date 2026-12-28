@@ -297,7 +297,7 @@ export class StashOverlayComponent implements OnDestroy {
     const hot = [...el.querySelectorAll('.hot')];
     const rect = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
     const k = this.scale();
-    const follow = (this.placed()?.buttons ?? []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
+    const follow = ((!this.craft()?.mini && this.placed()?.buttons) || []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
     bridge.stash.rects({ strip: hot.map((e) => rect(e.getBoundingClientRect())), follow });
   }
 }

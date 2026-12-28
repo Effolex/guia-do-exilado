@@ -547,6 +547,8 @@ export const EN: Record<string, string> = {
   'craftcost.prefix.s': 'P',
   'craftcost.suffix': 'Suffix and tier (1 is the best)',
   'craftcost.suffix.s': 'S',
+  'craftcost.mini': 'Minimize: show only the cost and keep counting',
+  'craftcost.expand': 'Open the panel and the prices',
   'craftcost.after': 'Item after',
   'craftcost.spent': 'Currency spent',
   'craftcost.nothing': 'No currency spent.',

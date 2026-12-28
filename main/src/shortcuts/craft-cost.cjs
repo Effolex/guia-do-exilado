@@ -10,9 +10,11 @@ const stashWindow = require('../windowing/stash-window.cjs');
 let view = null;
 
 // An item starts or ends a craft; a stack only counts while there is one.
+const running = () => view?.phase === 'open' || view?.phase === 'end';
+
 function takes(isStack) {
   if (!view || !stashWindow.isStashOpen()) return false;
-  return !isStack || view.phase === 'open' || view.phase === 'end';
+  return !isStack || running();
 }
 
 const give = (text, isStack) => overlays.send(shared.mainWin, 'craft:item', { text, stack: isStack });
@@ -20,6 +22,7 @@ const give = (text, isStack) => overlays.send(shared.mainWin, 'craft:item', { te
 function registerCraftIpc() {
   ipcMain.on('craft:state', (_e, state) => {
     view = state && typeof state === 'object' ? state : null;
+    stashWindow.setStashPinned(!!view?.mini && running());
     overlays.send(shared.stashWin, 'craft:state', view);
   });
   ipcMain.on('craft:ready', () => overlays.send(shared.stashWin, 'craft:state', view));

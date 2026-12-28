@@ -43,7 +43,7 @@ const settle = async () => {
   }
   const watch = requireMain('shortcuts/clipboard-watch.cjs', {
     electron: { BrowserWindow, clipboard: { readText: async () => clip.text }, ipcMain: { on: (ch, fn) => (ipc[ch] = fn) }, screen: { getDisplayNearestPoint: () => ({ bounds: { width: 1920, height: 1080 }, scaleFactor: 1 }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) } },
-    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs', 'shortcuts/craft-cost.cjs', 'windowing/stash-window.cjs'],
+    real: ['app/shared.cjs', 'app/item-text.cjs', 'app/item-route.cjs', 'shortcuts/currency-count.cjs', 'shortcuts/craft-cost.cjs', 'windowing/stash-window.cjs', 'windowing/overlay-exclusive.cjs'],
     stubs: {
       'app/constants.cjs': { PRELOAD: '' },
       'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : vk === 0x11), COPY_WAIT_MS: 1000, gameClientRect: () => null },
@@ -104,6 +104,17 @@ const settle = async () => {
   stash.hideStash();
   same(await copy(stack('Exalted Orb', 7)), ['currency:item', false], 'F7 fechado: a pilha vai para o mapa');
   same(await copy(RING), ['', true], 'F7 fechado: o item abre a janela dele');
+  // Shown only as its cost.
+  const exclusive = require('../main/src/windowing/overlay-exclusive.cjs');
+  ipc['craft:state']({}, { phase: 'open', mini: true });
+  await press();
+  exclusive.closeOthers('price');
+  same([stash.isStashOpen(), exclusive.closeUnpinned(), await copy(stack('Exalted Orb', 8))], [true, [], ['craft:item', false]], 'minimizado: Esc e outra janela não fecham, e continua contando');
+  same(await press(), false, 'mas o F7 fecha');
+  await press();
+  ipc['craft:state']({}, { phase: 'done', mini: true });
+  exclusive.closeOthers('price');
+  same(stash.isStashOpen(), false, 'sem craft em andamento, outra janela fecha como antes');
   watch.stopClipboardWatch();
   shared.hotkeysActive = false;
 }
@@ -342,6 +353,19 @@ on.cmd({ type: 'finish' });
 on.cmd({ type: 'finish' });
 same([cost.view().phase, cost.history()[0].after, cost.history()[0].rows[0].n], ['done', '', 1], 'segundo clique salva sem o item final');
 same(readHistory(JSON.stringify(cost.history())), cost.history(), 'e volta igual depois de reabrir');
+
+// Minimised.
+await take(RING, false);
+on.cmd({ type: 'mini' });
+await orb('exalted', 300);
+await orb('exalted', 280);
+same([cost.view().mini, total()], [true, '2 c = 20 ex'], 'minimizado continua contando');
+await take(item('Rare', ['Gale Knuckle', 'Ruby Ring']), false);
+same(cost.view().mini, false, 'uma pergunta abre o painel');
+on.cmd({ type: 'same' });
+same(cost.view().mini, true, 'e respondida, volta a minimizar');
+on.cmd({ type: 'mini' });
+on.cmd({ type: 'discard' });
 
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');

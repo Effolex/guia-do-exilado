@@ -264,6 +264,8 @@ function pollEnv() {
     // The runes panel has the keyboard while the player types in its search: that is not "away".
     const runesHere = !!fg.poeFocused || runesWindow.isRunesFocused() || runesWindow.isRunesFocusMoving();
     awayHide('runes', shared.runesWin, runesWindow.isRunesOpen() && runesWindow.isRunesPinned(), runesHere);
+    // --- slot: stash ---
+    awayHide('stash', shared.stashWin, stashWindow.isStashOpen() && stashWindow.isStashPinned(), !!fg.poeFocused);
     // --- slot: follow ---
     awayHide('follow', shared.followWin, followWindow.isFollowOpen() && followWindow.isFollowPinned(), !!fg.poeFocused);
   }
@@ -285,7 +287,7 @@ function pollEnv() {
   }
 
   // --- slot: stash ---
-  if (stashWindow.isStashOpen() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
+  if (stashWindow.isStashOpen() && !stashWindow.isStashPinned() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) {
     dlog('baú: preços escondidos', { motivo: 'jogo sem foco' });
     stashWindow.hideStash();
   }

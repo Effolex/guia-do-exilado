@@ -367,6 +367,7 @@ export const HELP_PT: HelpSection[] = [
           'Faça o craft. Se comprar mais currency no meio, clique em **Somar compra** e use **Ctrl+C** na pilha comprada, antes de guardar. Depois diga com que currency pagou e quanto: esse valor não conta como gasto do craft. Se a compra não é para o craft, clique em **Só paguei**.',
           'No fim, use **Ctrl+C** no mesmo item e de novo nas currencies que gastou. Se alguma acabou, clique em **Acabou**. Depois clique em **Finalizar craft**: o que não foi copiado de novo conta como não gasto.',
           'Para ver o gasto durante o craft, use **Ctrl+C** de novo em uma currency já gravada: o painel mostra quanto dela foi gasto e o total até agora. Ao finalizar, vale a última quantidade copiada.',
+          'Para liberar a tela, clique em **−** no painel: só o gasto fica à mostra e a contagem continua, mesmo com o baú fechado. O **+** abre tudo de novo.',
           'Se alguma quantidade ficou errada, clique no lápis da currency para corrigir quanto **tinha** e quanto **sobrou**. Funciona também com o craft já salvo, enquanto ele estiver no painel.',
           'O craft vai para o histórico, com o item inicial, o item final, as currencies gastas e o total. Lá você pode anotar o preço do item base e o de venda.',
         ],

@@ -13,7 +13,8 @@ const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
 
 // wanted: a second press during the slow first load cancels it.
-const stashState = { wanted: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
+// pinned: a craft shown only as its cost; it keeps counting with the stash closed or another overlay open.
+const stashState = { pinned: false, wanted: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
 const HIT_MS = 15;
 // Released a bit before reaching the strip, so the first click is not lost.
 const HIT_MARGIN = 8;
@@ -117,6 +118,14 @@ function isStashOpen() {
   return stashState.visible;
 }
 
+function setStashPinned(on) {
+  stashState.pinned = !!on;
+}
+
+function isStashPinned() {
+  return stashState.pinned;
+}
+
 function setStashTab(tab) {
   const id = String(tab || '');
   if (!TAB_RE.test(id) || shared.config?.stash?.tab === id) return;
@@ -183,6 +192,6 @@ function resizeStashWindow() {
 }
 
 // Counts as open even while the page loads.
-overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.wanted || stashState.visible, close: hideStash, isShown: isStashOpen });
+overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.wanted || stashState.visible, close: hideStash, isPinned: isStashPinned, isShown: isStashOpen });
 
-Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, resizeStashWindow, registerStashIpc });
+Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, setStashPinned, isStashPinned, resizeStashWindow, registerStashIpc });
