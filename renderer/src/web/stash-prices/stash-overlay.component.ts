@@ -145,7 +145,7 @@ export class StashOverlayComponent implements OnDestroy {
   protected readonly ghosts = computed<Ghost[]>(() => {
     const k = this.scale();
     const c = this.craft();
-    const marks = new Map((c && c.phase !== 'done' ? c.rows : []).map((r) => [r.key, c!.phase === 'end' && r.now === null ? ('wait' as const) : ('read' as const)]));
+    const marks = new Map((c && c.phase !== 'done' ? c.rows : []).map((r) => [r.key, r.wait ? ('wait' as const) : ('read' as const)]));
     return (this.placed()?.slots ?? []).map((s) => ({ key: s.name, left: s.x * k, top: s.y * k, size: s.size * k, src: this.iconOf(s.name), mark: marks.get(iconKey(s.name)) ?? '' }));
   });
 

@@ -25,13 +25,13 @@
     <button type="button" class="btn2" (click)="cmd({ type: 'new' })">{{ 'craftcost.other.new' | t }}</button>
   </div>
 } @else {
-  <p class="hint">{{ 'craftcost.hint.' + v.phase | t }}</p>
+  <p class="hint">{{ 'craftcost.hint.' + (v.early ? 'early' : v.phase) | t }}</p>
 }
 
 @if (v.rows.length) {
   <div class="rows">
     @for (r of v.rows; track r.id) {
-      <div class="row" [class.wait]="v.phase === 'end' && r.now === null">
+      <div class="row" [class.wait]="r.wait">
         @if (icon()(r.key) || r.image; as src) {
           <img [src]="src" alt="" draggable="false" />
         }
@@ -50,8 +50,8 @@
         @if (r.spent !== null) {
           <b class="spent">−{{ r.spent }}</b>
         }
-        @if (v.phase === 'end' && (r.now === null || r.now === 0)) {
-          <button type="button" class="btn2" [class.on]="r.now === 0" [attr.aria-pressed]="r.now === 0" (click)="cmd({ type: 'empty', id: r.id })">{{ 'craftcost.empty' | t }}</button>
+        @if (v.phase === 'end' && (r.wait || r.now === 0)) {
+          <button type="button" class="btn2" [class.on]="r.now === 0 && !r.wait" [attr.aria-pressed]="r.now === 0 && !r.wait" (click)="cmd({ type: 'empty', id: r.id })">{{ 'craftcost.empty' | t }}</button>
         }
         @if (!payers().length) {
           <button type="button" class="ib" [class.on]="edited()?.id === r.id" [attr.aria-pressed]="edited()?.id === r.id" (click)="edit(r)" [title]="'craftcost.edit' | t" [attr.aria-label]="'craftcost.edit' | t"><app-icon name="edit" [size]="14" /></button>
@@ -64,9 +64,9 @@
   </div>
 }
 
-@if (v.phase === 'end' || v.phase === 'done') {
+@if (v.rows.length || v.phase === 'done') {
   <p class="total">
-    <span>{{ 'craftcost.total' | t }}</span>
+    <span>{{ (v.phase === 'done' ? 'craftcost.total' : 'craftcost.soFar') | t }}</span>
     @for (a of v.total; track a.unit; let first = $first) {
       <span [class.alt]="!first">{{ first ? '' : '= ' }}{{ a.n }}<img [src]="unitIcon[a.unit]" [alt]="a.unit" draggable="false" /></span>
     }
@@ -125,6 +125,9 @@
   </div>
 } @else if (v.phase === 'open' || v.phase === 'end') {
   <div class="acts">
+    @if (v.early) {
+      <button type="button" class="btn2 on" (click)="cmd({ type: 'keep' })">{{ 'craftcost.keep' | t }}</button>
+    }
     <button type="button" class="btn2" [class.on]="v.buying" [attr.aria-pressed]="v.buying" (click)="cmd({ type: 'buy' })" [title]="'craftcost.buy.d' | t">{{ (v.buying ? 'craftcost.buying' : 'craftcost.buy') | t }}</button>
     @if (v.buying && v.rows.length) {
       <button type="button" class="btn2" (click)="cmd({ type: 'pay-only' })" [title]="'craftcost.pay.only.d' | t">{{ 'craftcost.pay.only' | t }}</button>

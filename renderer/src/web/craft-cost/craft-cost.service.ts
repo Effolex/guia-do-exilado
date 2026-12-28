@@ -9,13 +9,13 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { exchangeItem } from '../price-check/filters/create-exchange-plan';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
-import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
+import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, keepRead, newCraft, payWith, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
 const MAX_UNDO = 30;
 
-const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], other: '' };
+const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], early: false, other: '' };
 
 // The main window keeps the craft; the F7 overlay only draws it. Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -45,13 +45,14 @@ export class CraftCostService {
       const h = itemHead(text);
       return { name: h.name, rarity: h.rarity };
     };
-    const rows = c.rows.map((r) => ({ id: r.id, key: iconKey(r.text), name: this.data.gameName(r.text), image: r.image, had: r.start + r.bought, paid: r.paid, now: r.now, spent: spentOf(r), one: r.one }));
+    const rows = c.rows.map((r) => ({ id: r.id, key: iconKey(r.text), name: this.data.gameName(r.text), image: r.image, had: r.start + r.bought, paid: r.paid, now: r.now, spent: spentOf(r), wait: c.after !== null && (r.now === null || r.early), one: r.one }));
     const { div, unpriced } = costOf(rows.map((r) => ({ n: r.spent ?? 0, one: r.one })));
     return {
       phase: c.done ? 'done' : c.after === null ? 'open' : 'end',
       before: head(c.before),
       after: c.after === null ? null : head(c.after),
       rows: rows.map(({ one: _one, ...r }) => r),
+      early: c.after !== null && c.rows.some((r) => r.early),
       pending: pendingRows(c),
       total: this.prices.totalIn(div),
       note: [this.note(), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''].filter(Boolean).join(' · '),
@@ -212,6 +213,8 @@ export class CraftCostService {
         return isActive(c) && this.payers(c, '').length ? this.paying.set({ bought: '' }) : undefined;
       case 'pay':
         return this.pay(cmd.id, cmd.n);
+      case 'keep':
+        return isActive(c) && c.after !== null ? this.change(keepRead(c), '') : undefined;
       case 'edit':
         return this.edit(cmd.id, cmd.had, cmd.now);
       case 'pay-skip':

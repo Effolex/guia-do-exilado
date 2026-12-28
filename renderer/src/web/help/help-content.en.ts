@@ -366,6 +366,7 @@ export const HELP_EN: HelpSection[] = [
           'Open the stash, press [[hk:stashPrices]] and use **Ctrl+C** on the item you will craft. Then use **Ctrl+C** on each currency you plan to spend.',
           'Do the craft. If you buy more currency along the way, click **Add a purchase** and use **Ctrl+C** on the bought stack before you store it. Then tell what you paid with and how many: that does not count as spent on the craft. If the purchase is not for the craft, click **Only paid**.',
           'At the end, use **Ctrl+C** on the same item and again on each currency. If one ran out, click **Ran out**.',
+          'To see the cost during the craft, use **Ctrl+C** again on a currency already recorded: the panel shows how much of it was spent and the total so far. At the end, copy again what you used after that or click **Use the copied ones**.',
           'If an amount is wrong, click the pencil of that currency to correct how many you **had** and how many are **left**. It also works on a saved craft while it is still on the panel.',
           'The craft goes to the history, with the item before and after, the currency spent and the total. There you can write down the price of the base item and the sale price.',
         ],

@@ -195,8 +195,10 @@ await orb('exalted', 10);
 await orb('mystery', 4);
 await orb('exalted', 6);
 await orb('mystery', 1);
-same(cost.view().phase, 'open', 'pilhas copiadas antes do item: espera o item');
+same([cost.view().phase, rows()[0], total()], ['open', ['exalted', 10, 6, 4], '4 ex'], 'durante o craft: copiar de novo mostra o gasto até agora e não mexe no início');
 await take(RARE, false);
+same([cost.view().phase, cost.view().early, cost.view().pending], ['end', true, 2], 'lidas antes do item: pode ter usado mais, não salva sozinho');
+on.cmd({ type: 'keep' });
 same([cost.view().phase, total(), cost.view().note, cost.history().length], ['done', '4 ex', 'haul.unpriced', 2], 'e termina com ele; sem preço avisa e fica fora do total');
 
 // The item is not recognised: the player decides.
@@ -290,6 +292,25 @@ const last = () => [cost.history().length - size, cost.history()[0].rows.map((r)
 same([cost.view().phase, last()], ['done', [0, [20, 1], 2, 5]], 'corrigir depois de salvo atualiza o histórico e mantém os preços anotados');
 on.cmd({ type: 'undo' });
 same([cost.view().phase, last()], ['done', [0, [20, 6], 2, 5]], 'e desfazer também');
+
+// Used more after looking at the cost.
+await take(RING, false);
+await orb('exalted', 300);
+await orb('regal', 5);
+await orb('exalted', 250);
+await orb('exalted', 200);
+same([rows()[0], total()], [['exalted', 300, 200, 100], '10 c = 100 ex'], 'cada cópia atualiza o gasto');
+await take(RARE, false);
+await orb('regal', 5);
+same(cost.view().rows.map((r) => r.wait), [true, false], 'só a lida antes do item continua esperando');
+await orb('exalted', 150);
+same([cost.view().phase, rows()[0][3]], ['done', 150], 'copiar de novo no fim vale mais do que a leitura do meio');
+await take(RING, false);
+await orb('regal', 5);
+await orb('regal', 2);
+await take(RARE, false);
+on.cmd({ type: 'empty', id: 'regal' });
+same([cost.view().phase, rows()[0][3]], ['done', 5], 'Acabou também vale para uma lida no meio');
 
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');

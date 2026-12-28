@@ -19,6 +19,8 @@ export interface CraftRow extends Omit<CraftStack, 'n'> {
   paid: number;
   // Last quantity copied after the first; null = not copied again yet.
   now: number | null;
+  // `now` was read before the final item: more may have been used since.
+  early: boolean;
 }
 
 export interface Craft {
@@ -131,7 +133,7 @@ export const hadOf = (r: CraftRow): number => r.start + r.bought - r.paid;
 
 export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : Math.max(0, hadOf(r) - r.now));
 
-export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null).length;
+export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null || r.early).length;
 
 // The item was copied again and every stack was read.
 export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c);
@@ -146,11 +148,11 @@ export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; 
   const { n, ...kind } = s;
   const old = c.rows.find((r) => r.id === s.id);
   const put = (row: CraftRow): Craft => ({ ...c, rows: old ? c.rows.map((r) => (r === old ? row : r)) : [...c.rows, row] });
-  if (buy) return { craft: put(old ? { ...old, bought: old.bought + n, now: again(c, old) } : { ...kind, start: 0, bought: n, paid: 0, now: null }), result: 'bought' };
-  if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, paid: 0, now: null }), result: 'recorded' } : { craft: c, result: 'late' };
+  if (buy) return { craft: put(old ? { ...old, bought: old.bought + n, now: again(c, old) } : { ...kind, start: 0, bought: n, paid: 0, now: null, early: false }), result: 'bought' };
+  if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, paid: 0, now: null, early: false }), result: 'recorded' } : { craft: c, result: 'late' };
   // The same copy twice in a row says nothing before the craft ends.
   if (c.after === null && old.now === null && n === hadOf(old)) return { craft: c, result: 'equal' };
-  return { craft: put({ ...old, now: n }), result: n > hadOf(old) ? 'more' : 'read' };
+  return { craft: put({ ...old, now: n, early: c.after === null }), result: n > hadOf(old) ? 'more' : 'read' };
 }
 
 // The purchase took `n` of this stack.
@@ -161,12 +163,15 @@ export function editRow(c: Craft, id: string, had: number, now: number | null): 
   const row = c.rows.find((r) => r.id === id);
   const whole = [had, now ?? 0].every((n) => Number.isInteger(n) && n >= 0);
   if (!row || !whole || had < row.paid || (now ?? 0) > had - row.paid || (c.done && now === null)) return c;
-  if (had === row.start + row.bought && now === row.now) return c;
-  return { ...c, rows: c.rows.map((r) => (r === row ? { ...r, start: had, bought: 0, now } : r)) };
+  if (had === row.start + row.bought && now === row.now && !row.early) return c;
+  return { ...c, rows: c.rows.map((r) => (r === row ? { ...r, start: had, bought: 0, now, early: c.after === null && now !== null } : r)) };
 }
 
 // No stack left to copy; a second click takes the mark back.
-export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 ? null : 0 } : r)) });
+export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 && !r.early ? null : 0, early: false } : r)) });
+
+// Nothing was used after the stacks were read.
+export const keepRead = (c: Craft): Craft => ({ ...c, rows: c.rows.map((r) => ({ ...r, early: false })) });
 
 export const removeRow = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.filter((r) => r.id !== id) });
 
@@ -210,7 +215,7 @@ export function readCraft(raw: string | null): Craft | null {
   if (!v || typeof v.id !== 'string' || !isCount(v.at) || typeof v.before !== 'string' || !Array.isArray(v.rows)) return null;
   const rows = v.rows
     .filter((r) => !!r && [r.id, r.group, r.text].every((s) => typeof s === 'string') && isCount(r.start) && isCount(r.bought))
-    .map((r) => ({ ...r, image: String(r.image ?? ''), paid: isCount(r.paid) ? r.paid : 0, now: isCount(r.now) ? r.now : null, one: amount(r.one) }));
+    .map((r) => ({ ...r, image: String(r.image ?? ''), paid: isCount(r.paid) ? r.paid : 0, now: isCount(r.now) ? r.now : null, one: amount(r.one), early: isCount(r.now) && (typeof r.early === 'boolean' ? r.early : typeof v.after !== 'string') }));
   return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows };
 }
 
