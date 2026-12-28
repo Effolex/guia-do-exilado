@@ -148,13 +148,73 @@ p {
 
 .acts {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 9px;
+}
+
+.pay {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #50392a;
+  font-size: 14px;
+  line-height: 18px;
+  .bad {
+    color: #ff9d85;
+  }
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 104px;
+  margin-top: 6px;
+  overflow-y: auto;
+  .btn2 {
+    height: 32px;
+    padding: 0 6px;
+  }
+  img {
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
+  }
+}
+
+.num {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  output {
+    flex: 1;
+    color: #fff4e4;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 26px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-top: 4px;
+  .btn2 {
+    justify-content: center;
+    height: 30px;
+    font-size: 16px;
+  }
 }
 
 .btn2 {
   @include panel.button;
   flex: none;
+  &:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
   &.on {
     border-color: #b87a45;
     background: #7a4826;

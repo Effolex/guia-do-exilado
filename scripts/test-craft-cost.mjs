@@ -143,6 +143,8 @@ provide(PriceDataService, new PriceDataService());
 provide(PriceService, new PriceService());
 const cost = new CraftCostService();
 const take = async (text, isStack = true) => {
+  // A craft's id is the time it started: two of them never share a millisecond.
+  if (!isStack) await new Promise((r) => setTimeout(r, 3));
   on.item({ text, stack: isStack });
   await settle();
 };
@@ -163,6 +165,7 @@ same([rows(), cost.view().note], [[['exalted', 300, null, null], ['regal', 5, nu
 on.cmd({ type: 'buy' });
 await orb('regal', 3);
 same([rows()[1], cost.view().buying], [['regal', 8, null, null], false], 'compra no meio soma no que havia, uma pilha por clique');
+on.cmd({ type: 'pay-skip' });
 await take(item('Rare', ['Gale Knuckle', 'Ruby Ring']), false);
 same([cost.view().phase, cost.view().other], ['open', 'Gale Knuckle'], 'outro item: pergunta em vez de finalizar');
 await take(RARE, false);
@@ -213,6 +216,52 @@ await take(RING, false);
 same(rows(), [], 'cópia de antes do craft não entra no craft novo');
 await take(RARE, false);
 same([cost.view().phase, cost.view().note, cost.history().length], ['end', 'craftcost.noStacks', 2], 'sem nenhuma currency gravada: não salva um craft vazio');
+
+on.cmd({ type: 'discard' });
+
+// A purchase takes one currency and brings another: what was paid is not spent on the craft.
+await take(RING, false);
+await orb('regal', 5);
+on.cmd({ type: 'remove', id: 'regal' });
+on.cmd({ type: 'buy' });
+await orb('regal', 5);
+same(cost.view().paying, [], 'nenhuma outra currency gravada: não pergunta o pagamento');
+await orb('exalted', 300);
+await orb('exalted', 290);
+on.cmd({ type: 'buy' });
+await orb('regal', 3);
+same(cost.view().paying, ['exalted'], 'depois da compra pergunta com o que pagou, menos a própria comprada');
+for (const n of [0, -5, 1.5, 301, NaN]) on.cmd({ type: 'pay', id: 'exalted', n });
+on.cmd({ type: 'pay', id: 'regal', n: 1 });
+same(cost.view().paying, ['exalted'], 'quantidade ou moeda que não vale: continua perguntando');
+on.cmd({ type: 'pay', id: 'exalted', n: 100 });
+same([cost.view().paying, cost.view().rows[1].paid, rows()[1]], [[], 100, ['exalted', 300, null, null]], 'pago registrado; a leitura de antes da compra não vale mais');
+await orb('exalted', 200);
+same(cost.view().note, 'craftcost.did.equal', 'o que havia agora já desconta o pago');
+on.cmd({ type: 'buy' });
+on.cmd({ type: 'pay-only' });
+same([cost.view().buying, cost.view().paying], [false, ['regal', 'exalted']], 'Só paguei: pergunta sem esperar uma pilha');
+on.cmd({ type: 'pay', id: 'exalted', n: 50 });
+on.cmd({ type: 'undo' });
+same(cost.view().rows[1].paid, 100, 'desfazer devolve o pagamento');
+await take(RARE, false);
+await orb('exalted', 180);
+on.cmd({ type: 'pay-only' });
+await orb('regal', 6);
+same([cost.view().phase, rows()], ['end', [['regal', 8, 6, 2], ['exalted', 300, 180, 20]]], 'com a pergunta aberta o craft não é salvo');
+const before = cost.history().length;
+on.cmd({ type: 'pay', id: 'exalted', n: 5 });
+same([cost.view().phase, cost.history().length - before, cost.history()[0].rows.map((r) => r.n)], ['done', 1, [2, 15]], 'pagamento lembrado no fim: desconta, mantém a leitura e salva');
+on.cmd({ type: 'undo' });
+on.cmd({ type: 'pay-only' });
+on.cmd({ type: 'pay-skip' });
+same([cost.view().phase, cost.history()[0].rows.map((r) => r.n)], ['done', [2, 20]], 'Paguei com outra: não desconta nada e termina');
+on.cmd({ type: 'undo' });
+on.cmd({ type: 'buy' });
+await orb('regal', 1);
+on.cmd({ type: 'remove', id: 'exalted' });
+same([cost.view().phase, cost.view().paying], ['done', []], 'tirar da conta a única moeda da pergunta: ela some e o craft termina');
+same(readCraft(JSON.stringify({ ...cost.craft(), rows: cost.craft().rows.map(({ paid, ...r }) => r) })).rows[0].paid, 0, 'craft salvo pela versão anterior continua valendo');
 
 // ---------- Recognising the item ----------
 ok(sameItem(RING, MAGIC) && sameItem(MAGIC, RARE) && sameItem(RARE, item('Unique', ['Dream Fragments', 'Sapphire Ring'])), 'normal, mágico, raro e único da mesma base');

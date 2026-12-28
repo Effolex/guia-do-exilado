@@ -540,8 +540,8 @@ export interface CraftCostView {
   phase: 'idle' | 'open' | 'end' | 'done';
   before: { name: string; rarity: string } | null;
   after: { name: string; rarity: string } | null;
-  // key = the English name as iconKey() writes it, to find its place in the stash. now = last quantity copied; spent only when it is known.
-  rows: { id: string; key: string; name: string; image: string; had: number; now: number | null; spent: number | null }[];
+  // key = the English name as iconKey() writes it, to find its place in the stash. paid = left in a purchase, not in the craft. now = last quantity copied; spent only when it is known.
+  rows: { id: string; key: string; name: string; image: string; had: number; paid: number; now: number | null; spent: number | null }[];
   // Stacks not copied again yet.
   pending: number;
   total: { n: string; unit: 'div' | 'ex' | 'c' }[];
@@ -549,11 +549,13 @@ export interface CraftCostView {
   canUndo: boolean;
   // The next stack copied was bought in the middle of the craft.
   buying: boolean;
+  // Rows the purchase may have been paid with, while the player is asked; empty = no question.
+  paying: string[];
   // Another item was copied: the player says which one it is.
   other: string;
 }
 
-export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string };
+export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'pay-skip' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number };
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }

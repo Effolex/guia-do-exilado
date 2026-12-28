@@ -9,13 +9,13 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { exchangeItem } from '../price-check/filters/create-exchange-plan';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
-import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, isActive, isComplete, itemHead, newCraft, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
+import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, removeRow, sameItem, saveCraft, spentOf, toggleEmpty } from './craft-cost';
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
 const MAX_UNDO = 30;
 
-const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, other: '' };
+const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], other: '' };
 
 // The main window keeps the craft; the F7 overlay only draws it. Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -31,6 +31,8 @@ export class CraftCostService {
   private readonly past = signal<(Craft | null)[]>([]);
   private readonly note = signal('');
   private readonly buying = signal(false);
+  // After a purchase: which stack paid for it. `bought` cannot be the answer.
+  private readonly paying = signal<{ bought: string } | null>(null);
   // Text of an item that does not look like the one being crafted.
   private readonly other = signal('');
   // One stack at a time: the first Portuguese item waits for the lists.
@@ -43,7 +45,7 @@ export class CraftCostService {
       const h = itemHead(text);
       return { name: h.name, rarity: h.rarity };
     };
-    const rows = c.rows.map((r) => ({ id: r.id, key: iconKey(r.text), name: this.data.gameName(r.text), image: r.image, had: r.start + r.bought, now: r.now, spent: spentOf(r), one: r.one }));
+    const rows = c.rows.map((r) => ({ id: r.id, key: iconKey(r.text), name: this.data.gameName(r.text), image: r.image, had: r.start + r.bought, paid: r.paid, now: r.now, spent: spentOf(r), one: r.one }));
     const { div, unpriced } = costOf(rows.map((r) => ({ n: r.spent ?? 0, one: r.one })));
     return {
       phase: c.done ? 'done' : c.after === null ? 'open' : 'end',
@@ -55,6 +57,7 @@ export class CraftCostService {
       note: [this.note(), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''].filter(Boolean).join(' · '),
       canUndo: this.past().length > 0,
       buying: this.buying(),
+      paying: this.paying() ? this.payers(c, this.paying()!.bought) : [],
       other: this.other() && itemHead(this.other()).name,
     };
   });
@@ -99,8 +102,11 @@ export class CraftCostService {
     this.note.set('');
   }
 
+  private readonly payers = (c: Craft, bought: string): string[] => c.rows.filter((r) => r.id !== bought && hadOf(r) > 0).map((r) => r.id);
+
   private begin(text: string): void {
     this.buying.set(false);
+    this.paying.set(null);
     this.change(newCraft(text, Date.now()), '');
     // The lists load while the player goes for the first stack.
     this.warm();
@@ -132,15 +138,19 @@ export class CraftCostService {
     if (!isActive(c) || c.id !== id) return;
     const { craft, result } = addStack(c, stack, buy);
     const said = this.i18n.t('craftcost.did.' + result, { n: stack.n, item: this.data.gameName(stack.text) });
+    if (buy && this.payers(craft, stack.id).length) this.paying.set({ bought: stack.id });
     if (craft === c) this.note.set(said);
     else this.change(craft, said);
   }
 
-  // Every step goes through here: it can be undone, and the craft ends by itself when nothing is left to copy.
+  // Every step goes through here: it can be undone, and the craft ends by itself when nothing is left to copy or to answer.
   private change(next: Craft | null, note: string): void {
     this.past.update((p) => [...p, this.craft()].slice(-MAX_UNDO));
     this.note.set(note);
-    if (!next || next.done || !isComplete(next)) return this.craft.set(next);
+    const asked = this.paying();
+    // The stack in question was left out: nothing to ask any more.
+    if (asked && !(next && this.payers(next, asked.bought).length)) this.paying.set(null);
+    if (!next || next.done || this.paying() || !isComplete(next)) return this.craft.set(next);
     const done = { ...next, done: true };
     this.craft.set(done);
     this.history.update((h) => saveCraft(h, done));
@@ -166,8 +176,17 @@ export class CraftCostService {
     if (now?.done && !back?.done) this.remove(now.id);
     this.past.set(past.slice(0, -1));
     this.craft.set(back);
+    this.paying.set(null);
     this.other.set('');
     this.note.set(this.i18n.t('craftcost.undone'));
+  }
+
+  private pay(id: string, n: number): void {
+    const c = this.craft();
+    const row = isActive(c) && this.view().paying.includes(id) ? c.rows.find((r) => r.id === id) : undefined;
+    if (!isActive(c) || !row || !Number.isInteger(n) || n <= 0 || n > hadOf(row)) return;
+    this.paying.set(null);
+    this.change(payWith(c, id, n), this.i18n.t('craftcost.did.paid', { n, item: this.data.gameName(row.text) }));
   }
 
   run(cmd: CraftCostCommand): void {
@@ -179,6 +198,14 @@ export class CraftCostService {
         return this.undo();
       case 'buy':
         return this.buying.update((v) => !v && isActive(c));
+      case 'pay-only':
+        return isActive(c) && this.payers(c, '').length ? this.paying.set({ bought: '' }) : undefined;
+      case 'pay':
+        return this.pay(cmd.id, cmd.n);
+      case 'pay-skip':
+        this.paying.set(null);
+        // The last stack may have been copied while the question was open.
+        return isActive(c) && isComplete(c) ? this.change(c, '') : undefined;
       case 'same':
         this.other.set('');
         return other ? this.finish(other) : undefined;
@@ -187,6 +214,7 @@ export class CraftCostService {
         return other ? this.begin(other) : undefined;
       case 'discard':
         this.other.set('');
+        this.paying.set(null);
         return isActive(c) ? this.change(null, '') : undefined;
       case 'close':
         this.past.set([]);

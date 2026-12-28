@@ -15,6 +15,8 @@ export interface CraftRow extends Omit<CraftStack, 'n'> {
   start: number;
   // Added in the middle of the craft.
   bought: number;
+  // Left to pay for purchases: not spent in the craft.
+  paid: number;
   // Last quantity copied after the first; null = not copied again yet.
   now: number | null;
 }
@@ -124,7 +126,10 @@ export const newCraft = (text: string, at: number): Craft => ({ id: String(at), 
 
 export const isActive = (c: Craft | null): c is Craft => !!c && !c.done;
 
-export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : Math.max(0, r.start + r.bought - r.now));
+// What there was for the craft.
+export const hadOf = (r: CraftRow): number => r.start + r.bought - r.paid;
+
+export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : Math.max(0, hadOf(r) - r.now));
 
 export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null).length;
 
@@ -133,17 +138,23 @@ export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.leng
 
 export type StackResult = 'recorded' | 'bought' | 'read' | 'equal' | 'late' | 'more';
 
+// A purchase before the end makes an earlier reading old; at the end the stack was copied after it.
+const again = (c: Craft, r: CraftRow): number | null => (c.after === null ? null : r.now);
+
 // First copy = what the player had; the next ones = what is left. `buy`: this stack was bought in the middle of the craft.
 export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; result: StackResult } {
   const { n, ...kind } = s;
   const old = c.rows.find((r) => r.id === s.id);
   const put = (row: CraftRow): Craft => ({ ...c, rows: old ? c.rows.map((r) => (r === old ? row : r)) : [...c.rows, row] });
-  if (buy) return { craft: put(old ? { ...old, bought: old.bought + n } : { ...kind, start: 0, bought: n, now: null }), result: 'bought' };
-  if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, now: null }), result: 'recorded' } : { craft: c, result: 'late' };
+  if (buy) return { craft: put(old ? { ...old, bought: old.bought + n, now: again(c, old) } : { ...kind, start: 0, bought: n, paid: 0, now: null }), result: 'bought' };
+  if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, paid: 0, now: null }), result: 'recorded' } : { craft: c, result: 'late' };
   // The same copy twice in a row says nothing before the craft ends.
-  if (c.after === null && old.now === null && n === old.start + old.bought) return { craft: c, result: 'equal' };
-  return { craft: put({ ...old, now: n }), result: n > old.start + old.bought ? 'more' : 'read' };
+  if (c.after === null && old.now === null && n === hadOf(old)) return { craft: c, result: 'equal' };
+  return { craft: put({ ...old, now: n }), result: n > hadOf(old) ? 'more' : 'read' };
 }
+
+// The purchase took `n` of this stack.
+export const payWith = (c: Craft, id: string, n: number): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, paid: r.paid + n, now: again(c, r) } : r)) });
 
 // No stack left to copy; a second click takes the mark back.
 export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.map((r) => (r.id === id ? { ...r, now: r.now === 0 ? null : 0 } : r)) });
@@ -188,7 +199,7 @@ export function readCraft(raw: string | null): Craft | null {
   if (!v || typeof v.id !== 'string' || !isCount(v.at) || typeof v.before !== 'string' || !Array.isArray(v.rows)) return null;
   const rows = v.rows
     .filter((r) => !!r && [r.id, r.group, r.text].every((s) => typeof s === 'string') && isCount(r.start) && isCount(r.bought))
-    .map((r) => ({ ...r, image: String(r.image ?? ''), now: isCount(r.now) ? r.now : null, one: amount(r.one) }));
+    .map((r) => ({ ...r, image: String(r.image ?? ''), paid: isCount(r.paid) ? r.paid : 0, now: isCount(r.now) ? r.now : null, one: amount(r.one) }));
   return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows };
 }
 

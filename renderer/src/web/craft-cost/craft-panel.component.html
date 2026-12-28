@@ -42,6 +42,9 @@
             @if (r.now !== null) {
               → {{ r.now }}
             }
+            @if (r.paid) {
+              · {{ 'craftcost.paid' | t: { n: r.paid } }}
+            }
           </span>
         </span>
         @if (r.spent !== null) {
@@ -71,9 +74,40 @@
   <p class="said">{{ v.note }}</p>
 }
 
-@if (v.phase === 'open' || v.phase === 'end') {
+@if (payers().length) {
+  <div class="pay">
+    <p [class.bad]="tooMuch()">{{ tooMuch() ? ('craftcost.pay.max' | t: { n: left() ?? 0 }) : ('craftcost.pay.q' | t) }}</p>
+    <div class="who">
+      @for (r of payers(); track r.id) {
+        <button type="button" class="btn2" [class.on]="payer() === r.id" [attr.aria-pressed]="payer() === r.id" (click)="payer.set(r.id)" [title]="r.name" [attr.aria-label]="r.name">
+          @if (icon()(r.key) || r.image; as src) {
+            <img [src]="src" alt="" draggable="false" />
+          } @else {
+            {{ r.name }}
+          }
+        </button>
+      }
+    </div>
+    <div class="num">
+      <output>{{ typed() || '0' }}</output>
+      <button type="button" class="ib" (click)="typed.set('')" [title]="'craftcost.pay.clear' | t" [attr.aria-label]="'craftcost.pay.clear' | t">×</button>
+    </div>
+    <div class="keys">
+      @for (k of KEYS; track k) {
+        <button type="button" class="btn2" (click)="press(k)">{{ k }}</button>
+      }
+    </div>
+    <div class="acts">
+      <button type="button" class="btn2 on" [disabled]="!canPay()" (click)="cmd({ type: 'pay', id: payer(), n: +typed() })">{{ 'craftcost.pay.ok' | t }}</button>
+      <button type="button" class="btn2" (click)="cmd({ type: 'pay-skip' })" [title]="'craftcost.pay.skip.d' | t">{{ 'craftcost.pay.skip' | t }}</button>
+    </div>
+  </div>
+} @else if (v.phase === 'open' || v.phase === 'end') {
   <div class="acts">
     <button type="button" class="btn2" [class.on]="v.buying" [attr.aria-pressed]="v.buying" (click)="cmd({ type: 'buy' })" [title]="'craftcost.buy.d' | t">{{ (v.buying ? 'craftcost.buying' : 'craftcost.buy') | t }}</button>
+    @if (v.buying && v.rows.length) {
+      <button type="button" class="btn2" (click)="cmd({ type: 'pay-only' })" [title]="'craftcost.pay.only.d' | t">{{ 'craftcost.pay.only' | t }}</button>
+    }
     @if (sure()) {
       <button type="button" class="btn2 danger" (click)="cmd({ type: 'discard' })">{{ 'craftcost.discard.sure' | t }}</button>
     } @else {

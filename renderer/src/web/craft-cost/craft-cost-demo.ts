@@ -3,10 +3,10 @@ import { iconKey } from '../background/icons.service';
 import type { CraftCostView } from '../background/models';
 
 export function demoCraftView(phase: string): CraftCostView {
-  const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, now, spent: now === null ? null : had - now });
-  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, other: '' };
+  const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, paid: 0, now, spent: now === null ? null : had - now });
+  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', canUndo: false, buying: false, paying: [], other: '' };
   if (phase === 'idle') return base;
-  const open = phase === 'open';
+  const open = phase === 'open' || phase === 'pay' || phase === 'buy';
   const done = phase === 'done';
   return {
     ...base,
@@ -22,6 +22,8 @@ export function demoCraftView(phase: string): CraftCostView {
     pending: open ? 4 : done ? 0 : 1,
     total: open ? [{ n: '0', unit: 'ex' }] : [{ n: '1,4', unit: 'div' }, { n: '56', unit: 'c' }],
     canUndo: true,
+    buying: phase === 'buy',
+    paying: phase === 'pay' ? ['transmute', 'greater-regal-orb', 'exalted'] : [],
     other: phase === 'other' ? 'Gale Knuckle' : '',
   };
 }
