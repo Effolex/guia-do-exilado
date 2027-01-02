@@ -45,7 +45,10 @@
   }
 
   @if (v.shelf.length && v.phase !== 'done') {
-    <p class="hint kept">{{ 'craftcost.shelf' | t: { n: v.shelf.length } }}</p>
+    <p class="hint kept">{{ (v.tabs > 1 ? 'craftcost.shelf.tabs' : 'craftcost.shelf') | t: { n: v.shelf.length, tabs: v.tabs } }}</p>
+    @if (v.phase === 'end' && v.tabsLeft) {
+      <p class="said">{{ 'craftcost.tabsLeft' | t: { n: v.tabsLeft, tabs: v.tabs } }}</p>
+    }
     <div class="shelf">
       @for (s of v.shelf; track s.key) {
         <span [class.none]="!s.n" [title]="s.name">

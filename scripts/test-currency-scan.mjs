@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { ok, same, done } = collector('leitura de currency');
 const { decodePng } = require('../main/src/rewards-scan/icon-png.cjs');
 const { DIGITS } = require('../main/src/currency-scan/digit-shapes.cjs');
-const { templateOf, readInventory, readStash, findGrid } = require('../main/src/currency-scan/screen-read.cjs');
+const { templateOf, readInventory, readStash, readTab, findGrid } = require('../main/src/currency-scan/screen-read.cjs');
 
 const pub = path.join(ROOT, 'renderer/public');
 const icons = JSON.parse(fs.readFileSync(path.join(pub, 'data/icons.json'), 'utf8')).names;
@@ -131,6 +131,38 @@ function inventory(list) {
 }
 same(readInventory(blank(), W, H, 0, templates), { ok: false, error: 'closed' }, 'inventário fechado');
 same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { ok: false, error: 'size' }, 'outra resolução: avisa em vez de arriscar');
+
+// ---------- Ordinary stash tab ----------
+{
+  const X0 = Math.round((17 / 1079) * H);
+  const Y0 = Math.round((127 / 1079) * H);
+  const at = (r, c) => [Math.round(X0 + c * CELL), Math.round(Y0 + r * CELL)];
+  const draw = (list, { lines = 12, open = 1 } = {}) => {
+    const px = blank();
+    const step = (CELL * 12) / lines;
+    for (let i = 0; i < 4; i++) fill(px, X0 + 20 + i * 70, Y0 - 28, 60, 24, i === open ? [60, 90, 110] : [30, 50, 65]);
+    for (let i = 0; i <= lines; i++) {
+      fill(px, Math.round(X0 + i * step), Y0, 1, Math.round(CELL * 12), [60, 70, 80]);
+      fill(px, X0, Math.round(Y0 + i * step), Math.round(CELL * 12), 1, [60, 70, 80]);
+    }
+    for (const { r, c, name, n } of list) {
+      const [x, y] = at(r, c);
+      fill(px, x + 1, y + 1, size - 2, size - 2, [29, 3, 3]);
+      drawArt(px, x, y, size, name);
+      if (n) drawNumber(px, x, y, n);
+    }
+    return px;
+  };
+  const list = [{ r: 0, c: 11, name: 'vaal orb', n: 20 }, { r: 3, c: 2, name: 'vaal orb', n: 7 }, { r: 11, c: 0, name: 'diluted liquid ire', n: 5 }, { r: 11, c: 11, name: 'diluted liquid guilt', n: 4 }];
+  const got = readTab(draw(list), W, H, 0, templates);
+  same(got?.items?.map((i) => [i.name, i.n]), [['vaal orb', 20], ['vaal orb', 7], ['diluted liquid ire', 5], ['diluted liquid guilt', 4]], 'aba comum: cada pilha, também as que só mudam de cor');
+  same(got?.layout?.slice(0, 2), ['11,0 vaal orb', '2,3 vaal orb'], 'e onde está cada uma');
+  const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const strip = (open) => readTab(draw(list.slice(0, 1), { open }), W, H, 0, templates).tab;
+  same([far(got.tab, strip(1)), far(got.tab, strip(2)) > 6], [0, true], 'os nomes das abas dizem qual está aberta');
+  same(readTab(draw([], { lines: 24 }), W, H, 0, templates), { ok: false, error: 'quad' }, 'aba quad: avisa em vez de arriscar');
+  same(readTab(blank(), W, H, 0, templates), null, 'sem a grade: tenta a aba especial');
+}
 
 // ---------- Stash tab ----------
 {

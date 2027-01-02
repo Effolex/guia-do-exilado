@@ -161,4 +161,12 @@ function readMark(bgra, stride, x, y, size) {
   return row.length === 2 || row.length === 3 ? row.length : 1;
 }
 
-module.exports = { readNumber, readMark, digitBoxes, shapeOf, part, blobs, NUMBER };
+// Level written the same way on uncut gems: I to V. 0 = something else.
+function readLevel(bgra, stride, x, y, size) {
+  const tall = blobs(part(bgra, stride, x, y, size, MARK)).filter((b) => b.h >= MARK_H[0] * size && b.h <= MARK_H[1] * size);
+  const row = tall.filter((b) => Math.abs(b.y - tall.at(-1).y) <= 1);
+  const marks = row.map((b) => (b.w <= MARK_W * size ? 'I' : b.w >= 0.13 * size && b.w <= 0.25 * size ? 'V' : '?')).join('');
+  return ['', 'I', 'II', 'III', 'IV', 'V'].indexOf(marks);
+}
+
+module.exports = { readNumber, readMark, readLevel, digitBoxes, shapeOf, part, blobs, NUMBER };

@@ -102,7 +102,8 @@ async function scanOnce({ map = false, own = false } = {}) {
     busy = false;
   }
   dlog('leitura de currency', { onde: craft ? 'baú' : own ? 'inventário (estoque)' : 'inventário', lidas: result.items?.length, duvidas: result.doubts?.length, erro: result.error || '-', ms: Date.now() - t0 });
-  if (craft) return overlays.send(shared.mainWin, 'craft:scan', result);
+  // Without the marks of an ordinary tab, it is the special one chosen in the overlay.
+  if (craft) return overlays.send(shared.mainWin, 'craft:scan', result.ok && !result.tab ? { ...result, special: shared.config?.stash?.tab || 'currency' } : result);
   // The result shows in the capsule, which is only there in town while the counting is on.
   if (!currencyCount.isOn()) currencyCount.toggle();
   overlays.send(shared.mainWin, 'currency:scan', own ? { ...result, own } : result);

@@ -516,8 +516,8 @@ same(readCraft(JSON.stringify(cost.craft())), cost.craft(), 'o craft em andament
 
 // The stash tab read from the screen, before and after.
 {
-  const scan = async (items, doubts = []) => {
-    on.scan({ ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: '', n })), doubts: doubts.map((id) => ({ name: names[id].toLowerCase(), icon: '', n: null })), hidden: 0 });
+  const scan = async (items, doubts = [], special = 'currency') => {
+    on.scan({ ok: true, special, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: '', n })), doubts: doubts.map((id) => ({ name: names[id].toLowerCase(), icon: '', n: null })), hidden: 0 });
     await settle();
   };
   on.cmd({ type: 'discard' });
@@ -547,20 +547,83 @@ same(readCraft(JSON.stringify(cost.craft())), cost.craft(), 'o craft em andament
   await new Promise((r) => setTimeout(r, 3));
   await take(RING, false);
   await scan({ exalted: 50, chaos: 20 });
-  await scan({ regal: 4 });
+  await scan({ regal: 4 }, [], 'runes1');
   await take(RARE, false);
   await scan({ exalted: 40, chaos: 20 });
   same(cost.view().phase, 'end', 'duas abas lidas antes: espera a segunda');
-  await scan({ regal: 1 });
+  same([cost.view().tabs, cost.view().tabsLeft], [2, 1], 'e diz quantas faltam');
+  await scan({ regal: 1 }, [], 'runes1');
   same([cost.view().phase, rows()], ['done', [['exalted', 50, 40, 10], ['chaos', 20, 20, 0], ['regal', 4, 1, 3]]], 'todas lidas de novo: termina sozinho');
 
   await new Promise((r) => setTimeout(r, 3));
   await take(RING, false);
   await orb('exalted', 30);
   await scan({ exalted: 25, chaos: 9 });
-  same(rows(), [['exalted', 30, 25, 5]], 'pilha gravada com Ctrl+C e já gasta: a leitura vale como a quantidade de agora');
+  same(rows(), [['exalted', 30, 25, 5], ['chaos', 9, null, null]], 'pilha gravada com Ctrl+C e já gasta: a leitura vale como a quantidade de agora');
   on.scan({ ok: false, error: 'closed' });
   await settle();
   same(cost.view().note, 'craftcost.read.closed', 'aba não encontrada: avisa');
+
+  // ---------- Ordinary tabs ----------
+  // list = [column, row, id, n]; strip = the colours of the tab names.
+  const A = [10, 10, 40, 10];
+  const B = [10, 40, 10, 10];
+  const tab = async (strip, list, doubts = [], hidden = 0) => {
+    on.scan({
+      ok: true,
+      id: 1,
+      tab: strip,
+      layout: list.map(([x, y, id]) => `${x},${y} ${names[id].toLowerCase()}`),
+      items: list.map(([, , id, n]) => ({ name: names[id].toLowerCase(), icon: '', n })),
+      doubts: doubts.map((id) => ({ name: id && names[id].toLowerCase(), icon: '', n: null })),
+      hidden,
+    });
+    await settle();
+  };
+  const fresh = async () => {
+    on.cmd({ type: 'discard' });
+    await new Promise((r) => setTimeout(r, 3));
+    await take(RING, false);
+  };
+  const shelf = () => Object.fromEntries(cost.view().shelf.map((x) => [x.name, x.n]));
+  await fresh();
+  await tab(A, [[0, 0, 'regal', 5], [1, 0, 'regal', 7], [2, 0, 'exalted', 20]]);
+  same(shelf(), { 'Regal Orb': 12, 'Exalted Orb': 20 }, 'aba comum: pilhas iguais viram uma quantidade só');
+  await tab(A, [[0, 0, 'regal', 5], [1, 0, 'regal', 7], [2, 0, 'exalted', 20]]);
+  same([shelf()['Regal Orb'], cost.view().tabs, cost.view().note], [12, 1, 'craftcost.read.same'], 'a mesma aba duas vezes não soma em dobro');
+  await tab(B.map((v) => v + 30), [[0, 0, 'regal', 5], [1, 0, 'regal', 7], [2, 0, 'exalted', 20]]);
+  same(cost.view().tabs, 1, 'nem com o mouse em cima do nome da aba: o conteúdo é o mesmo');
+  await tab(B, [[3, 3, 'regal', 10], [4, 4, 'exalted', 30], [5, 5, 'mystery', 2]]);
+  same([shelf(), rows()], [{ 'Regal Orb': 22, 'Exalted Orb': 50, 'Mystery Orb': 2 }, [['exalted', 50, null, null]]], 'outra aba: soma com a primeira, também na linha que já existia');
+  await orb('regal', 5);
+  same([cost.view().note, rows().length], ['craftcost.did.spread', 1], 'Ctrl+C em uma de várias pilhas: avisa em vez de contar as outras como gastas');
+  await take(RARE, false);
+  await tab(A, [[2, 0, 'exalted', 15]]);
+  same([cost.view().phase, cost.view().tabsLeft, rows()], ['end', 1, [['exalted', 50, 45, 5], ['regal', 22, 10, 12]]], 'pilha que sumiu foi gasta; falta a outra aba');
+  same(cost.view().rows.map((r) => r.wait), [true, true], 'o que também está na outra aba continua esperando');
+  await tab([90, 10, 10, 10], [[0, 0, 'chaos', 9]]);
+  same([cost.view().phase, cost.view().note], ['end', 'craftcost.read.unread'], 'aba que não foi lida antes não entra na conta');
+  await tab(B, [[3, 3, 'regal', 10], [4, 4, 'exalted', 30], [5, 5, 'mystery', 1]]);
+  same([cost.view().phase, rows(), cost.history()[0].rows.map((r) => [r.text, r.n])], ['done', [['exalted', 50, 45, 5], ['regal', 22, 10, 12], ['mystery', 2, 1, 1]], [['Exalted Orb', 5], ['Regal Orb', 12], ['Mystery Orb', 1]]], 'todas relidas: termina com a soma certa');
+
+  await fresh();
+  await tab(A, [[0, 0, 'regal', 5], [1, 0, 'mystery', 7]]);
+  await tab(A, [[1, 0, 'mystery', 7]], [''], 0);
+  same(rows(), [], 'pilha que sumiu com um espaço não lido: pode estar ali, não vira gasto');
+  await tab(A, [[1, 0, 'mystery', 7]], ['regal']);
+  same(rows(), [], 'pilha com número duvidoso também não');
+  await tab(A, [[0, 0, 'regal', 5], [1, 0, 'mystery', 4]]);
+  same(rows(), [['mystery', 7, 4, 3]], 'lida com certeza: mostra o gasto');
+  const kept = cost.craft();
+  same(readCraft(JSON.stringify(kept)), kept, 'as abas voltam depois de reabrir o app');
+  await fresh();
+  await tab(A, [[0, 0, 'regal', 5]], ['mystery']);
+  await tab(A, [[0, 0, 'regal', 5], [1, 0, 'mystery', 7]]);
+  same([shelf()['Mystery Orb'], rows()], [7, []], 'dúvida da primeira leitura entra na segunda');
+  const old = { ...cost.craft(), tabs: undefined, shelf: { exalted: 300, chaos: 20 }, rows: [] };
+  same(readCraft(JSON.stringify(old)).tabs.map((t) => [t.key, t.before]), [['old', { exalted: 300, chaos: 20 }]], 'craft lido pela versão anterior continua valendo');
+  on.scan({ ok: false, error: 'quad' });
+  await settle();
+  same(cost.view().note, 'craftcost.read.quad', 'aba quad: avisa');
 }
 done();

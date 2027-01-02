@@ -34,10 +34,41 @@ export interface Craft {
   after: string | null;
   done: boolean;
   rows: CraftRow[];
-  // Quantities by id, as the stash tabs were read from the screen before the craft. Only what changes becomes a row.
-  shelf?: Record<string, number>;
-  // Of those, the ones read again after the finished item was copied.
-  again?: string[];
+  // Quantities by id, as the stash tabs were read from the screen before the craft, all tabs together. Only what changes becomes a row.
+  shelf?: Bag;
+  tabs?: CraftTab[];
+}
+
+type Bag = Record<string, number>;
+
+// How a stash tab is known again: a special one by its id, an ordinary one by the colours of the tab names (the open one is lighter) or by what is in it.
+interface TabMark {
+  key: string;
+  strip?: number[];
+  // 'column,row name' of each stack.
+  layout?: string[];
+}
+
+export interface CraftTab extends TabMark {
+  before: Bag;
+  // Last reading after the first; null = not read again.
+  now: Bag | null;
+  // Ids read again after the finished item was copied.
+  again: string[];
+  // In more than one stack: a single copy does not say how many there are.
+  many: string[];
+  // Not certain in the first reading.
+  unsure: string[];
+  // Boxes nothing is known of.
+  blind: number;
+}
+
+// One reading of a tab; stacks of the same currency are already together.
+export interface TabReading extends TabMark {
+  stacks: CraftStack[];
+  many: string[];
+  unsure: string[];
+  blind: number;
 }
 
 export interface SpentRow {
@@ -190,11 +221,14 @@ export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : 
 
 export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null || r.early).length;
 
-// Everything the screen showed before the craft was read again: another tab may still be missing.
-const shelfRead = (c: Craft): boolean => Object.entries(c.shelf ?? {}).every(([id, n]) => !n || !!c.again?.includes(id));
+// Tabs read before the craft with something not read again after it.
+export const tabsLeft = (c: Craft): number => (c.tabs ?? []).filter((t) => Object.entries(t.before).some(([id, n]) => n > 0 && !t.again.includes(id))).length;
+
+// The copy of one stack says nothing about the others.
+export const isSpread = (c: Craft, id: string): boolean => (c.tabs ?? []).some((t) => t.many.includes(id)) || (c.tabs ?? []).filter((t) => (t.now ?? t.before)[id] > 0).length > 1;
 
 // The item was copied again and every stack was read.
-export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c) && shelfRead(c);
+export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c) && !tabsLeft(c);
 
 export type StackResult = 'recorded' | 'bought' | 'read' | 'equal' | 'late' | 'more';
 
@@ -210,33 +244,122 @@ function fromShelf(c: Craft, { n: _n, ...kind }: CraftStack): CraftRow | undefin
 // Purchases are paid with these: they are rows from the start.
 const PAY_WITH = ['divine', 'exalted', 'chaos'];
 
-// The stacks of a reading the craft needs: what changed, and what already has a row.
-export function readingUse(c: Craft, stacks: readonly { id: string; n: number }[]): { first: boolean; ids: string[] } {
-  const rows = new Map(c.rows.map((r) => [r.id, hadOf(r)]));
-  const shelf = c.shelf ?? {};
-  const moved = stacks.filter((s) => (rows.get(s.id) ?? shelf[s.id] ?? s.n) !== s.n).map((s) => s.id);
-  // Nothing moved yet, or a tab not read before: still the "before".
-  const first = c.after === null && !moved.length && stacks.some((s) => shelf[s.id] === undefined);
-  const use = first ? stacks.filter((s) => PAY_WITH.includes(s.id) && s.n > 0 && !rows.has(s.id)).map((s) => s.id) : [...moved.filter((id) => !rows.has(id)), ...stacks.filter((s) => rows.has(s.id)).map((s) => s.id)];
-  return { first, ids: use };
+// The game draws the strip always the same: two readings of a tab gave 0, two different tabs 26.
+const SAME_STRIP = 6;
+const SAME_LAYOUT = 0.8;
+const MIN_LAYOUT = 3;
+
+const sameStrip = (a: number[] = [], b: number[] = []): boolean => a.length > 0 && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= SAME_STRIP);
+
+// The names moved, or the mouse was on them.
+function sameLayout(a: string[] = [], b: string[] = []): boolean {
+  const both = a.filter((x) => b.includes(x)).length;
+  return both >= MIN_LAYOUT && both >= SAME_LAYOUT * Math.max(a.length, b.length);
 }
 
-// A whole stash tab read from the screen. `stacks` carries the price only of what readingUse() asked for.
-export function addReading(c: Craft, stacks: readonly CraftStack[]): { craft: Craft; result: 'first' | 'read' | 'same'; more: string[] } {
-  const { first, ids } = readingUse(c, stacks);
-  const use = stacks.filter((s) => ids.includes(s.id));
-  if (first) {
-    const shelf = { ...Object.fromEntries(stacks.map((s) => [s.id, s.n])), ...c.shelf };
-    return { craft: { ...c, shelf, rows: [...c.rows, ...use.flatMap((s) => fromShelf({ ...c, shelf }, s) ?? [])] }, result: 'first', more: [] };
+// Nothing in common: another tab, whose name is not on the strip.
+const isOther = (a: string[] = [], b: string[] = []): boolean => a.length >= MIN_LAYOUT && b.length >= MIN_LAYOUT && !a.some((x) => b.some((y) => x.replace(/^\S+ /, '') === y.replace(/^\S+ /, '')));
+
+const OLD_TAB = 'old';
+
+function findTab(c: Craft, r: TabReading): CraftTab | undefined {
+  const tabs = c.tabs ?? [];
+  // Read by the version that kept no tabs: only special ones could be.
+  if (r.key) return tabs.find((t) => t.key === r.key) ?? tabs.find((t) => t.key === OLD_TAB && r.stacks.some((s) => t.before[s.id] !== undefined));
+  return tabs.find((t) => !t.key && sameStrip(t.strip, r.strip) && !isOther(t.layout, r.layout)) ?? tabs.find((t) => !t.key && sameLayout(t.layout, r.layout));
+}
+
+const totalOf = (tabs: readonly CraftTab[], id: string): number => tabs.reduce((sum, t) => sum + ((t.now ?? t.before)[id] ?? 0), 0);
+
+function withTabs(c: Craft, tabs: CraftTab[]): Craft {
+  const shelf: Bag = {};
+  for (const t of tabs) for (const [id, n] of Object.entries(t.before)) shelf[id] = (shelf[id] ?? 0) + n;
+  return { ...c, tabs, shelf };
+}
+
+export type ReadingResult = 'first' | 'read' | 'same' | 'unread';
+
+// Before the craft: what the tab holds joins what the others hold.
+function firstReading(c: Craft, r: TabReading): Craft {
+  const before: Bag = {};
+  const now: Bag = {};
+  let rows = c.rows;
+  for (const s of r.stacks) {
+    const row = rows.find((x) => x.id === s.id);
+    before[s.id] = now[s.id] = s.n;
+    if (!row) continue;
+    const put = (next: Partial<CraftRow>) => (rows = rows.map((x) => (x === row ? { ...x, ...next } : x)));
+    if (c.shelf?.[s.id] !== undefined) put({ start: row.start + s.n, now: row.now === null ? null : row.now + s.n });
+    // Copied by hand before: some was already used, or that was only one of the stacks.
+    else if (s.n < hadOf(row)) {
+      before[s.id] = hadOf(row);
+      put({ now: s.n, early: true });
+    } else if (row.now === null && !row.bought && !row.paid) put({ start: s.n });
   }
-  let craft = c.after !== null && c.shelf ? { ...c, again: [...new Set([...(c.again ?? []), ...stacks.map((s) => s.id)])] } : c;
+  const { stacks, ...mark } = r;
+  const used = stacks.some((s) => before[s.id] !== now[s.id]);
+  const next = withTabs({ ...c, rows }, [...(c.tabs ?? []), { ...mark, before, now: used ? now : null, again: [] }]);
+  const pay = stacks.filter((s) => PAY_WITH.includes(s.id) && s.n > 0 && !rows.some((x) => x.id === s.id));
+  return { ...next, rows: [...rows, ...pay.flatMap((s) => fromShelf(next, s) ?? [])] };
+}
+
+// A whole stash tab read from the screen.
+export function addReading(c: Craft, r: TabReading): { craft: Craft; result: ReadingResult; more: string[] } {
+  const ended = c.after !== null;
+  const tab = findTab(c, r);
+  if (!tab && !ended) return { craft: firstReading(c, r), result: 'first', more: [] };
+  const byId = new Map(r.stacks.map((s) => [s.id, s]));
   const more: string[] = [];
-  for (const s of use) {
-    const r = addStack(craft, s);
-    craft = r.craft;
-    if (r.result === 'more') more.push(s.text);
+  const add = (into: Craft, s: CraftStack): Craft => {
+    const { craft, result } = addStack(into, s);
+    if (result === 'more') more.push(s.text);
+    return craft;
+  };
+  // Copied by hand, and in no tab read before.
+  const byHand = (into: Craft): Craft => r.stacks.filter((s) => c.shelf?.[s.id] === undefined && c.rows.some((x) => x.id === s.id)).reduce(add, into);
+  if (!tab) {
+    const craft = byHand(c);
+    return { craft, result: craft === c ? 'unread' : 'read', more };
   }
-  return { craft, result: craft === c ? 'same' : 'read', more };
+
+  const was = tab.now ?? tab.before;
+  const before = { ...tab.before };
+  const now = { ...was };
+  const read: string[] = [];
+  for (const id of new Set([...Object.keys(was), ...byId.keys()])) {
+    const stack = byId.get(id);
+    if (r.unsure.includes(id)) continue;
+    // Not certain the first time, and nothing was used since.
+    if (before[id] === undefined && stack && tab.unsure.includes(id) && !ended && !tab.now) before[id] = stack.n;
+    if (before[id] === undefined) continue;
+    // A stack used up leaves its box empty in an ordinary tab; a special one always shows its boxes.
+    const n = stack?.n ?? (r.key ? null : 0);
+    // It may be in one of the boxes that could not be read.
+    if (n === null || (n < (was[id] ?? 0) && r.blind > tab.blind)) continue;
+    now[id] = n;
+    read.push(id);
+  }
+  const moved = read.some((id) => now[id] !== (was[id] ?? before[id]));
+  const again = ended ? [...new Set([...tab.again, ...read])] : tab.again;
+  const { stacks: _stacks, unsure: _unsure, blind: _blind, many, ...mark } = r;
+  const next: CraftTab = { ...tab, ...mark, before, now: moved || tab.now ? now : null, again, many: [...new Set([...tab.many, ...many])] };
+  const learnt = Object.keys(before).length > Object.keys(tab.before).length;
+  const tabs = (c.tabs ?? []).map((t) => (t === tab ? next : t));
+  let craft = withTabs(c, tabs);
+  for (const id of read) {
+    const n = totalOf(tabs, id);
+    const row = craft.rows.find((x) => x.id === id);
+    const stack = byId.get(id);
+    if (!row && n === craft.shelf![id]) continue;
+    // Gone from the tab and in no row yet: the caller fills in what it is.
+    craft = add(craft, row ? { ...row, n } : (stack && { ...stack, n }) ?? { id, group: '', text: '', image: '', n, one: null });
+    // The same currency is in a tab still to be read again.
+    const waits = ended && tabs.some((t) => t.before[id] > 0 && !t.again.includes(id));
+    if (waits) craft = { ...craft, rows: craft.rows.map((x) => (x.id === id ? { ...x, early: true } : x)) };
+  }
+  craft = byHand(craft);
+  const changed = ended || moved || learnt || craft.rows.some((x, i) => x !== c.rows[i]);
+  return changed ? { craft, result: 'read', more } : { craft: c, result: 'same', more };
 }
 
 // First copy = what the player had; the next ones = what is left. `buy`: this stack was bought in the middle of the craft.
@@ -307,6 +430,10 @@ export function saveCraft(list: SavedCraft[], c: Craft): SavedCraft[] {
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const amount = (v: unknown): number | null => (isCount(v) && v > 0 ? v : null);
 
+const isBag = (v: unknown): v is Bag => !!v && typeof v === 'object' && Object.values(v).every(isCount);
+const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((id) => typeof id === 'string');
+const isTab = (t: CraftTab | null): boolean => !!t && typeof t.key === 'string' && isBag(t.before) && (t.now === null || isBag(t.now)) && isIds(t.again) && isIds(t.many) && isIds(t.unsure) && isCount(t.blind);
+
 function parse<T>(raw: string | null): Partial<T> | null {
   try {
     const v = JSON.parse(raw ?? 'null');
@@ -322,9 +449,10 @@ export function readCraft(raw: string | null): Craft | null {
   const rows = v.rows
     .filter((r) => !!r && [r.id, r.group, r.text].every((s) => typeof s === 'string') && isCount(r.start) && isCount(r.bought))
     .map((r) => ({ ...r, image: String(r.image ?? ''), paid: isCount(r.paid) ? r.paid : 0, now: isCount(r.now) ? r.now : null, one: amount(r.one), early: isCount(r.now) && (typeof r.early === 'boolean' ? r.early : typeof v.after !== 'string') }));
-  const again = Array.isArray(v.again) ? { again: v.again.filter((id: unknown) => typeof id === 'string') } : {};
-  const shelf = v.shelf && typeof v.shelf === 'object' && Object.values(v.shelf).every(isCount) ? { shelf: v.shelf } : {};
-  return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows, ...shelf, ...again };
+  const craft: Craft = { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows };
+  if (Array.isArray(v.tabs) && v.tabs.every(isTab)) return withTabs(craft, v.tabs);
+  // Read by the version that kept no tabs.
+  return isBag(v.shelf) ? withTabs(craft, [{ key: OLD_TAB, before: v.shelf, now: null, again: [], many: [], unsure: [], blind: 0 }]) : craft;
 }
 
 export function readHistory(raw: string | null): SavedCraft[] {

@@ -1,10 +1,13 @@
 'use strict';
 // Currency on a picture of the game: what is in the inventory, or how much there is in each box of a stash tab. Pure: raw BGRA in.
 const { iconFeature, shrink, similarity } = require('../rewards-scan/icon-match.cjs');
-const { readNumber, readMark } = require('./cell-read.cjs');
+const { readNumber, readMark, readLevel } = require('./cell-read.cjs');
 
-// Fractions of the game height, from a 1914 x 1079 capture; the grid hangs from the right edge.
-const GRID = { cell: 52.6 / 1079, right: 647 / 1079, top: 590 / 1079, cols: 12, rows: 5 };
+// Fractions of the game height, from 1079 px high captures; the inventory hangs from the right edge, the stash from the left.
+const BAG = { cell: 52.6 / 1079, right: 647 / 1079, top: 590 / 1079, cols: 12, rows: 5 };
+const TAB = { cell: 52.6 / 1079, left: 17 / 1079, top: 127 / 1079, cols: 12, rows: 12 };
+// The names of the tabs: the one open is lighter, which tells two tabs apart without reading them.
+const STRIP = { left: 30 / 1079, top: 97 / 1079, width: 612 / 1079, height: 26 / 1079, parts: 51 };
 // The digits were learnt from 1080p and blur or break at other sizes: a wrong quantity is worse than none.
 const HEIGHTS = [1040, 1120];
 // How far the real lines may be from there.
@@ -23,6 +26,11 @@ const NUDGE = 0.04;
 // Look-alikes (runes, essences) are compared again with more detail.
 const FINE = 28;
 const FINE_LEAD = 0.04;
+// Thin pictures (Preserved Collarbone: 0.776), when the box has a stack number and nothing else comes near.
+const MIN_THIN = 0.74;
+const THIN_LEAD = 0.12;
+// Every stack has its number: without one, a picture less alike than this is a part of some gear.
+const MIN_BARE = 0.875;
 // A box of the stash tab only has to look like its own item (real capture: 0.82 or more, full or empty).
 const MIN_OWN = 0.7;
 // Brightness against the app's picture: 0.67 or more with the item there, 0.37 or less in an empty box.
@@ -80,14 +88,31 @@ function boxState(bgra, stride, x, y, size) {
       green.push(bgra[k + 1] - Math.max(bgra[k], bgra[k + 2]));
       light.push(Math.max(bgra[k], bgra[k + 1], bgra[k + 2]));
     }
-  const b = middle(blue);
-  const l = middle(light);
+  const b = middle([...blue]);
+  const l = middle([...light]);
   if (b >= 15 && l <= 50) return 'item';
   if (Math.abs(b) <= 4 && l <= 12) return 'empty';
   // The mouse is on it.
   if (middle(green) >= 15 && l <= 50) return 'hover';
   // Red behind gear the character cannot use.
-  return b <= -10 && l <= 60 ? 'gear' : 'other';
+  if (b <= -10 && l <= 60) return 'gear';
+  // Gear over several boxes: its picture crosses this one, but a side still shows the blue.
+  return blueSide(bgra, stride, x, y, size, from, to) ? 'item' : 'other';
+}
+
+function blueSide(bgra, stride, x, y, size, from, to) {
+  return [0, 1, 2, 3].some((side) => {
+    const blue = [];
+    const light = [];
+    for (let p = from; p < size - from; p++)
+      for (let d = from; d < to; d++) {
+        const far = side % 2 ? size - 1 - d : d;
+        const k = ((y + (side < 2 ? p : far)) * stride + x + (side < 2 ? far : p)) * 4;
+        blue.push(bgra[k] - bgra[k + 2]);
+        light.push(Math.max(bgra[k], bgra[k + 1], bgra[k + 2]));
+      }
+    return middle(blue) >= 15 && middle(light) <= 50;
+  });
 }
 
 // The green under the mouse back to the blue of the other boxes, which thin pictures are compared with.
@@ -115,15 +140,17 @@ function lineContrast(bgra, stride, grid, vertical, at, off) {
   return Math.min(LINE_MAX, middle(all));
 }
 
-// null = the inventory is not on the screen.
-function findGrid(bgra, w, h, bandX) {
-  const cell = GRID.cell * h;
-  const grid = { cell, cols: GRID.cols, rows: GRID.rows, x: Math.round(w - bandX - GRID.right * h), y: Math.round(GRID.top * h) };
+// null = the inventory (or an ordinary stash tab, with place = TAB) is not on the screen.
+function findGrid(bgra, w, h, bandX, place = BAG) {
+  const cell = place.cell * h;
+  const { cols, rows } = place;
+  const left = place.left === undefined ? w - bandX - place.right * h : bandX + place.left * h;
+  const grid = { cell, cols, rows, x: Math.round(left), y: Math.round(place.top * h) };
   const seek = Math.max(2, Math.round(SEEK * h));
   const off = Math.max(3, Math.round(cell * 0.08));
-  if (grid.x - seek - off - 2 < 0 || grid.y + cell * GRID.rows + seek + off + 2 >= h || grid.x + cell * GRID.cols + seek + off + 2 >= w) return null;
+  if (grid.x - seek - off - 2 < 0 || grid.y + cell * rows + seek + off + 2 >= h || grid.x + cell * cols + seek + off + 2 >= w) return null;
   const best = (vertical) => {
-    const count = (vertical ? GRID.cols : GRID.rows) - 1;
+    const count = (vertical ? cols : rows) - 1;
     const sums = new Map();
     for (let i = 1; i <= count; i++) {
       const at = Math.round((vertical ? grid.x : grid.y) + i * cell);
@@ -199,20 +226,62 @@ function fineScore(bgra, w, h, x, y, size, art) {
   return best;
 }
 
-// The item of a box. null = no picture of it in the app; template null = more than one could be it.
-function nameBox(bgra, w, h, x, y, size, templates) {
+// Colour alone, without light and dark: liquids of the same kind differ only in it.
+function colourScore(bgra, w, h, x, y, size, art) {
+  const pts = [];
+  const chroma = (c) => {
+    const grey = (c[0] + c[1] + c[2]) / 3;
+    return [c[0] - grey, c[1] - grey, c[2] - grey];
+  };
+  for (let j = 0; j < FINE; j++)
+    for (let i = 0; i < FINE; i++) {
+      const u = (i + 0.5) / FINE;
+      const v = (j + 0.5) / FINE;
+      if (v < 0.34 && u < 0.5) continue;
+      const c = sample(art, u * art.w - 0.5, v * art.h - 0.5);
+      if (c[3] > 200) pts.push([u, v, chroma(c)]);
+    }
+  let best = -1;
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++) {
+      let ab = 0;
+      let aa = 0;
+      let bb = 0;
+      for (const [u, v, a] of pts) {
+        const b = chroma(sample({ bgra, w, h }, x + dx + u * size - 0.5, y + dy + v * size - 0.5));
+        for (let k = 0; k < 3; k++) {
+          ab += a[k] * b[k];
+          aa += a[k] ** 2;
+          bb += b[k] ** 2;
+        }
+      }
+      best = Math.max(best, ab / Math.sqrt(aa * bb || 1));
+    }
+  return best;
+}
+
+const LEVEL = /^(uncut support gem) \(level \d+\)$/;
+
+// The item of a box. null = no picture of it in the app; template null = more than one could be it. num = the number on it.
+function nameBox(bgra, w, h, x, y, size, templates, num) {
   const straight = shrink(bgra, w, x, y, size, size, false);
   const close = templates.filter((t) => similarity(straight, t) >= FIRST_LOOK - 0.1);
   if (!close.length) return null;
   const seen = views(bgra, w, h, x, y, size);
   const ranked = close.map((t) => ({ t, s: bestView(seen, t) })).sort((a, b) => b.s - a.s);
-  if (ranked[0].s < MIN_ICON) return null;
+  const thin = num.ok && num.n !== null && ranked[0].s >= MIN_THIN && ranked[0].s - (ranked[1]?.s ?? 0) >= THIN_LEAD;
+  if (ranked[0].s < MIN_ICON && !thin) return null;
+  if (num.n === null && num.ok && ranked[0].s < MIN_BARE) return null;
   const tied = ranked.filter((r) => ranked[0].s - r.s < TIE).map((r) => r.t);
   if (tied.length === 1) return { template: tied[0] };
   const orb = ORBS.find((o) => tied.every((t) => t.name.replace(/^(?:greater|perfect) /, '') === o));
   if (orb) return { template: tied.find((t) => t.name === KIND[readMark(bgra, w, x, y, size)] + orb) ?? null };
-  const fine = tied.map((t) => ({ t, s: fineScore(bgra, w, h, x, y, size, t.art) })).sort((a, b) => b.s - a.s);
-  return { template: fine[0].s - fine[1].s >= FINE_LEAD ? fine[0].t : null };
+  if (tied.every((t) => LEVEL.test(t.name))) return { template: tied.find((t) => t.name.endsWith(`(level ${readLevel(bgra, w, x, y, size)})`)) ?? null };
+  for (const score of [fineScore, colourScore]) {
+    const by = tied.map((t) => ({ t, s: score(bgra, w, h, x, y, size, t.art) })).sort((a, b) => b.s - a.s);
+    if (by[0].s - by[1].s >= FINE_LEAD) return { template: by[0].t };
+  }
+  return { template: null };
 }
 
 const readable = (h) => h >= HEIGHTS[0] && h <= HEIGHTS[1];
@@ -222,7 +291,54 @@ const readable = (h) => h >= HEIGHTS[0] && h <= HEIGHTS[1];
 function readInventory(bgra, w, h, bandX, templates) {
   if (!readable(h)) return { ok: false, error: 'size' };
   const grid = findGrid(bgra, w, h, bandX);
-  if (!grid) return { ok: false, error: 'closed' };
+  return grid ? readBoxes(bgra, w, h, grid, templates) : { ok: false, error: 'closed' };
+}
+
+// Twice as many lines each way: a quad tab, whose numbers are too small to be read safely.
+function isQuad(bgra, stride, grid) {
+  const off = Math.max(3, Math.round(grid.cell * 0.08));
+  const half = (vertical) => {
+    const count = vertical ? grid.cols : grid.rows;
+    let sum = 0;
+    for (let i = 0; i < count; i++) {
+      const at = Math.round((vertical ? grid.x : grid.y) + (i + 0.5) * grid.cell);
+      sum += Math.max(...[-1, 0, 1].map((d) => lineContrast(bgra, stride, grid, vertical, at + d, off)));
+    }
+    return sum / count;
+  };
+  return half(true) >= MIN_LINES && half(false) >= MIN_LINES;
+}
+
+// Average colour of each part of the strip with the names of the tabs: the same tab open gives the same numbers.
+function tabStrip(bgra, stride, h, bandX) {
+  const x0 = Math.round(bandX + STRIP.left * h);
+  const y0 = Math.round(STRIP.top * h);
+  const wide = (STRIP.width * h) / STRIP.parts;
+  const tall = Math.round(STRIP.height * h);
+  const out = [];
+  for (let p = 0; p < STRIP.parts; p++) {
+    const from = Math.round(x0 + p * wide);
+    const to = Math.round(x0 + (p + 1) * wide);
+    const sum = [0, 0, 0];
+    for (let y = y0; y < y0 + tall; y++) for (let x = from; x < to; x++) for (let c = 0; c < 3; c++) sum[c] += bgra[(y * stride + x) * 4 + c];
+    out.push(...sum.map((v) => Math.round(v / (tall * (to - from)))));
+  }
+  return out;
+}
+
+// An ordinary tab. null = not open. tab: what tells it from the others; layout: what is in each box.
+function readTab(bgra, w, h, bandX, templates) {
+  if (!readable(h)) return { ok: false, error: 'size' };
+  const grid = findGrid(bgra, w, h, bandX, TAB);
+  if (!grid) return null;
+  if (isQuad(bgra, w, grid)) return { ok: false, error: 'quad' };
+  const result = readBoxes(bgra, w, h, grid, templates);
+  if (!result.ok) return result;
+  const layout = result.items.map((t, i) => `${Math.round((result.found[i].x - grid.x) / grid.cell)},${Math.round((result.found[i].y - grid.y) / grid.cell)} ${t.name}`);
+  return { ...result, tab: tabStrip(bgra, w, h, bandX), layout };
+}
+
+function readBoxes(bgra, w, h, grid, templates) {
   const size = Math.round(grid.cell);
   const items = [];
   const doubts = [];
@@ -240,8 +356,8 @@ function readInventory(bgra, w, h, bandX, templates) {
       }
       if (state === 'hover') unhover(bgra, w, x, y, size);
       else if (state !== 'item') continue;
-      const named = nameBox(bgra, w, h, x, y, size, templates);
       const num = readNumber(bgra, w, x, y, size);
+      const named = nameBox(bgra, w, h, x, y, size, templates, num);
       // Waystones, gear and the like. With a number that cannot be read it is a stack.
       if (!named && num.n === null && num.ok) continue;
       const t = named?.template;
@@ -286,4 +402,4 @@ function readStash(bgra, w, h, slots, templates) {
   return { ok: true, items, doubts, hidden: 0, missed };
 }
 
-module.exports = { templateOf, readInventory, readStash, findGrid, boxState };
+module.exports = { templateOf, readInventory, readStash, readTab, TAB, findGrid, boxState };

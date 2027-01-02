@@ -12,7 +12,7 @@ const DEMO_SHELF: [string, number][] = [
 
 export function demoCraftView(phase: string): CraftCostView {
   const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, bought: 0, paid: 0, now, spent: now === null ? null : had - now, wait: false });
-  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: 'F10', read: false, shelf: [] };
+  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: 'F10', read: false, shelf: [], tabs: 0, tabsLeft: 0 };
   if (phase === 'idle') return base;
   const read = phase === 'read';
   const open = read || phase === 'open' || phase === 'mini' || ['nostash', 'undone', 'pay', 'buy', 'finishing'].includes(phase);
@@ -35,6 +35,7 @@ export function demoCraftView(phase: string): CraftCostView {
     pending: open ? 4 : done ? 0 : 1,
     total: open ? [{ n: phase === 'open' || phase === 'mini' ? '15' : '0', unit: 'ex' }] : [{ n: '1,4', unit: 'div' }, { n: '56', unit: 'c' }],
     read,
+    tabs: read ? 2 : 0,
     shelf: read ? DEMO_SHELF.map(([name, n]) => ({ key: iconKey(name), name, image: '', n })) : [],
     undo: 'Exalted Orb: sobraram 325',
     buying: phase === 'buy',

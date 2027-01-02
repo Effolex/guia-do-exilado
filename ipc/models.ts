@@ -530,9 +530,10 @@ export interface ScannedStack {
 export type CurrencyScan =
   // doubts: on the screen but not certain; '' and null for what is not known. hidden = boxes with something over them.
   // own: the player asked to save it as what always stays with them. id: of this reading.
-  | { ok: true; id: number; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number; own?: boolean }
-  // closed: the panel was not found. size: the game is not in 1080p.
-  | { ok: false; error: 'closed' | 'size' | 'capture' | 'failed' };
+  // Stash only: special = id of the special tab; tab and layout tell an ordinary one from the others (colours of the tab names, what is in each box).
+  | { ok: true; id: number; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number; own?: boolean; special?: string; tab?: number[]; layout?: string[] }
+  // closed: the panel was not found. size: the game is not in 1080p. quad: a tab with small boxes.
+  | { ok: false; error: 'closed' | 'size' | 'quad' | 'capture' | 'failed' };
 
 export interface MapHaulView {
   // Counting now: Ctrl+C adds.
@@ -585,6 +586,9 @@ export interface CraftCostView {
   read: boolean;
   // Everything that reading saved, 0 included.
   shelf: { key: string; name: string; image: string; n: number }[];
+  // Stash tabs read before the craft, and how many of them are still to be read again.
+  tabs: number;
+  tabsLeft: number;
 }
 
 export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number; bought?: number } | { type: 'pay-skip'; bought?: number } | { type: 'edit'; id: string; start: number; bought: number; now: number | null };
