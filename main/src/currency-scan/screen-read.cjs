@@ -214,6 +214,7 @@ function nameBox(bgra, w, h, x, y, size, templates) {
 const readable = (h) => h >= HEIGHTS[0] && h <= HEIGHTS[1];
 
 // items: { name, icon, n }. doubts: { name, icon, n } with what is known ('' and null for the rest).
+// missed: where the doubts and the covered boxes are, in pixels of the picture.
 function readInventory(bgra, w, h, bandX, templates) {
   if (!readable(h)) return { ok: false, error: 'size' };
   const grid = findGrid(bgra, w, h, bandX);
@@ -221,13 +222,17 @@ function readInventory(bgra, w, h, bandX, templates) {
   const size = Math.round(grid.cell);
   const items = [];
   const doubts = [];
+  const missed = [];
   let hidden = 0;
   for (let r = 0; r < grid.rows; r++)
     for (let c = 0; c < grid.cols; c++) {
       const x = Math.round(grid.x + c * grid.cell);
       const y = Math.round(grid.y + r * grid.cell);
       const state = boxState(bgra, w, x, y, size);
-      if (state === 'other') hidden++;
+      if (state === 'other') {
+        hidden++;
+        missed.push({ x, y, size });
+      }
       if (state === 'hover') unhover(bgra, w, x, y, size);
       else if (state !== 'item') continue;
       const found = nameBox(bgra, w, h, x, y, size, templates);
@@ -236,10 +241,12 @@ function readInventory(bgra, w, h, bandX, templates) {
       if (!found && num.n === null) continue;
       const t = found?.template;
       const n = num.ok ? (num.n ?? (t && SINGLE.test(t.name) ? 1 : null)) : null;
-      (t && n !== null ? items : doubts).push({ name: t?.name ?? '', icon: t?.icon ?? '', n });
+      const sure = t && n !== null;
+      (sure ? items : doubts).push({ name: t?.name ?? '', icon: t?.icon ?? '', n });
+      if (!sure) missed.push({ x, y, size });
     }
   if (hidden > grid.rows * grid.cols * (1 - MIN_KNOWN)) return { ok: false, error: 'closed' };
-  return { ok: true, items, doubts, hidden };
+  return { ok: true, items, doubts, hidden, missed };
 }
 
 // slots = { name, x, y, size } of every box of the tab. 0 only when the item's dark picture is there: a covered box is a doubt.
@@ -248,6 +255,7 @@ function readStash(bgra, w, h, slots, templates) {
   const byName = new Map(templates.map((t) => [t.name, t]));
   const items = [];
   const doubts = [];
+  const missed = [];
   let known = 0;
   let wrong = 0;
   for (const s of slots) {
@@ -267,9 +275,10 @@ function readStash(bgra, w, h, slots, templates) {
     const full = light !== null && light >= LIT && num.ok && num.n !== null;
     const empty = light !== null && light <= DARK && num.n === null;
     (full || empty ? items : doubts).push({ name: s.name, icon: t.icon, n: full ? num.n : empty ? 0 : null });
+    if (!full && !empty) missed.push({ x: s.x, y: s.y, size: s.size });
   }
   if (!known || wrong > known * MAX_WRONG) return { ok: false, error: 'closed' };
-  return { ok: true, items, doubts, hidden: 0 };
+  return { ok: true, items, doubts, hidden: 0, missed };
 }
 
 module.exports = { templateOf, readInventory, readStash, findGrid, boxState };

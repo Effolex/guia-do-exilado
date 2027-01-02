@@ -8,6 +8,7 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const craftCost = require('./craft-cost.cjs');
+const scanMarks = require('../currency-scan/scan-marks.cjs');
 
 const VK_C = 0x43;
 const STACK = /^(?:Stack Size|Tamanho da Pilha):/m;
@@ -44,6 +45,7 @@ function takeCopy(text) {
   if (!craft && !(on && stack)) return false;
   if (held === text) return true;
   held = isKeyDown(VK_C) ? text : null;
+  if (stack) scanMarks.dropMark();
   if (craft) craftCost.give(text, stack);
   else overlays.send(shared.mainWin, 'currency:item', text);
   return true;

@@ -102,6 +102,7 @@ function inventory(list) {
 {
   const got = readInventory(inventory([{ r: 0, c: 0, name: 'divine orb' }, { r: 1, c: 1, over: true }, { r: 1, c: 2, name: 'vaal orb', n: 4 }]), W, H, 0, templates);
   same([got.items?.map((i) => i.n), got.doubts?.map((d) => [d.name, d.n]), got.hidden], [[4], [['divine orb', null]], 1], 'sem número legível vira dúvida, nunca 1; espaço coberto é avisado');
+  same(got.missed, [[0, 0], [1, 1]].map(([r, c]) => ({ x: cellAt(r, c)[0], y: cellAt(r, c)[1], size })), 'e diz onde estão, para o destaque');
 }
 {
   // Real case of 02/01/2027: its picture is too thin to be compared like the others.
@@ -134,7 +135,78 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   fill(px, slots[1].x, slots[1].y, 53, 53, [90, 90, 90]);
   const over = readStash(px, W, H, slots, templates);
   same([over.items?.length, over.doubts?.map((d) => d.name)], [5, ['Orb of Alchemy']], 'espaço coberto: dúvida, e não zero');
+  same([got.missed, over.missed], [[], [{ x: 170, y: 200, size: 53 }]], 'aba: só o que não foi lido é destacado');
   same(readStash(blank(), W, H, slots, templates), { ok: false, error: 'closed' }, 'outra aba ou baú fechado');
+}
+
+// ---------- Circles over what was not read ----------
+{
+  const wins = [];
+  class BrowserWindow {
+    constructor(o) {
+      Object.assign(this, { o, dead: false, shown: false, js: [], webContents: { executeJavaScript: async (c) => void this.js.push(c) } });
+      wins.push(this);
+    }
+    setAlwaysOnTop() {}
+    setIgnoreMouseEvents(v) {
+      this.through = v;
+    }
+    once(_e, cb) {
+      this.ready = cb;
+    }
+    async loadURL(u) {
+      this.html = decodeURIComponent(u);
+    }
+    showInactive() {
+      this.shown = true;
+    }
+    isDestroyed() {
+      return this.dead;
+    }
+    destroy() {
+      this.dead = true;
+    }
+    getBounds() {
+      return { x: this.o.x, y: this.o.y, width: this.o.width, height: this.o.height };
+    }
+  }
+  const st = { focused: true, mouse: { x: 0, y: 0 } };
+  const marks = requireMain('currency-scan/scan-marks.cjs', {
+    electron: { BrowserWindow, screen: { getCursorScreenPoint: () => st.mouse } },
+    real: [],
+    stubs: {
+      'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: st.focused }) },
+      'app/debug-log.cjs': { dlog() {} },
+      // 125% scale: the window is smaller than the picture.
+      'windowing/game-place.cjs': { gameBounds: () => ({ x: 100, y: 0, width: 1536, height: 864 }) },
+    },
+    calls: [],
+  });
+  const list = [{ x: 1000, y: 500, size: 50 }, { x: 1050, y: 500, size: 50 }];
+  marks.showMarks([], 1920, 1080);
+  same(wins.length, 0, 'tudo lido: nenhum destaque');
+  marks.showMarks(list, 1920, 1080);
+  const [a] = wins;
+  same([a.shown, a.through, a.o.focusable, (a.html.match(/<g id=/g) || []).length], [false, true, false, 2], 'um círculo por item, sem pegar o mouse nem o foco');
+  a.ready();
+  same(a.shown, true, 'aparece quando fica pronto');
+  st.mouse = { x: 10, y: 10 };
+  marks.dropMark();
+  same([a.js.length, a.dead], [0, false], 'Ctrl+C em outro lugar não mexe');
+  st.mouse = { x: 100 + 1025 * 0.8, y: 525 * 0.8 };
+  marks.dropMark();
+  same([a.js.length, a.js[0]?.includes("'m0'"), a.dead], [1, true, false], 'Ctrl+C no item tira o círculo dele');
+  st.mouse = { x: 100 + 1075 * 0.8, y: 525 * 0.8 };
+  marks.dropMark();
+  same(a.dead, true, 'sem círculos a janela fecha');
+  marks.showMarks(list, 1920, 1080);
+  marks.showMarks(list, 1920, 1080);
+  same([wins[1].dead, wins[2].dead], [true, false], 'leitura nova troca os círculos');
+  wins[1].ready();
+  same(wins[1].shown, false, 'janela trocada enquanto carregava não aparece');
+  st.focused = false;
+  wins[2].ready();
+  same([wins[2].shown, wins[2].dead], [false, true], 'jogo sem foco: não aparece por cima de outro programa');
 }
 
 // ---------- The key ----------
@@ -189,6 +261,7 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   const px = Buffer.from(inventory([{ r: 0, c: 0, name: 'divine orb', n: 7 }]).buffer);
   // A fresh copy: the one above keeps its own stubs.
   delete require.cache[path.join(ROOT, 'main/src/currency-scan/currency-scan.cjs')];
+  const marked = [];
   const sent = [];
   const scan = requireMain('currency-scan/currency-scan.cjs', {
     electron: {},
@@ -198,6 +271,7 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
       'app/game-picture.cjs': { captureGameOnly: async () => ({ getSize: () => ({ width: W, height: H }), toBitmap: () => px }) },
       'app/constants.cjs': { RENDERER_DIR: pub },
       'app/debug-log.cjs': { dlog() {} },
+      'currency-scan/scan-marks.cjs': { clearMarks: () => marked.push('limpa'), showMarks: (l, w, h) => marked.push([l.length, w, h]) },
       'shortcuts/craft-cost.cjs': { takes: () => false },
       'shortcuts/currency-count.cjs': { isOn: () => true, toggle() {} },
       'windowing/overlays.cjs': { send: (_w, _ch, v) => sent.push(v.items?.map((i) => i.n) ?? v.error) },
@@ -212,6 +286,7 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   clearInterval(alive);
   scan.stopCurrencyScan();
   same(sent, [[7], [7], [7]], 'três leituras seguidas respondem');
+  same(marked.slice(0, 2), ['limpa', [0, W, H]], 'cada leitura troca os círculos da anterior');
 }
 const dir = path.join(ROOT, 'main/src/currency-scan');
 const src = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');

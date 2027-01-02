@@ -14,6 +14,7 @@ const craftCost = require('../shortcuts/craft-cost.cjs');
 const currencyCount = require('../shortcuts/currency-count.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const stashWindow = require('../windowing/stash-window.cjs');
+const { showMarks, clearMarks } = require('./scan-marks.cjs');
 const { sideBand, ultrawideMode } = require('../windowing/ultrawide.cjs');
 
 const TIMEOUT_MS = 20_000;
@@ -70,10 +71,14 @@ async function read(job) {
 async function readScreen(slots) {
   const img = await captureGameOnly();
   if (!img) return { ok: false, error: 'capture' };
+  // The circles of the last reading were hidden for the picture and are old now.
+  clearMarks();
   const { width: w, height: h } = img.getSize();
   // Own copy: Electron's buffers cannot always be moved to another thread.
   const bgra = new Uint8Array(img.toBitmap()).buffer;
-  return read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
+  const { missed = [], ...result } = await read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
+  showMarks(missed, w, h);
+  return result;
 }
 
 // map: clicked on the map capsule, so it is never for the craft. own: save what is read as the player's own.

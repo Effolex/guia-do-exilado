@@ -56,6 +56,7 @@ const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
 
 // --- slot: rewards ---
 const rewardsWindow = require('../rewards-scan/rewards-window.cjs');
+const scanMarks = require('../currency-scan/scan-marks.cjs');
 
 const widgets = require('../windowing/widgets.cjs');
 const { showOverlay, hideOverlay } = require('../windowing/overlay-show.cjs');
@@ -320,6 +321,8 @@ function pollEnv() {
 
   // --- slot: rewards ---
   if (rewardsWindow.isRewardsOpen() && !fg.poeFocused && !process.env.GDE_SNAPSHOT_DIR) rewardsWindow.hideRewards();
+
+  if (!fg.poeFocused) scanMarks.clearMarks();
 
   updateGameElevated(fg);
   updateGameMissing(fg);
