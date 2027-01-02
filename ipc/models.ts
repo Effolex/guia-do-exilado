@@ -585,7 +585,7 @@ export interface CraftCostView {
   readKey: string;
   read: boolean;
   // Everything that reading saved, 0 included.
-  shelf: { key: string; name: string; image: string; n: number }[];
+  shelf: { id: string; key: string; name: string; image: string; n: number }[];
   // Stash tabs read before the craft, and how many of them are still to be read again.
   tabs: number;
   tabsLeft: number;

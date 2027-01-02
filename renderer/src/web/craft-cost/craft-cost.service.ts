@@ -10,7 +10,7 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { exchangeItem } from '../price-check/filters/create-exchange-plan';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
-import { type Craft, type CraftStack, type SavedCraft, addReading, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, isSpread, rebuy, removeRow, sameItem, saveCraft, settle, tabsLeft, type TabReading, spentOf, toggleEmpty } from './craft-cost';
+import { type Craft, type CraftStack, type SavedCraft, addReading, addStack, clean, costOf, editRow, hadOf, hasRecord, isActive, isComplete, itemHead, newCraft, payWith, payersOf, pendingRows, readCraft, readHistory, isSpread, markRead, rebuy, removeRow, sameItem, saveCraft, settle, tabsLeft, type TabReading, spentOf, toggleEmpty, withRow } from './craft-cost';
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
@@ -86,7 +86,7 @@ export class CraftCostService {
     if (!this.priceData.loaded()) return [];
     return Object.entries(c.shelf ?? {}).flatMap(([id, n]) => {
       const item = this.priceData.currency(id);
-      return item ? [{ key: iconKey(item.text), name: this.data.gameName(item.text), image: item.image, n }] : [];
+      return item ? [{ id, key: iconKey(item.text), name: this.data.gameName(item.text), image: item.image, n }] : [];
     });
   }
 
@@ -133,7 +133,13 @@ export class CraftCostService {
     this.note.set('');
   }
 
-  private readonly payers = (c: Craft, bought: string): string[] => c.rows.filter((r) => r.id !== bought && hadOf(r) > 0).map((r) => r.id);
+  private readonly payers = payersOf;
+
+  // A currency only the reading has becomes a row when the player says something about it.
+  private withRow(c: Craft, id: string): Craft {
+    const item = this.priceData.currency(id);
+    return item ? withRow(c, { id, group: item.group, text: item.text, image: item.image, one: null }) : c;
+  }
 
   private begin(text: string): void {
     this.buying.set(false);
@@ -149,8 +155,8 @@ export class CraftCostService {
     if (!isActive(c)) return;
     const ended = { ...c, after: clean(text) };
     const step = this.i18n.t('craftcost.step.after', { item: itemHead(text).name });
-    if (this.finishing() && c.rows.length) return this.change(settle(ended), '', step);
-    this.change(ended, c.rows.length ? '' : this.i18n.t('craftcost.noStacks'), step);
+    if (this.finishing() && hasRecord(c)) return this.change(settle(ended), '', step);
+    this.change(ended, hasRecord(c) ? '' : this.i18n.t('craftcost.noStacks'), step);
   }
 
   private onStack(text: string): void {
@@ -172,7 +178,8 @@ export class CraftCostService {
     // Discarded, finished or replaced while the lists were loading.
     if (!isActive(c) || c.id !== id) return;
     if (!buy && isSpread(c, stack.id)) return this.note.set(this.i18n.t('craftcost.did.spread', { item: this.data.gameName(stack.text), key: this.cfg.config().hotkeys?.readCurrency ?? '' }));
-    const { craft, result } = addStack(c, stack, buy);
+    const { craft: added, result } = addStack(c, stack, buy);
+    const craft = added === c || buy ? added : markRead(added, stack.id);
     const said = this.i18n.t('craftcost.did.' + result, { n: stack.n, item: this.data.gameName(stack.text) });
     if (buy && this.payers(craft, stack.id).length) this.paying.set({ bought: stack.id, n: stack.n });
     if (craft === c) this.note.set(said);
@@ -237,7 +244,10 @@ export class CraftCostService {
     const asked = this.paying();
     // The stack in question was left out: nothing to ask any more.
     if (asked && !(next && this.payers(next, asked.bought).length)) this.paying.set(null);
-    if (!next || (!next.done && (this.paying() || !isComplete(next)))) return this.craft.set(next);
+    if (!next || (!next.done && (this.paying() || !isComplete(next)))) {
+      this.craft.set(next);
+      return void (next && this.reprice(next));
+    }
     const done = { ...next, done: true };
     this.finishing.set(false);
     this.craft.set(done);
@@ -245,14 +255,14 @@ export class CraftCostService {
     void this.reprice(done);
   }
 
-  // A price that was missing when the stack was copied.
+  // A price that was missing when the stack was copied, or of a row the player opened by hand.
   private async reprice(c: Craft): Promise<void> {
     if (c.rows.every((r) => r.one !== null)) return;
     const rows = await Promise.all(c.rows.map(async (r) => (r.one === null ? { ...r, one: await this.prices.unitPrice(r) } : r)));
     if (this.craft() !== c || rows.every((r, i) => r.one === c.rows[i].one)) return;
     const priced = { ...c, rows };
     this.craft.set(priced);
-    this.history.update((h) => saveCraft(h, priced));
+    if (priced.done) this.history.update((h) => saveCraft(h, priced));
   }
 
   private undo(): void {
@@ -298,9 +308,11 @@ export class CraftCostService {
 
   private pay(id: string, n: number, bought?: number): void {
     const c = this.craft();
-    const row = isActive(c) && this.view().paying.includes(id) ? c.rows.find((r) => r.id === id) : undefined;
-    if (!isActive(c) || !row || !Number.isInteger(n) || n <= 0 || n > hadOf(row)) return;
-    const next = this.corrected(c, bought);
+    if (!isActive(c) || !this.view().paying.includes(id)) return;
+    const opened = this.withRow(c, id);
+    const row = opened.rows.find((r) => r.id === id);
+    if (!row || !Number.isInteger(n) || n <= 0 || n > hadOf(row)) return;
+    const next = this.corrected(opened, bought);
     if (!next) return;
     this.paying.set(null);
     this.change(payWith(next, id, n), this.i18n.t('craftcost.did.paid', { n, item: this.data.gameName(row.text) }));
@@ -308,8 +320,10 @@ export class CraftCostService {
 
   private edit(id: string, start: number, bought: number, now: number | null): void {
     const c = this.craft();
-    const next = c && editRow(c, id, start, bought, now);
-    if (!next || next === c) return;
+    const opened = c && !c.done ? this.withRow(c, id) : c;
+    const edited = opened && editRow(opened, id, start, bought, now);
+    if (!edited || edited === opened) return;
+    const next = now === null ? edited : markRead(edited, id);
     this.change(next, this.i18n.t('craftcost.did.edited', { item: this.nameOf(next, id), n: start + (bought ? ' + ' + bought : '') + (now === null ? '' : ' → ' + now) }));
   }
 
@@ -330,7 +344,7 @@ export class CraftCostService {
       case 'pay':
         return this.pay(cmd.id, cmd.n, cmd.bought);
       case 'finish':
-        if (!isActive(c) || !c.rows.length) return;
+        if (!isActive(c) || !hasRecord(c)) return;
         // The history shows the finished item: asks for it once, a second click saves without it.
         if (c.after === null && !this.finishing()) return this.finishing.set(true);
         this.other.set('');
@@ -354,10 +368,13 @@ export class CraftCostService {
         this.past.set([]);
         this.note.set('');
         return c?.done ? this.craft.set(null) : undefined;
-      case 'empty':
-        return isActive(c) ? this.change(toggleEmpty(c, cmd.id), '', this.i18n.t('craftcost.step.empty', { item: this.nameOf(c, cmd.id) })) : undefined;
+      case 'empty': {
+        if (!isActive(c)) return;
+        const opened = this.withRow(c, cmd.id);
+        return this.change(markRead(toggleEmpty(opened, cmd.id), cmd.id), '', this.i18n.t('craftcost.step.empty', { item: this.nameOf(opened, cmd.id) }));
+      }
       case 'remove':
-        return isActive(c) ? this.change(removeRow(c, cmd.id), '', this.i18n.t('craftcost.step.remove', { item: this.nameOf(c, cmd.id) })) : undefined;
+        return isActive(c) ? this.change(removeRow(c, cmd.id), '', this.i18n.t('craftcost.step.remove', { item: this.nameOf(this.withRow(c, cmd.id), cmd.id) })) : undefined;
     }
   }
 

@@ -5,6 +5,8 @@ import { TPipe } from '../i18n/i18n';
 import { UNIT_ICON } from '../stash-prices/stash-art';
 import { IconComponent } from '../ui/icon.component';
 
+type Row = CraftCostView['rows'][number];
+
 // The craft being recorded, beside the stash prices (F7).
 @Component({
   selector: 'app-craft-panel',
@@ -44,7 +46,14 @@ export class CraftPanelComponent {
     return !!p && (Number(this.amount()) <= 0 || p.row.had - p.n + Number(this.amount()) < p.row.paid);
   });
   private readonly asked = computed(() => [...this.view().paying, this.purchase()?.row.id, this.purchase()?.n, this.purchase()?.row.had].join());
-  protected readonly payers = computed(() => this.view().rows.filter((r) => this.view().paying.includes(r.id)));
+  // Everything recorded: what the reading of the tabs saved and what was copied by hand. Once saved, only what was counted.
+  protected readonly entries = computed<Row[]>(() => {
+    const { rows, shelf, phase } = this.view();
+    if (phase === 'done') return rows;
+    const read = shelf.map(({ n, ...s }) => rows.find((r) => r.id === s.id) ?? { ...s, had: n, bought: 0, paid: 0, now: null, spent: null, wait: false });
+    return [...read, ...rows.filter((r) => !shelf.some((s) => s.id === r.id))];
+  });
+  protected readonly payers = computed(() => this.view().paying.flatMap((id) => this.entries().find((r) => r.id === id) ?? []));
   protected readonly left = computed(() => {
     const r = this.payers().find((p) => p.id === this.payer());
     return r ? r.had - r.paid : null;
@@ -52,11 +61,11 @@ export class CraftPanelComponent {
   protected readonly tooMuch = computed(() => this.left() !== null && Number(this.typed()) > this.left()!);
   protected readonly canPay = computed(() => this.left() !== null && Number(this.typed()) > 0 && !this.tooMuch() && !this.badAmount());
 
-  // Correcting a row by hand. It closes by itself when a copy changes that row.
+  // The currency clicked in the list: the only one shown in full, to be corrected by hand. It closes by itself when a copy changes it.
   private readonly editing = signal<{ id: string; had: number; bought: number; now: number | null } | null>(null);
   protected readonly edited = computed(() => {
     const e = this.editing();
-    return (e && !this.payers().length && this.view().rows.find((r) => r.id === e.id && r.had === e.had && r.bought === e.bought && r.now === e.now)) || null;
+    return (e && !this.payers().length && this.entries().find((r) => r.id === e.id && r.had === e.had && r.bought === e.bought && r.now === e.now)) || null;
   });
   // At the start, without the purchases.
   protected readonly start = signal('');
@@ -151,13 +160,14 @@ export class CraftPanelComponent {
 
   private readonly fixed = (): { bought?: number } => (this.purchase() ? { bought: Number(this.amount()) } : {});
 
-  protected edit(r: CraftCostView['rows'][number]): void {
+  // The keyboard stays in the game until a field is clicked.
+  protected open(r: Row): void {
+    this.stop();
     if (this.edited()?.id === r.id) return this.editing.set(null);
     this.editing.set({ id: r.id, had: r.had, bought: r.bought, now: r.now });
     this.start.set(String(r.had - r.bought));
     this.bought.set(String(r.bought));
     this.now.set(r.now === null ? '' : String(r.now));
-    void this.type(r.now === null ? 'start' : 'now');
   }
 
   protected save(): void {

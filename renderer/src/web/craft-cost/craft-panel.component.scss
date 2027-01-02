@@ -91,27 +91,45 @@ p {
   }
 }
 
-.rows {
-  max-height: 336px;
-  margin-top: 7px;
-  overflow-y: auto;
-}
-
 .kept {
   color: var(--text);
 }
-// What the reading of the tab saved, as small as the stash shows it.
+// Everything recorded, as small as the stash shows it; a click opens one.
 .shelf {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 2px 4px;
-  max-height: 168px;
+  max-height: 200px;
+  margin-top: 4px;
   overflow-y: auto;
-  span {
+  button {
     display: flex;
     align-items: center;
     gap: 2px;
-    font-size: 12px;
+    min-height: 26px;
+    padding: 1px 2px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: 600 12px/13px var(--font-body);
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    cursor: pointer;
+    &.wait {
+      background: rgba(224, 140, 70, 0.13);
+    }
+    &.on,
+    &:hover {
+      border-color: #b87a45;
+      background: rgba(201, 138, 82, 0.2);
+    }
+    &:disabled {
+      pointer-events: none;
+    }
+  }
+  .spent {
+    display: block;
   }
   img {
     width: 20px;

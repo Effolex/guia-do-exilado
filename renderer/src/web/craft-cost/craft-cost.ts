@@ -227,8 +227,11 @@ export const tabsLeft = (c: Craft): number => (c.tabs ?? []).filter((t) => Objec
 // The copy of one stack says nothing about the others.
 export const isSpread = (c: Craft, id: string): boolean => (c.tabs ?? []).some((t) => t.many.includes(id)) || (c.tabs ?? []).filter((t) => (t.now ?? t.before)[id] > 0).length > 1;
 
+// A stack copied by hand, or a tab read.
+export const hasRecord = (c: Craft): boolean => c.rows.length > 0 || !!c.tabs?.length;
+
 // The item was copied again and every stack was read.
-export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c) && !tabsLeft(c);
+export const isComplete = (c: Craft): boolean => c.after !== null && hasRecord(c) && !pendingRows(c) && !tabsLeft(c);
 
 export type StackResult = 'recorded' | 'bought' | 'read' | 'equal' | 'late' | 'more';
 
@@ -241,8 +244,25 @@ function fromShelf(c: Craft, { n: _n, ...kind }: CraftStack): CraftRow | undefin
   return start === undefined ? undefined : { ...kind, start, bought: 0, paid: 0, now: null, early: false };
 }
 
-// Purchases are paid with these: they are rows from the start.
+// What the player says about a currency that only the reading has: it becomes a row.
+export function withRow(c: Craft, kind: Omit<CraftStack, 'n'>): Craft {
+  const row = c.rows.some((r) => r.id === kind.id) ? undefined : fromShelf(c, { ...kind, n: 0 });
+  return row ? { ...c, rows: [...c.rows, row] } : c;
+}
+
+// Said by the player after the finished item was copied: no tab has to be read again for it.
+export const markRead = (c: Craft, id: string): Craft =>
+  c.after === null || !c.tabs ? c : { ...c, tabs: c.tabs.map((t) => (t.before[id] === undefined || t.again.includes(id) ? t : { ...t, again: [...t.again, id] })) };
+
+// The usual ones first.
 const PAY_WITH = ['divine', 'exalted', 'chaos'];
+
+export function payersOf(c: Craft, bought: string): string[] {
+  const rows = c.rows.filter((r) => hadOf(r) > 0).map((r) => r.id);
+  const shelf = Object.entries(c.shelf ?? {}).flatMap(([id, n]) => (n > 0 && !c.rows.some((r) => r.id === id) ? [id] : []));
+  const ids = [...rows, ...shelf].filter((id) => id !== bought);
+  return [...PAY_WITH.filter((id) => ids.includes(id)), ...ids.filter((id) => !PAY_WITH.includes(id))];
+}
 
 // The game draws the strip always the same: two readings of a tab gave 0, two different tabs 26.
 const SAME_STRIP = 6;
@@ -298,9 +318,7 @@ function firstReading(c: Craft, r: TabReading): Craft {
   }
   const { stacks, ...mark } = r;
   const used = stacks.some((s) => before[s.id] !== now[s.id]);
-  const next = withTabs({ ...c, rows }, [...(c.tabs ?? []), { ...mark, before, now: used ? now : null, again: [] }]);
-  const pay = stacks.filter((s) => PAY_WITH.includes(s.id) && s.n > 0 && !rows.some((x) => x.id === s.id));
-  return { ...next, rows: [...rows, ...pay.flatMap((s) => fromShelf(next, s) ?? [])] };
+  return withTabs({ ...c, rows }, [...(c.tabs ?? []), { ...mark, before, now: used ? now : null, again: [] }]);
 }
 
 // A whole stash tab read from the screen.
@@ -402,7 +420,13 @@ export const toggleEmpty = (c: Craft, id: string): Craft => ({ ...c, rows: c.row
 // Finished by the player: a stack that was not copied again was not used, one read along the way keeps its last copy.
 export const settle = (c: Craft): Craft => ({ ...c, done: true, rows: c.rows.map((r) => ({ ...r, now: r.now ?? hadOf(r), early: false })) });
 
-export const removeRow = (c: Craft, id: string): Craft => ({ ...c, rows: c.rows.filter((r) => r.id !== id) });
+// Out of the tabs too, or the next reading would bring it back.
+export function removeRow(c: Craft, id: string): Craft {
+  const next = { ...c, rows: c.rows.filter((r) => r.id !== id) };
+  const without = (bag: Bag): Bag => Object.fromEntries(Object.entries(bag).filter(([k]) => k !== id));
+  const others = (ids: string[]): string[] => ids.filter((k) => k !== id);
+  return c.tabs ? withTabs(next, c.tabs.map((t) => ({ ...t, before: without(t.before), now: t.now && without(t.now), again: others(t.again), many: others(t.many), unsure: others(t.unsure) }))) : next;
+}
 
 // In divine; `unpriced` = kinds left out of the total.
 export function costOf(rows: readonly { n: number; one: number | null }[]): { div: number; unpriced: number } {

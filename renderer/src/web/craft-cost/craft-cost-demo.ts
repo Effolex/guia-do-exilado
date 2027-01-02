@@ -26,7 +26,7 @@ export function demoCraftView(phase: string): CraftCostView {
     mini: phase === 'mini',
     noStash: phase === 'nostash',
     finishing: phase === 'finishing',
-    rows: [
+    rows: read ? [row('Exalted Orb', 'Exalted Orb', 75, 70), row('Regal Orb', 'Regal Orb', 59, 58)] : [
       row('transmute', 'Orb of Transmutation', 120, open ? null : 119),
       row('greater-regal-orb', 'Greater Regal Orb', 6, open ? null : 5),
       row('exalted', 'Exalted Orb', 340, phase === 'open' || phase === 'mini' ? 325 : open ? null : 311),
@@ -36,7 +36,7 @@ export function demoCraftView(phase: string): CraftCostView {
     total: open ? [{ n: phase === 'open' || phase === 'mini' ? '15' : '0', unit: 'ex' }] : [{ n: '1,4', unit: 'div' }, { n: '56', unit: 'c' }],
     read,
     tabs: read ? 2 : 0,
-    shelf: read ? DEMO_SHELF.map(([name, n]) => ({ key: iconKey(name), name, image: '', n })) : [],
+    shelf: read ? DEMO_SHELF.map(([name, n]) => ({ id: name, key: iconKey(name), name, image: '', n })) : [],
     undo: 'Exalted Orb: sobraram 325',
     buying: phase === 'buy',
     paying: phase === 'pay' ? ['transmute', 'greater-regal-orb', 'exalted'] : [],
