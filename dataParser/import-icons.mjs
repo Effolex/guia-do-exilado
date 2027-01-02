@@ -61,7 +61,7 @@ if (process.argv.includes('--trade')) {
     for (const e of g.entries) {
       const name = e.text.toLowerCase();
       // Waystones are not currency.
-      if (!name || g.id === 'Waystones' || names[name] || previous[name] || !e.image?.startsWith('/')) continue;
+      if (!name || g.id === 'Waystones' || names[name] || previous[name]?.startsWith('icons/ninja/') || !e.image?.startsWith('/')) continue;
       const file = `${g.id.toLowerCase()}-${e.id}.png`.replace(/[^a-z0-9._-]/g, '_');
       names[name] = 'icons/ninja/' + file;
       jobs.push({ url: 'https://web.poecdn.com' + e.image, file });
@@ -93,9 +93,6 @@ const miscDir = path.join(root, 'renderer', 'public', 'icons', 'misc');
 fs.mkdirSync(miscDir, { recursive: true });
 // Not listed on poe.ninja: PoE2DB images (folder under Art/2DItems/Currency).
 const EXTRA = {
-  'expansive alloy': 'Expedition2/StandardVerisium',
-  'cyclonic alloy': 'Expedition2/ImbuedVerisium',
-  'sovereign alloy': 'Expedition2/Alloy1',
   'omen of sinistral alchemy': 'Omens/VoodooOmens1Green',
   'omen of dextral alchemy': 'Omens/VoodooOmens2Green',
   'omen of sinistral coronation': 'Omens/VoodooOmens1Red',

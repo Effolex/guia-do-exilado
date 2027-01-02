@@ -111,7 +111,7 @@ function inventory(list) {
   same([got.items?.map((i) => [i.name, i.n]), got.hidden], [[['breach splinter', 23], ['breach splinter', 23], ['vaal orb', 13]], 0], 'Breach Splinter, e item com o mouse em cima');
   const known = new Set(templates.map((t) => t.name));
   same([...art.keys()].filter((n) => !known.has(n)), [], 'todo ícone do app pode ser comparado');
-  same(['breach splinter', 'runic splinter', 'petition splinter', 'simulacrum splinter', 'verisium', 'auric gold', 'preserved vertebrae'].filter((n) => !known.has(n)), [], 'splinters e itens da liga têm imagem');
+  same(['breach splinter', 'runic splinter', 'petition splinter', 'simulacrum splinter', 'verisium', 'auric gold', 'preserved vertebrae', 'cyclonic alloy', 'expansive alloy', 'sovereign alloy'].filter((n) => !known.has(n)), [], 'splinters e itens da liga têm imagem');
 }
 {
   const got = readInventory(inventory([{ r: 0, c: 0, name: 'orb of alchemy', n: 20, gap: 2 }]), W, H, 0, templates);
