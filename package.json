@@ -114,6 +114,7 @@
     "test:app-windows": "node --no-warnings scripts/test-app-windows.mjs",
     "test:widget-place": "node --no-warnings scripts/test-widget-place.mjs",
     "test:map-haul": "node --no-warnings scripts/test-map-haul.mjs",
+    "test:currency-scan": "node --no-warnings scripts/test-currency-scan.mjs",
     "test:craft-cost": "node --no-warnings scripts/test-craft-cost.mjs",
     "test:map-timer": "node --no-warnings scripts/test-map-timer.mjs",
     "test:ultrawide": "node --no-warnings scripts/test-ultrawide.mjs",
@@ -206,7 +207,8 @@
       "node_modules/koffi/**",
       "node_modules/@koromix/**",
       "main/src/pob/lua/**",
-      "main/src/rewards-scan/{icon-match,icon-png,icon-worker}.cjs"
+      "main/src/rewards-scan/{icon-match,icon-png,icon-worker}.cjs",
+      "main/src/currency-scan/{scan-worker,screen-read,cell-read,digit-shapes}.cjs"
     ],
     "electronFuses": {
       "runAsNode": false,

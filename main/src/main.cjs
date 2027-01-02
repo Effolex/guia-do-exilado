@@ -26,6 +26,7 @@ const obsMirror = require('./server/obs-mirror.cjs');
 const clipboardWatch = require('./shortcuts/clipboard-watch.cjs');
 const craftCost = require('./shortcuts/craft-cost.cjs');
 const currencyCount = require('./shortcuts/currency-count.cjs');
+const currencyScan = require('./currency-scan/currency-scan.cjs');
 const gameFocus = require('./shortcuts/game-focus.cjs');
 const hotkeys = require('./shortcuts/hotkeys.cjs');
 const pobIpc = require('./pob/pob-ipc.cjs');
@@ -312,6 +313,7 @@ app.on('will-quit', () => {
   castlesIpc.stopCastles();
   logSession.stopWatcher();
   rewardsScan.stopRewardsScan();
+  currencyScan.stopCurrencyScan();
 });
 
 app.on('window-all-closed', () => app.quit());

@@ -3,11 +3,12 @@
 // No click, no key sent, no timer reading the screen again.
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, desktopCapturer, ipcMain, screen } = require('electron');
+const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { RENDERER_DIR } = require('../app/constants.cjs');
-const { foregroundInfo, gameClientRect } = require('../app/win32.cjs');
+const { captureGame } = require('../app/game-picture.cjs');
+const { foregroundInfo } = require('../app/win32.cjs');
 const { experimental, isRewardsScanOn } = require('./experimental.cjs');
 const { recognize, startOcr, stopOcr } = require('./ocr.cjs');
 const { findIconsOffThread, stopIconWorker } = require('./icon-search.cjs');
@@ -26,26 +27,6 @@ let turn = 0;
 
 const show = (payload) => rewardsWindow.showRewards(payload, turn);
 const closed = () => turn !== rewardsWindow.closeCount();
-
-// Physical pixels of the game's inside, cut from a picture of its screen.
-async function captureGame() {
-  const px = gameClientRect();
-  if (!px) return null;
-  const dip = screen.screenToDipRect(null, px);
-  const display = screen.getDisplayMatching(dip);
-  const sf = display.scaleFactor || 1;
-  const size = { width: Math.round(display.bounds.width * sf), height: Math.round(display.bounds.height * sf) };
-  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size, fetchWindowIcons: false });
-  const src = sources.find((s) => String(s.display_id) === String(display.id)) || (sources.length === 1 ? sources[0] : null);
-  if (!src || src.thumbnail.isEmpty()) return null;
-  const full = src.thumbnail.getSize();
-  const k = full.width / display.bounds.width;
-  const x = Math.max(0, Math.round((dip.x - display.bounds.x) * k));
-  const y = Math.max(0, Math.round((dip.y - display.bounds.y) * k));
-  const rect = { x, y, width: Math.min(full.width - x, Math.round(dip.width * k)), height: Math.min(full.height - y, Math.round(dip.height * k)) };
-  if (rect.width < 100 || rect.height < 100) return null;
-  return src.thumbnail.crop(rect);
-}
 
 async function ritualItems(panel, region, grid) {
   try {

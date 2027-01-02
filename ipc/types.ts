@@ -1,4 +1,5 @@
 import type {
+  CurrencyScan,
   AppConfig,
   CharacterStage,
   CraftCostCommand,
@@ -968,6 +969,8 @@ export interface ExiladoBridge {
     ready(): void;
     onMode(cb: (on: boolean) => void): Unsub;
     onItem(cb: (text: string) => void): Unsub;
+    // The inventory, read from one picture of the screen (readCurrency key).
+    onScan(cb: (scan: CurrencyScan) => void): Unsub;
     start(): void;
     stop(): void;
   };
@@ -977,6 +980,8 @@ export interface ExiladoBridge {
     onState(cb: (view: CraftCostView | null) => void): Unsub;
     ready(): void;
     onItem(cb: (copy: { text: string; stack: boolean }) => void): Unsub;
+    // The stash tab open in the game and chosen in the F7 overlay, read the same way.
+    onScan(cb: (scan: CurrencyScan) => void): Unsub;
     command(cmd: CraftCostCommand): void;
     onCommand(cb: (cmd: CraftCostCommand) => void): Unsub;
   };
@@ -1121,7 +1126,8 @@ export interface StashRect {
 export interface ExiladoStashApi {
   onShow(cb: (s: StashShow) => void): Unsub;
   // strip: the tab list and the craft panel, the mouse is released over them; follow: a click on the game's rune sub-tab buttons switches the tab too.
-  rects(rects: { strip: StashRect[]; follow: (StashRect & { tab: string })[] }): void;
+  // slots: the boxes of the chosen tab, in physical pixels of the game window.
+  rects(rects: { strip: StashRect[]; follow: (StashRect & { tab: string })[]; slots: { name: string; x: number; y: number; size: number }[] }): void;
   setTab(tab: string): void;
   // The keyboard, while the player types an amount. False when Windows refused.
   focus(): Promise<boolean>;

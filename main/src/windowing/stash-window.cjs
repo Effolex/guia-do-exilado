@@ -1,5 +1,5 @@
 'use strict';
-// Nothing is read from the screen: slot positions come from a fixed table scaled to the game window. No key is sent.
+// Slot positions come from a fixed table scaled to the game window. No key is sent.
 // The mouse is released only over the tab list and the craft panel; a click on the game's rune sub-tabs still goes to the game.
 const { BrowserWindow, screen, ipcMain } = require('electron');
 const { focusGameWindow, foregroundHandle, foregroundInfo, gameClientRect, isKeyDown, restoreForeground } = require('../app/win32.cjs');
@@ -15,7 +15,7 @@ const { dropFocusable } = require('./overlay-show.cjs');
 
 // wanted: a second press during the slow first load cancels it.
 // pinned: a craft shown only as its cost; it keeps counting with the stash closed or another overlay open.
-const stashState = { pinned: false, wanted: false, visible: false, booting: false, strip: [], follow: [], hit: false, mouseDown: false, timer: null };
+const stashState = { pinned: false, wanted: false, visible: false, booting: false, strip: [], follow: [], slots: [], hit: false, mouseDown: false, timer: null };
 // Same as the runes panel: the keyboard moves between the panel and the game, and Windows may refuse.
 const FOCUS_GRACE_MS = 300;
 const FOCUS_CHECKS_MS = [0, 40, 80];
@@ -24,6 +24,7 @@ const HIT_MS = 15;
 // Released a bit before reaching the strip, so the first click is not lost.
 const HIT_MARGIN = 8;
 const MAX_RECTS = 20;
+const MAX_SLOTS = 120;
 const TAB_RE = /^[a-z0-9]{1,24}$/;
 
 function createStashWindow() {
@@ -229,10 +230,20 @@ const cleanRects = (list, withTab) =>
     .map((r) => ({ x: Number(r?.x) || 0, y: Number(r?.y) || 0, w: Number(r?.w) || 0, h: Number(r?.h) || 0, ...(withTab ? { tab: String(r?.tab || '') } : {}) }))
     .filter((r) => r.w > 0 && r.h > 0 && (!withTab || TAB_RE.test(r.tab)));
 
+// Boxes of the chosen tab, in physical pixels of the game window.
+const cleanSlots = (list) =>
+  (Array.isArray(list) ? list : [])
+    .slice(0, MAX_SLOTS)
+    .map((s) => ({ name: String(s?.name || '').slice(0, 80), x: Math.round(Number(s?.x)) || 0, y: Math.round(Number(s?.y)) || 0, size: Math.round(Number(s?.size)) || 0 }))
+    .filter((s) => s.name && s.size > 0);
+
+const stashSlots = () => stashState.slots;
+
 function registerStashIpc() {
   ipcMain.on('stash:rects', (_e, rects) => {
     stashState.strip = cleanRects(rects?.strip, false);
     stashState.follow = cleanRects(rects?.follow, true);
+    stashState.slots = cleanSlots(rects?.slots);
   });
   ipcMain.handle('stash:focus', () => takeFocus());
   ipcMain.on('stash:blur', () => giveBackFocus());
@@ -246,4 +257,4 @@ function resizeStashWindow() {
 // Counts as open even while the page loads.
 overlayExclusive.registerOverlay('stash', { isOpen: () => stashState.wanted || stashState.visible, close: hideStash, isPinned: isStashPinned, isShown: isStashOpen });
 
-Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, isStashTyping, setStashPinned, isStashPinned, resizeStashWindow, registerStashIpc });
+Object.assign(exports, { showStash, toggleStash, hideStash, isStashOpen, isStashTyping, setStashPinned, isStashPinned, resizeStashWindow, stashSlots, registerStashIpc });

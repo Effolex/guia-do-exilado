@@ -54,7 +54,7 @@ function demoPrice(id: string): number {
   return Math.round(Math.pow((h % 1000) / 1000, 4) * 3000) / 1000 + 0.001;
 }
 
-// Prices are cached by the main process; nothing is downloaded here and nothing is read from the screen.
+// Prices are cached by the main process; nothing is downloaded here.
 @Component({
   selector: 'app-stash-overlay',
   imports: [TPipe, CraftPanelComponent],
@@ -203,6 +203,7 @@ export class StashOverlayComponent implements OnDestroy {
       this.box();
       this.message();
       this.craft();
+      this.placed();
       this.measure();
     });
   }
@@ -301,6 +302,7 @@ export class StashOverlayComponent implements OnDestroy {
     const rect = (r: DOMRect) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
     const k = this.scale();
     const follow = ((!this.bare() && this.placed()?.buttons) || []).map((b) => ({ x: b.x * k, y: b.y * k, w: b.size * k, h: b.size * k, tab: b.tab }));
-    bridge.stash.rects({ strip: hot.map((e) => rect(e.getBoundingClientRect())), follow });
+    const slots = (this.placed()?.slots ?? []).map(({ name, x, y, size }) => ({ name, x, y, size }));
+    bridge.stash.rects({ strip: hot.map((e) => rect(e.getBoundingClientRect())), follow, slots });
   }
 }

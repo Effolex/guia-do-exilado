@@ -68,6 +68,20 @@ const TICK_MS = 250;
           </span>
         }
       </div>
+      @if (haul()?.got?.length) {
+        <div class="got">
+          @for (g of haul()!.got; track g.name) {
+            <span [title]="g.name">
+              +{{ g.n }}
+              @if (g.icon) {
+                <img [src]="g.icon" [alt]="g.name" />
+              } @else {
+                {{ g.name }}
+              }
+            </span>
+          }
+        </div>
+      }
     }
   `,
   styleUrls: ['../tools/capsule.scss', './widget-map-timer.component.scss'],

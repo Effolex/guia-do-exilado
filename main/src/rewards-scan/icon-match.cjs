@@ -60,10 +60,10 @@ function toGrey(px) {
 }
 
 // Only the opaque, never covered pixels, with mean 0 and length 1; null for an icon too faint to compare.
-function iconFeature(bgra, w, h) {
+function iconFeature(bgra, w, h, minAlpha = MIN_ALPHA) {
   const px = shrink(bgra, w, 0, 0, w, h, true);
   const at = [];
-  for (let k = 0; k < N * N; k++) if (px[k * 4 + 3] >= MIN_ALPHA && !covered(k % N, (k / N) | 0)) at.push(k * 4, k * 4 + 1, k * 4 + 2);
+  for (let k = 0; k < N * N; k++) if (px[k * 4 + 3] >= minAlpha && !covered(k % N, (k / N) | 0)) at.push(k * 4, k * 4 + 1, k * 4 + 2);
   if (at.length < MIN_PIXELS * 3) return null;
   const colour = normalized(px, at);
   return colour ? { ...colour, grey: normalized(toGrey(px), at) } : null;
@@ -135,4 +135,4 @@ function findInGrid(bgra, imgW, imgH, grid, templates) {
   return hits;
 }
 
-module.exports = { findInGrid, iconFeature };
+module.exports = { findInGrid, iconFeature, shrink, similarity };

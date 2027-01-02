@@ -1,0 +1,245 @@
+'use strict';
+// Currency on a picture of the game: what is in the inventory, or how much there is in each box of a stash tab. Pure: raw BGRA in.
+const { iconFeature, shrink, similarity } = require('../rewards-scan/icon-match.cjs');
+const { readNumber, readMark } = require('./cell-read.cjs');
+
+// Fractions of the game height, from a 1914 x 1079 capture; the grid hangs from the right edge.
+const GRID = { cell: 52.6 / 1079, right: 647 / 1079, top: 590 / 1079, cols: 12, rows: 5 };
+// The digits were learnt from 1080p and blur or break at other sizes: a wrong quantity is worse than none.
+const HEIGHTS = [1040, 1120];
+// How far the real lines may be from there.
+const SEEK = 8 / 1079;
+// The lines are 30 or more brighter than the boxes beside them.
+const MIN_LINES = 10;
+const MIN_KNOWN = 0.6;
+
+// Real capture: right items 0.86 or more, a Waystone (no picture of it here) 0.74.
+const MIN_ICON = 0.8;
+const FIRST_LOOK = 0.6;
+const TIE = 0.03;
+const NUDGE = 0.04;
+// Look-alikes (runes, essences) are compared again with more detail.
+const FINE = 28;
+const FINE_LEAD = 0.04;
+// A box of the stash tab only has to look like its own item (real capture: 0.82 or more, full or empty).
+const MIN_OWN = 0.7;
+// Brightness against the app's picture: 0.67 or more with the item there, 0.37 or less in an empty box.
+const LIT = 0.55;
+const DARK = 0.45;
+const MAX_WRONG = 0.2;
+// The table of boxes is a few pixels to the right of the game's.
+const STASH_NUDGE = 0.09;
+// Keys and uncut gems do not stack: the game writes no number on them.
+const SINGLE = /\bkey$|^uncut /;
+
+// Same art for the three of them: the mark tells which.
+const ORBS = ['orb of transmutation', 'orb of augmentation', 'regal orb', 'exalted orb', 'chaos orb'];
+const KIND = ['', '', 'greater ', 'perfect '];
+
+// Thin pictures (Arcanist's Etcher) have few solid pixels.
+const THIN_ALPHA = 0.3;
+
+const brightness = (px, t) => t.at.reduce((s, i) => s + px[i], 0);
+
+const templateOf = ({ name, icon, bgra, w, h }) => {
+  const f = iconFeature(bgra, w, h) ?? iconFeature(bgra, w, h, THIN_ALPHA);
+  return f && { name, icon, ...f, light: brightness(shrink(bgra, w, 0, 0, w, h, true), f), art: { bgra, w, h } };
+};
+
+const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+
+// The game paints the box of an item dark blue; an empty one is almost black. Read from a ring near the edge.
+function boxState(bgra, stride, x, y, size) {
+  const from = Math.round(0.06 * size);
+  const to = Math.round(0.1 * size);
+  const blue = [];
+  const light = [];
+  for (let j = from; j < size - from; j++)
+    for (let i = from; i < size - from; i++) {
+      if (i >= to && i < size - to && j >= to && j < size - to) continue;
+      const k = ((y + j) * stride + x + i) * 4;
+      blue.push(bgra[k] - bgra[k + 2]);
+      light.push(Math.max(bgra[k], bgra[k + 1], bgra[k + 2]));
+    }
+  const b = middle(blue);
+  const l = middle(light);
+  if (b >= 15 && l <= 50) return 'item';
+  if (Math.abs(b) <= 4 && l <= 12) return 'empty';
+  // Red behind gear the character cannot use.
+  return b <= -10 && l <= 60 ? 'gear' : 'other';
+}
+
+// Brightness of a line against what is 4 px (at 1080p) to each side.
+function lineContrast(bgra, stride, grid, vertical, at, off) {
+  let sum = 0;
+  let n = 0;
+  const len = Math.round(grid.cell * (vertical ? grid.rows : grid.cols));
+  for (let p = 2; p < len; p += 3) {
+    const px = (d) => {
+      const k = (vertical ? (grid.y + p) * stride + at + d : (at + d) * stride + grid.x + p) * 4;
+      return Math.max(bgra[k], bgra[k + 1], bgra[k + 2]);
+    };
+    sum += px(0) - (px(-off) + px(off)) / 2;
+    n++;
+  }
+  return sum / n;
+}
+
+// null = the inventory is not on the screen.
+function findGrid(bgra, w, h, bandX) {
+  const cell = GRID.cell * h;
+  const grid = { cell, cols: GRID.cols, rows: GRID.rows, x: Math.round(w - bandX - GRID.right * h), y: Math.round(GRID.top * h) };
+  const seek = Math.max(2, Math.round(SEEK * h));
+  const off = Math.max(3, Math.round(cell * 0.08));
+  if (grid.x - seek - off < 0 || grid.y + cell * GRID.rows + seek + off >= h || grid.x + cell * GRID.cols + seek + off >= w) return null;
+  const best = (vertical) => {
+    let top = { d: 0, s: -Infinity };
+    for (let d = -seek; d <= seek; d++) {
+      let s = 0;
+      const count = (vertical ? GRID.cols : GRID.rows) - 1;
+      for (let i = 1; i <= count; i++) s += lineContrast(bgra, w, grid, vertical, Math.round((vertical ? grid.x : grid.y) + d + i * cell), off) / count;
+      if (s > top.s) top = { d, s };
+    }
+    return top;
+  };
+  const across = best(true);
+  const down = best(false);
+  if (across.s < MIN_LINES || down.s < MIN_LINES) return null;
+  return { ...grid, x: grid.x + across.d, y: grid.y + down.d };
+}
+
+// The box as seen a few pixels to each side.
+function views(bgra, w, h, x, y, size, reach = NUDGE) {
+  const d = Math.max(1, Math.round(reach * size));
+  const at = [-d, -Math.ceil(d / 2), 0, Math.ceil(d / 2), d];
+  return at.flatMap((dy) => at.map((dx) => [x + dx, y + dy])).filter(([vx, vy]) => vx >= 0 && vy >= 0 && vx + size <= w && vy + size <= h).map(([vx, vy]) => shrink(bgra, w, vx, vy, size, size, false));
+}
+
+const bestView = (seen, t) => Math.max(...seen.map((v) => similarity(v, t)));
+
+function sample(img, x, y) {
+  const x0 = Math.max(0, Math.min(img.w - 1, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(img.h - 1, Math.floor(y)));
+  const x1 = Math.min(img.w - 1, x0 + 1);
+  const y1 = Math.min(img.h - 1, y0 + 1);
+  const dx = Math.max(0, x - x0);
+  const dy = Math.max(0, y - y0);
+  const px = (i, j, c) => img.bgra[(j * img.w + i) * 4 + c];
+  return [0, 1, 2, 3].map((c) => (px(x0, y0, c) * (1 - dx) + px(x1, y0, c) * dx) * (1 - dy) + (px(x0, y1, c) * (1 - dx) + px(x1, y1, c) * dx) * dy);
+}
+
+function fineScore(bgra, w, h, x, y, size, art) {
+  const pts = [];
+  for (let j = 0; j < FINE; j++)
+    for (let i = 0; i < FINE; i++) {
+      const u = (i + 0.5) / FINE;
+      const v = (j + 0.5) / FINE;
+      // Number and mark corners.
+      if ((v < 0.34 && u < 0.5) || (v > 0.6 && u > 0.5)) continue;
+      const c = sample(art, u * art.w - 0.5, v * art.h - 0.5);
+      if (c[3] > 200) pts.push([u, v, c]);
+    }
+  let best = -1;
+  for (const dy of [-1, 0, 1])
+    for (const dx of [-1, 0, 1]) {
+      const a = [];
+      const b = [];
+      for (const [u, v, c] of pts) {
+        const s = sample({ bgra, w, h }, x + dx + u * size - 0.5, y + dy + v * size - 0.5);
+        for (let k = 0; k < 3; k++) {
+          a.push(c[k]);
+          b.push(s[k]);
+        }
+      }
+      const ma = a.reduce((s, n) => s + n, 0) / a.length;
+      const mb = b.reduce((s, n) => s + n, 0) / b.length;
+      let ab = 0;
+      let aa = 0;
+      let bb = 0;
+      for (let i = 0; i < a.length; i++) {
+        ab += (a[i] - ma) * (b[i] - mb);
+        aa += (a[i] - ma) ** 2;
+        bb += (b[i] - mb) ** 2;
+      }
+      best = Math.max(best, ab / Math.sqrt(aa * bb || 1));
+    }
+  return best;
+}
+
+// The item of a box. null = no picture of it in the app; template null = more than one could be it.
+function nameBox(bgra, w, h, x, y, size, templates) {
+  const straight = shrink(bgra, w, x, y, size, size, false);
+  const close = templates.filter((t) => similarity(straight, t) >= FIRST_LOOK - 0.1);
+  if (!close.length) return null;
+  const seen = views(bgra, w, h, x, y, size);
+  const ranked = close.map((t) => ({ t, s: bestView(seen, t) })).sort((a, b) => b.s - a.s);
+  if (ranked[0].s < MIN_ICON) return null;
+  const tied = ranked.filter((r) => ranked[0].s - r.s < TIE).map((r) => r.t);
+  if (tied.length === 1) return { template: tied[0] };
+  const orb = ORBS.find((o) => tied.every((t) => t.name.replace(/^(?:greater|perfect) /, '') === o));
+  if (orb) return { template: tied.find((t) => t.name === KIND[readMark(bgra, w, x, y, size)] + orb) ?? null };
+  const fine = tied.map((t) => ({ t, s: fineScore(bgra, w, h, x, y, size, t.art) })).sort((a, b) => b.s - a.s);
+  return { template: fine[0].s - fine[1].s >= FINE_LEAD ? fine[0].t : null };
+}
+
+const readable = (h) => h >= HEIGHTS[0] && h <= HEIGHTS[1];
+
+// items: { name, icon, n }. doubts: { name, icon, n } with what is known ('' and null for the rest).
+function readInventory(bgra, w, h, bandX, templates) {
+  if (!readable(h)) return { ok: false, error: 'size' };
+  const grid = findGrid(bgra, w, h, bandX);
+  if (!grid) return { ok: false, error: 'closed' };
+  const size = Math.round(grid.cell);
+  const items = [];
+  const doubts = [];
+  let hidden = 0;
+  for (let r = 0; r < grid.rows; r++)
+    for (let c = 0; c < grid.cols; c++) {
+      const x = Math.round(grid.x + c * grid.cell);
+      const y = Math.round(grid.y + r * grid.cell);
+      const state = boxState(bgra, w, x, y, size);
+      if (state === 'other') hidden++;
+      if (state !== 'item') continue;
+      const found = nameBox(bgra, w, h, x, y, size, templates);
+      const num = readNumber(bgra, w, x, y, size);
+      // Waystones, gear and the like.
+      if (!found && num.n === null) continue;
+      const t = found?.template;
+      const n = num.ok ? (num.n ?? (t && SINGLE.test(t.name) ? 1 : null)) : null;
+      (t && n !== null ? items : doubts).push({ name: t?.name ?? '', icon: t?.icon ?? '', n });
+    }
+  if (hidden > grid.rows * grid.cols * (1 - MIN_KNOWN)) return { ok: false, error: 'closed' };
+  return { ok: true, items, doubts, hidden };
+}
+
+// slots = { name, x, y, size } of every box of the tab. 0 only when the item's dark picture is there: a covered box is a doubt.
+function readStash(bgra, w, h, slots, templates) {
+  if (!readable(h)) return { ok: false, error: 'size' };
+  const byName = new Map(templates.map((t) => [t.name, t]));
+  const items = [];
+  const doubts = [];
+  let known = 0;
+  let wrong = 0;
+  for (const s of slots) {
+    if (s.x < 0 || s.y < 0 || s.x + s.size > w || s.y + s.size > h) return { ok: false, error: 'closed' };
+    const t = byName.get(s.name.toLowerCase());
+    const seen = t ? views(bgra, w, h, s.x, s.y, s.size, STASH_NUDGE) : [];
+    const like = t ? bestView(seen, t) : 0;
+    if (t) known++;
+    if (t && like < MIN_OWN) wrong++;
+    const light = t && like >= MIN_OWN ? brightness(shrink(bgra, w, s.x, s.y, s.size, s.size, false), t) / t.light : null;
+    const num = readNumber(bgra, w, s.x, s.y, s.size);
+    if (!t) {
+      // No picture to compare with: only a number that can be read says something.
+      if (num.ok && num.n !== null) items.push({ name: s.name, icon: '', n: num.n });
+      continue;
+    }
+    const full = light !== null && light >= LIT && num.ok && num.n !== null;
+    const empty = light !== null && light <= DARK && num.n === null;
+    (full || empty ? items : doubts).push({ name: s.name, icon: t.icon, n: full ? num.n : empty ? 0 : null });
+  }
+  if (!known || wrong > known * MAX_WRONG) return { ok: false, error: 'closed' };
+  return { ok: true, items, doubts, hidden: 0 };
+}
+
+module.exports = { templateOf, readInventory, readStash, findGrid, boxState };

@@ -278,7 +278,9 @@ if (process.platform === 'win32') {
 // --- GGG rules in the code: one capture per key press, no timer reading the screen ---
 const src = Object.fromEntries(fs.readdirSync(dir).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
 for (const [f, text] of Object.entries(src)) ok(!/setInterval\s*\(/.test(text), `${f}: nada de leitura repetida`);
-same(Object.keys(src).filter((f) => /desktopCapturer\.getSources/.test(src[f])), ['rewards-scan.cjs'], 'captura só num lugar');
+const mainFiles = fs.readdirSync(path.join(root, 'main/src'), { recursive: true }).filter((f) => f.endsWith('.cjs'));
+const capturing = mainFiles.filter((f) => /desktopCapturer\.getSources/.test(fs.readFileSync(path.join(root, 'main/src', f), 'utf8')));
+same(capturing.map((f) => f.replaceAll('\\', '/')), ['app/game-picture.cjs'], 'captura só num lugar');
 ok(!/\b(keybd_event|sendInput|SendInput|sendItemCopy|mouse_event)\b/.test(Object.values(src).join('\n')), 'nenhuma tecla ou clique mandado ao jogo');
 ok(/if \(!foregroundInfo\(\)\.poeFocused\) return/.test(src['rewards-scan.cjs']), 'só com o jogo em foco');
 const hotkeys = fs.readFileSync(path.join(root, 'main/src/shortcuts/hotkeys.cjs'), 'utf8');

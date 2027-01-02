@@ -158,7 +158,7 @@ const on = {};
 const values = { divine: 1, exalted: 1 / 400, chaos: 1 / 40, regal: 1 / 100 };
 const names = { divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', regal: 'Regal Orb', mystery: 'Mystery Orb' };
 const bridge = {
-  craft: { onItem: (cb) => (on.item = cb), onCommand: (cb) => (on.cmd = cb), sendState() {} },
+  craft: { onItem: (cb) => (on.item = cb), onScan: (cb) => (on.scan = cb), onCommand: (cb) => (on.cmd = cb), sendState() {} },
   price: {
     leagues: async () => ({ ok: true, data: { list: [{ id: 'L', text: 'L' }], suggested: 'L' } }),
     data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }] } }),
@@ -513,4 +513,53 @@ same(itemBlocks(rolled, SCEPTRE).flat().flatMap((r) => r.lines).filter((l) => l.
 same([readCraft(null), readCraft('{'), readCraft('{"id":"1"}'), readHistory('{}'), readHistory('[null,{"id":"1"}]')], [null, null, null, [], []], 'dado estragado é ignorado');
 same(readHistory(JSON.stringify(cost.history())), cost.history(), 'o histórico volta igual depois de reabrir');
 same(readCraft(JSON.stringify(cost.craft())), cost.craft(), 'o craft em andamento também');
+
+// The stash tab read from the screen, before and after.
+{
+  const scan = async (items, doubts = []) => {
+    on.scan({ ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: '', n })), doubts: doubts.map((id) => ({ name: names[id].toLowerCase(), icon: '', n: null })), hidden: 0 });
+    await settle();
+  };
+  on.cmd({ type: 'discard' });
+  await take(RING, false);
+  await scan({ exalted: 300, chaos: 20, regal: 5, mystery: 0, divine: 2 });
+  same([rows(), cost.view().read], [[['exalted', 300, null, null], ['chaos', 20, null, null], ['divine', 2, null, null]], true], 'antes: guarda a aba; só as de pagamento viram linha');
+  await scan({ exalted: 300, chaos: 20, regal: 5, mystery: 0, divine: 2 });
+  same(cost.view().note, 'craftcost.read.same', 'nada mudou');
+  await scan({ exalted: 290, chaos: 20, regal: 5, mystery: 0, divine: 2 });
+  same(rows()[0], ['exalted', 300, 290, 10], 'no meio do craft: mostra o gasto até agora');
+  on.cmd({ type: 'undo' });
+  same(rows()[0], ['exalted', 300, null, null], 'desfazer tira a leitura inteira');
+  on.cmd({ type: 'buy' });
+  await orb('regal', 3);
+  same([rows().at(-1), cost.view().paying.length], [['regal', 8, null, null], 3], 'compra: soma no que a leitura mostrou e pergunta com o que pagou');
+  on.cmd({ type: 'pay', id: 'divine', n: 1 });
+  await take(RARE, false);
+  const before = cost.history().length;
+  await scan({ exalted: 100, regal: 6, mystery: 0, divine: 1 }, ['chaos']);
+  same([cost.view().phase, cost.view().note], ['end', 'craftcost.read.read craftcost.read.missed'], 'uma não foi lida: avisa e espera');
+  await orb('chaos', 20);
+  on.cmd({ type: 'finish' });
+  same([cost.view().phase, cost.history().length, cost.history()[0].rows.map((r) => [r.text, r.n])], ['done', before + 1, [['Exalted Orb', 200], ['Regal Orb', 2]]], 'depois: a diferença é o gasto, sem o que foi pago na compra');
+  ok(readCraft(JSON.stringify(cost.craft())).shelf.exalted === 300, 'a leitura volta depois de reabrir o app');
+
+  await new Promise((r) => setTimeout(r, 3));
+  await take(RING, false);
+  await scan({ exalted: 50, chaos: 20 });
+  await scan({ regal: 4 });
+  await take(RARE, false);
+  await scan({ exalted: 40, chaos: 20 });
+  same(cost.view().phase, 'end', 'duas abas lidas antes: espera a segunda');
+  await scan({ regal: 1 });
+  same([cost.view().phase, rows()], ['done', [['exalted', 50, 40, 10], ['chaos', 20, 20, 0], ['regal', 4, 1, 3]]], 'todas lidas de novo: termina sozinho');
+
+  await new Promise((r) => setTimeout(r, 3));
+  await take(RING, false);
+  await orb('exalted', 30);
+  await scan({ exalted: 25, chaos: 9 });
+  same(rows(), [['exalted', 30, 25, 5]], 'pilha gravada com Ctrl+C e já gasta: a leitura vale como a quantidade de agora');
+  on.scan({ ok: false, error: 'closed' });
+  await settle();
+  same(cost.view().note, 'craftcost.read.closed', 'aba não encontrada: avisa');
+}
 done();

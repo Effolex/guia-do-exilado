@@ -67,3 +67,24 @@
     line-height: 1;
   }
 }
+.got {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 560px;
+  padding: 6px 14px;
+  border: 1px solid #7d5a39;
+  border-radius: 14px;
+  background: #1a1613;
+  color: #ffd9a8;
+  font-variant-numeric: tabular-nums;
+  span {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  img {
+    width: 24px;
+    height: 24px;
+  }
+}

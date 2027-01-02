@@ -9,6 +9,8 @@ export interface HaulStack {
   n: number;
   // Divine per unit when it was counted: the total of a finished map never changes. null = no price.
   one: number | null;
+  // Which reading of the screen it came from: they are undone together.
+  read?: number;
 }
 
 interface Instance {
@@ -43,7 +45,52 @@ export function haulFor(h: MapHaul | null, map: Instance | null, still: (w: Wait
 export const haulMaps = (h: MapHaul): number => (h.alone ? 1 : 1 + h.waiting.length);
 
 export const addStack = (h: MapHaul, s: HaulStack): MapHaul => ({ ...h, stacks: [...h.stacks, s] });
-export const undoStack = (h: MapHaul): MapHaul => ({ ...h, stacks: h.stacks.slice(0, -1) });
+export const undoStack = (h: MapHaul): MapHaul => {
+  const read = h.stacks.at(-1)?.read;
+  return { ...h, stacks: read ? h.stacks.filter((s) => s.read !== read) : h.stacks.slice(0, -1) };
+};
+
+// ---------- The inventory read from the screen ----------
+
+// Quantity by item id.
+export type Bag = Record<string, number>;
+
+export interface Bags {
+  // What always stays with the player; null = never read.
+  own: Bag | null;
+  // Last reading since the player went into the map; what it had was already counted.
+  last: Bag | null;
+}
+
+const isBag = (v: unknown): v is Bag => !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((n) => typeof n === 'number' && n >= 0);
+
+// The first reading ever says what is the player's own. Later ones count what is over it; with nothing over it, away from the map, the player's own changed.
+// partial: some boxes were not read, so a missing item may still be there.
+export function readBag(b: Bags, seen: Bag, inside: boolean, partial = false): { bags: Bags; gain: Bag; result: 'own' | 'gain' | 'same' } {
+  if (!b.own) return { bags: { own: seen, last: seen }, gain: {}, result: 'own' };
+  const before = b.last ?? b.own;
+  const now = partial ? Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(seen)])].map((id) => [id, Math.max(before[id] ?? 0, seen[id] ?? 0)])) : seen;
+  const gain = Object.fromEntries(Object.entries(now).flatMap(([id, n]) => (n > (before[id] ?? 0) ? [[id, n - (before[id] ?? 0)]] : [])));
+  if (Object.keys(gain).length) return { bags: { ...b, last: now }, gain, result: 'gain' };
+  const differs = (x: Bag) => Object.keys({ ...x, ...now }).some((id) => (x[id] ?? 0) !== (now[id] ?? 0));
+  // The key pressed twice in a row: the loot is still there and is not the player's own.
+  return inside || partial || !differs(before) || !differs(b.own) ? { bags: { ...b, last: now }, gain, result: 'same' } : { bags: { own: now, last: now }, gain, result: 'own' };
+}
+
+// A stack counted by hand: the next reading must not count it again.
+export function bagWith(b: Bags, id: string, n: number): Bags {
+  const from = b.last ?? b.own;
+  return from ? { ...b, last: { ...from, [id]: Math.max(0, (from[id] ?? 0) + n) } } : b;
+}
+
+export function readBags(raw: string | null): Bags {
+  try {
+    const v = JSON.parse(raw ?? 'null');
+    return { own: isBag(v?.own) ? v.own : null, last: isBag(v?.last) ? v.last : null };
+  } catch {
+    return { own: null, last: null };
+  }
+}
 
 // In divine; `unpriced` = stacks left out of the total.
 export function haulTotal(h: MapHaul): { div: number; unpriced: number } {

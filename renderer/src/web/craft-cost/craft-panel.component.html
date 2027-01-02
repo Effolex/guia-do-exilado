@@ -35,6 +35,9 @@
     </div>
   } @else {
     <p class="hint">{{ 'craftcost.hint.' + (v.finishing ? 'finishing' : v.phase) | t }}</p>
+    @if (v.readKey && !v.finishing && (v.phase === 'open' || (v.phase === 'end' && v.read))) {
+      <p class="hint">{{ (v.read ? 'craftcost.hint.readAfter' : 'craftcost.hint.readBefore') | t: { key: v.readKey } }}</p>
+    }
   }
 
   @if (v.rows.length) {

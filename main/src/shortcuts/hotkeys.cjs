@@ -6,6 +6,7 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const chat = require('./chat.cjs');
 const currencyCount = require('./currency-count.cjs');
+const currencyScan = require('../currency-scan/currency-scan.cjs');
 const escapeKey = require('./escape-key.cjs');
 const gameFocus = require('./game-focus.cjs');
 const { guideHoldKey, openGuideKey } = require('./guide-keys.cjs');
@@ -206,6 +207,8 @@ function registerHotkeys() {
   }
   // Last: a key the player already gave another action stays with it.
   bindFn(hk.countCurrency, () => currencyCount.toggle());
+  // One press = one picture of the game.
+  bindFn(hk.readCurrency, () => currencyScan.scanOnce());
 }
 
 Object.assign(exports, { registerHotkeys });

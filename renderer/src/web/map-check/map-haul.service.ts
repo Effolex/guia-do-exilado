@@ -1,7 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { parseItem } from '../../parser/item-parser';
 import { bridge } from '../background/bridge';
-import type { HaulSplit, MapHaulView } from '../background/models';
+import { ConfigService } from '../background/config.service';
+import type { CurrencyScan, HaulSplit, MapHaulView, ScannedStack } from '../background/models';
 import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
@@ -10,16 +11,20 @@ import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
 import { isRunning } from './map-clock';
 import { MapClockService } from './map-clock.service';
-import { type HaulStack, type MapHaul, type WaitingMap, addStack, haulFor, haulMaps, haulTotal, readHaul, sameMap, undoStack } from './map-haul';
+import { type Bag, type Bags, type HaulStack, type MapHaul, type WaitingMap, addStack, bagWith, haulFor, haulMaps, haulTotal, readBag, readBags, readHaul, sameMap, undoStack } from './map-haul';
 import { MapTrackerService } from './map-tracker.service';
 import { mapKey } from './session-core';
 import { SessionTrackerService } from './session-tracker.service';
 
 const KEY = 'gde.maphaul.v1';
+const BAGS_KEY = 'gde.maphaul.bags.v1';
+// How long what a reading added stays under the capsule.
+const GOT_MS = 20_000;
 
 // Currency the player counts for the current map (or the one just left). Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
 export class MapHaulService {
+  private cfg = inject(ConfigService);
   private clock = inject(MapClockService);
   private maps = inject(MapTrackerService);
   private sessions = inject(SessionTrackerService);
@@ -31,6 +36,12 @@ export class MapHaulService {
 
   private readonly on = signal(false);
   private readonly haul = signal<MapHaul | null>(readHaul(localStorage.getItem(KEY)));
+  private readonly bags = signal<Bags>(readBags(localStorage.getItem(BAGS_KEY)));
+  private readonly got = signal<ScannedStack[]>([]);
+  private gotTimer: ReturnType<typeof setTimeout> | undefined;
+  // As it was before the last reading that added something.
+  private before: { read: number; bags: Bags } | null = null;
+  private wasInside: boolean | null = null;
   // The currency rates of the saved stacks were asked for.
   private warmed = false;
   private readonly note = signal('');
@@ -43,13 +54,13 @@ export class MapHaulService {
     const on = this.on();
     if (!on && !(h?.stacks.length && isRunning(this.clock.clock()))) return null;
     const { div, unpriced } = h ? haulTotal(h) : { div: 0, unpriced: 0 };
-    const notes = [this.note() || (on && !h?.stacks.length ? this.i18n.t(h ? 'haul.hint' : 'haul.noMap') : ''), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''];
+    const notes = [this.note() || (on && !h?.stacks.length ? h ? this.hint() : this.i18n.t('haul.noMap') : ''), unpriced ? this.i18n.t('haul.unpriced', { n: unpriced }) : ''];
     const c = this.clock.clock();
     // App reopened in town: the clock starts empty, but the map history has the time.
     const time = h && c && sameMap(h, c) ? { secs: c.secs, since: c.since } : { secs: (h && this.maps.runOf(h.areaId, h.seed)?.secs) ?? 0, since: null };
     const n = h ? haulMaps(h) : 1;
     if (h && n > 1) for (const w of h.waiting) time.secs += this.maps.runOf(w.areaId, w.seed)?.secs ?? 0;
-    return { on, div, ...time, maps: n, map: h ? this.mapName(h.areaId) : '', total: this.prices.totalIn(div), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length };
+    return { on, div, ...time, maps: n, map: h ? this.mapName(h.areaId) : '', total: this.prices.totalIn(div), note: notes.filter(Boolean).join(' · '), canUndo: !!h?.stacks.length, got: this.got() };
   });
 
   // Maps finished without counting: null when there is none to split with.
@@ -63,6 +74,14 @@ export class MapHaulService {
     effect(() => {
       this.clock.clock();
       untracked(() => this.followMap());
+    });
+    effect(() => {
+      const bags = this.bags();
+      try {
+        localStorage.setItem(BAGS_KEY, JSON.stringify(bags));
+      } catch {
+        /* no space left: carries on without saving */
+      }
     });
     effect(() => {
       const h = this.haul();
@@ -100,6 +119,11 @@ export class MapHaulService {
       const map = this.haul();
       this.queue = this.queue.then(() => this.count(text, map)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
     });
+    bridge.currency.onScan((scan) => {
+      this.followMap();
+      const map = this.haul();
+      this.queue = this.queue.then(() => this.scan(scan, map)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
+    });
     bridge.currency.ready();
   }
 
@@ -133,7 +157,16 @@ export class MapHaulService {
     const last = this.haul()?.stacks.at(-1);
     if (!last) return;
     this.haul.update((h) => h && undoStack(h));
-    this.note.set(this.line('−', last));
+    this.showGot([]);
+    if (!last.read) {
+      this.bags.update((b) => bagWith(b, last.id, -last.n));
+      return this.note.set(this.line('−', last));
+    }
+    // Without the state before it (app restarted), the next reading counts from the player's own again.
+    const back = this.before?.read === last.read ? this.before.bags : { ...this.bags(), last: null };
+    this.before = null;
+    this.bags.set(back);
+    this.note.set(this.i18n.t('haul.read.undone'));
   }
 
   start(): void {
@@ -157,6 +190,9 @@ export class MapHaulService {
     const c = this.clock.clock();
     // An area read from an old log line says nothing until the game is seen.
     if (!c?.seen) return;
+    // Back in a map: what the last reading saw is in the stash by now.
+    if (c.inside && this.wasInside === false) this.bags.update((b) => (b.last ? { ...b, last: null } : b));
+    this.wasInside = c.inside;
     const next = haulFor(this.haul(), c, (w) => this.stillWaiting(w));
     if (next === this.haul()) return;
     this.haul.set(next);
@@ -175,8 +211,65 @@ export class MapHaulService {
     // The player entered another map while the lists were loading.
     if (!now || !sameMap(now, map)) return;
     const stack: HaulStack = { id: item.id, group: item.group, text: item.text, n: item.stack, one: await this.prices.unitPrice(item) };
-    this.haul.update((h) => (h && sameMap(h, map) ? addStack(h, stack) : h));
+    if (!this.haul() || !sameMap(this.haul()!, map)) return;
+    this.haul.update((h) => h && addStack(h, stack));
+    this.bags.update((b) => bagWith(b, stack.id, stack.n));
     this.note.set(this.line('+', stack));
+  }
+
+  private hint(): string {
+    const key = this.cfg.config().hotkeys?.readCurrency;
+    return key ? this.i18n.t('haul.hint.read', { key }) : this.i18n.t('haul.hint');
+  }
+
+  private showGot(list: ScannedStack[]): void {
+    clearTimeout(this.gotTimer);
+    this.got.set(list);
+    if (list.length) this.gotTimer = setTimeout(() => this.got.set([]), GOT_MS);
+  }
+
+  private async scan(scan: CurrencyScan, map: MapHaul | null): Promise<void> {
+    this.showGot([]);
+    if (!scan.ok) return this.note.set(this.i18n.t('haul.read.' + scan.error));
+    const err = await this.prepare();
+    if (err) return this.note.set(err);
+    const known = scan.items.map((s) => ({ ...s, item: this.priceData.currency(s.name) }));
+    const now: Bag = {};
+    for (const k of known) if (k.item) now[k.item.id] = (now[k.item.id] ?? 0) + k.n;
+    const missed = [...scan.doubts.map((d) => d.name), ...known.filter((k) => !k.item).map((k) => k.name), ...Array<string>(scan.hidden).fill('')];
+    const missing = missed.length ? this.i18n.t('haul.read.missed', { n: missed.length, names: [...new Set(missed.map((n) => this.nameOf(n)))].join(', ') }) : '';
+    const { bags, gain, result } = readBag(this.bags(), now, !!this.clock.clock()?.inside, missed.length > 0);
+    if (result === 'own') {
+      // A stack left out now would count as loot later.
+      if (missed.length) return this.note.set(this.i18n.t('haul.read.again', { names: missing }));
+      this.bags.set(bags);
+      return this.note.set(this.i18n.t('haul.read.own', { n: Object.keys(now).length }));
+    }
+    if (result === 'same') {
+      this.bags.set(bags);
+      return this.note.set(missing || this.i18n.t('haul.read.same'));
+    }
+    if (!map) return this.note.set(this.i18n.t('haul.noMap'));
+    const read = Math.max(Date.now(), (map.stacks.at(-1)?.read ?? 0) + 1);
+    const stacks = await Promise.all(
+      Object.entries(gain).map(async ([id, n]): Promise<HaulStack> => {
+        const { group, text } = this.priceData.currency(id)!;
+        return { id, group, text, n, read, one: await this.prices.unitPrice({ id, group, text }) };
+      }),
+    );
+    const h = this.haul();
+    // The player entered another map while the prices were loading.
+    if (!h || !sameMap(h, map)) return;
+    this.before = { read, bags: this.bags() };
+    this.bags.set(bags);
+    this.haul.set(stacks.reduce(addStack, h));
+    this.showGot(stacks.map((s) => ({ name: this.data.gameName(s.text), icon: known.find((k) => k.item?.id === s.id)?.icon ?? '', n: s.n })));
+    this.note.set(missing || this.i18n.t('haul.read.gain', { n: stacks.length }));
+  }
+
+  private nameOf(english: string): string {
+    const item = english && this.priceData.currency(english);
+    return item ? this.data.gameName(item.text) : this.i18n.t('haul.read.unknown');
   }
 
   private prepare(): Promise<string | null> {

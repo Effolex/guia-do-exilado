@@ -4,7 +4,7 @@ import type { CraftCostView } from '../background/models';
 
 export function demoCraftView(phase: string): CraftCostView {
   const row = (id: string, name: string, had: number, now: number | null) => ({ id, key: iconKey(name), name, image: '', had, bought: 0, paid: 0, now, spent: now === null ? null : had - now, wait: false });
-  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '' };
+  const base: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: 'F10', read: false };
   if (phase === 'idle') return base;
   const open = phase === 'open' || phase === 'mini' || ['nostash', 'undone', 'pay', 'buy', 'finishing'].includes(phase);
   const done = phase === 'done';

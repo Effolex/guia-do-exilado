@@ -34,6 +34,10 @@ export interface Craft {
   after: string | null;
   done: boolean;
   rows: CraftRow[];
+  // Quantities by id, as the stash tabs were read from the screen before the craft. Only what changes becomes a row.
+  shelf?: Record<string, number>;
+  // Of those, the ones read again after the finished item was copied.
+  again?: string[];
 }
 
 export interface SpentRow {
@@ -186,19 +190,61 @@ export const spentOf = (r: CraftRow): number | null => (r.now === null ? null : 
 
 export const pendingRows = (c: Craft): number => c.rows.filter((r) => r.now === null || r.early).length;
 
+// Everything the screen showed before the craft was read again: another tab may still be missing.
+const shelfRead = (c: Craft): boolean => Object.entries(c.shelf ?? {}).every(([id, n]) => !n || !!c.again?.includes(id));
+
 // The item was copied again and every stack was read.
-export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c);
+export const isComplete = (c: Craft): boolean => c.after !== null && c.rows.length > 0 && !pendingRows(c) && shelfRead(c);
 
 export type StackResult = 'recorded' | 'bought' | 'read' | 'equal' | 'late' | 'more';
 
 // A purchase before the end makes an earlier reading old; at the end the stack was copied after it.
 const again = (c: Craft, r: CraftRow): number | null => (c.after === null ? null : r.now);
 
+// What the screen showed of this stack before the craft.
+function fromShelf(c: Craft, { n: _n, ...kind }: CraftStack): CraftRow | undefined {
+  const start = c.shelf?.[kind.id];
+  return start === undefined ? undefined : { ...kind, start, bought: 0, paid: 0, now: null, early: false };
+}
+
+// Purchases are paid with these: they are rows from the start.
+const PAY_WITH = ['divine', 'exalted', 'chaos'];
+
+// The stacks of a reading the craft needs: what changed, and what already has a row.
+export function readingUse(c: Craft, stacks: readonly { id: string; n: number }[]): { first: boolean; ids: string[] } {
+  const rows = new Map(c.rows.map((r) => [r.id, hadOf(r)]));
+  const shelf = c.shelf ?? {};
+  const moved = stacks.filter((s) => (rows.get(s.id) ?? shelf[s.id] ?? s.n) !== s.n).map((s) => s.id);
+  // Nothing moved yet, or a tab not read before: still the "before".
+  const first = c.after === null && !moved.length && stacks.some((s) => shelf[s.id] === undefined);
+  const use = first ? stacks.filter((s) => PAY_WITH.includes(s.id) && s.n > 0 && !rows.has(s.id)).map((s) => s.id) : [...moved.filter((id) => !rows.has(id)), ...stacks.filter((s) => rows.has(s.id)).map((s) => s.id)];
+  return { first, ids: use };
+}
+
+// A whole stash tab read from the screen. `stacks` carries the price only of what readingUse() asked for.
+export function addReading(c: Craft, stacks: readonly CraftStack[]): { craft: Craft; result: 'first' | 'read' | 'same'; more: string[] } {
+  const { first, ids } = readingUse(c, stacks);
+  const use = stacks.filter((s) => ids.includes(s.id));
+  if (first) {
+    const shelf = { ...Object.fromEntries(stacks.map((s) => [s.id, s.n])), ...c.shelf };
+    return { craft: { ...c, shelf, rows: [...c.rows, ...use.flatMap((s) => fromShelf({ ...c, shelf }, s) ?? [])] }, result: 'first', more: [] };
+  }
+  let craft = c.after !== null && c.shelf ? { ...c, again: [...new Set([...(c.again ?? []), ...stacks.map((s) => s.id)])] } : c;
+  const more: string[] = [];
+  for (const s of use) {
+    const r = addStack(craft, s);
+    craft = r.craft;
+    if (r.result === 'more') more.push(s.text);
+  }
+  return { craft, result: craft === c ? 'same' : 'read', more };
+}
+
 // First copy = what the player had; the next ones = what is left. `buy`: this stack was bought in the middle of the craft.
 export function addStack(c: Craft, s: CraftStack, buy = false): { craft: Craft; result: StackResult } {
   const { n, ...kind } = s;
-  const old = c.rows.find((r) => r.id === s.id);
-  const put = (row: CraftRow): Craft => ({ ...c, rows: old ? c.rows.map((r) => (r === old ? row : r)) : [...c.rows, row] });
+  const row0 = c.rows.find((r) => r.id === s.id);
+  const old = row0 ?? fromShelf(c, s);
+  const put = (row: CraftRow): Craft => ({ ...c, rows: row0 ? c.rows.map((r) => (r === row0 ? row : r)) : [...c.rows, row] });
   if (buy) return { craft: put(old ? { ...old, bought: old.bought + n, now: again(c, old) } : { ...kind, start: 0, bought: n, paid: 0, now: null, early: false }), result: 'bought' };
   if (!old) return c.after === null ? { craft: put({ ...kind, start: n, bought: 0, paid: 0, now: null, early: false }), result: 'recorded' } : { craft: c, result: 'late' };
   // The same copy twice in a row says nothing before the craft ends.
@@ -276,7 +322,9 @@ export function readCraft(raw: string | null): Craft | null {
   const rows = v.rows
     .filter((r) => !!r && [r.id, r.group, r.text].every((s) => typeof s === 'string') && isCount(r.start) && isCount(r.bought))
     .map((r) => ({ ...r, image: String(r.image ?? ''), paid: isCount(r.paid) ? r.paid : 0, now: isCount(r.now) ? r.now : null, one: amount(r.one), early: isCount(r.now) && (typeof r.early === 'boolean' ? r.early : typeof v.after !== 'string') }));
-  return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows };
+  const again = Array.isArray(v.again) ? { again: v.again.filter((id: unknown) => typeof id === 'string') } : {};
+  const shelf = v.shelf && typeof v.shelf === 'object' && Object.values(v.shelf).every(isCount) ? { shelf: v.shelf } : {};
+  return { id: v.id, at: v.at, before: v.before, after: typeof v.after === 'string' ? v.after : null, done: v.done === true, rows, ...shelf, ...again };
 }
 
 export function readHistory(raw: string | null): SavedCraft[] {

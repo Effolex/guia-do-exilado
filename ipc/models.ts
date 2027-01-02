@@ -286,6 +286,7 @@ export interface AppConfig {
     followBuild: string;
     liveSearch: string;
     countCurrency: string;
+    readCurrency: string;
     gemSetPrev: string;
     gemSetNext: string;
     treePrev: string;
@@ -518,6 +519,19 @@ export interface HaulSplit {
   names: string;
 }
 
+// Currency read from a picture of the game. name = English, lower case; icon = the app's own picture.
+export interface ScannedStack {
+  name: string;
+  icon: string;
+  n: number;
+}
+
+export type CurrencyScan =
+  // doubts: on the screen but not certain; '' and null for what is not known. hidden = boxes with something over them.
+  | { ok: true; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number }
+  // closed: the panel was not found. size: the game is not in 1080p.
+  | { ok: false; error: 'closed' | 'size' | 'capture' | 'failed' };
+
 export interface MapHaulView {
   // Counting now: Ctrl+C adds.
   on: boolean;
@@ -532,6 +546,8 @@ export interface MapHaulView {
   maps: number;
   note: string;
   canUndo: boolean;
+  // What the last reading of the screen added, for the player to check.
+  got: ScannedStack[];
 }
 
 // The craft whose cost is being recorded, as the F7 overlay draws it (kept by the main window).
@@ -562,6 +578,9 @@ export interface CraftCostView {
   purchase: { id: string; n: number } | null;
   // Another item was copied: the player says which one it is.
   other: string;
+  // Key that reads the open stash tab from the screen ('' = none), and whether it was read before the craft.
+  readKey: string;
+  read: boolean;
 }
 
 export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number; bought?: number } | { type: 'pay-skip'; bought?: number } | { type: 'edit'; id: string; start: number; bought: number; now: number | null };

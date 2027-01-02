@@ -46,7 +46,7 @@ async function readIcons(rendererDir) {
     entries.map(([name, rel]) =>
       fs.promises
         .readFile(path.join(rendererDir, rel))
-        .then((png) => ({ name, cat: rel.slice(12).split('-')[0], png: new Uint8Array(png) }))
+        .then((png) => ({ name, rel, cat: rel.slice(12).split('-')[0], png: new Uint8Array(png) }))
         .catch(() => null),
     ),
   );
@@ -103,4 +103,4 @@ async function findIconsOffThread({ bitmap, imgW, imgH, grid, rendererDir, log }
   );
 }
 
-module.exports = { findIconsOffThread, stopIconWorker };
+module.exports = { readIcons, findIconsOffThread, stopIconWorker };

@@ -1,7 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { parseItem } from '../../parser/item-parser';
 import { bridge } from '../background/bridge';
-import type { CraftCostCommand, CraftCostView } from '../background/models';
+import { ConfigService } from '../background/config.service';
+import type { CraftCostCommand, CraftCostView, CurrencyScan } from '../background/models';
 import { iconKey } from '../background/icons.service';
 import { DataService } from '../background/data.service';
 import { I18n } from '../i18n/i18n';
@@ -9,7 +10,7 @@ import { ItemLangService } from '../item-check/item-lang.service';
 import { exchangeItem } from '../price-check/filters/create-exchange-plan';
 import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
-import { type Craft, type CraftStack, type SavedCraft, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, rebuy, removeRow, sameItem, saveCraft, settle, spentOf, toggleEmpty } from './craft-cost';
+import { type Craft, type CraftStack, type SavedCraft, addReading, addStack, clean, costOf, editRow, hadOf, isActive, isComplete, itemHead, newCraft, payWith, pendingRows, readCraft, readHistory, readingUse, rebuy, removeRow, sameItem, saveCraft, settle, spentOf, toggleEmpty } from './craft-cost';
 
 const KEY = 'gde.craftcost.v1';
 const HISTORY_KEY = 'gde.craftcost.history.v1';
@@ -17,11 +18,12 @@ const MINI_KEY = 'gde.craftcost.mini';
 const NO_STASH_KEY = 'gde.craftcost.nostash';
 const MAX_UNDO = 30;
 
-const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '' };
+const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: '', read: false };
 
 // The main window keeps the craft; the F7 overlay only draws it. Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
 export class CraftCostService {
+  private cfg = inject(ConfigService);
   private data = inject(DataService);
   private i18n = inject(I18n);
   private itemLang = inject(ItemLangService);
@@ -71,6 +73,8 @@ export class CraftCostService {
       paying: this.paying() ? this.payers(c, this.paying()!.bought) : [],
       purchase: this.purchase(c),
       other: this.other() && itemHead(this.other()).name,
+      readKey: this.cfg.config().hotkeys?.readCurrency ?? '',
+      read: !!c.shelf,
     };
   });
 
@@ -81,6 +85,7 @@ export class CraftCostService {
     this.keep(NO_STASH_KEY, () => this.noStash());
     effect(() => bridge.craft.sendState(this.view()));
     bridge.craft.onItem((copy) => (copy.stack ? this.onStack(copy.text) : this.onItem(copy.text)));
+    bridge.craft.onScan((scan) => this.onScan(scan));
     bridge.craft.onCommand((cmd) => this.run(cmd));
     if (this.craft()) this.warm();
   }
@@ -160,6 +165,35 @@ export class CraftCostService {
     if (craft === c) this.note.set(said);
     // 'more' is a warning, too long for the name of a step.
     else this.change(craft, said, result === 'more' ? this.i18n.t('craftcost.did.read', { n: stack.n, item: this.data.gameName(stack.text) }) : said);
+  }
+
+  private onScan(scan: CurrencyScan): void {
+    const id = this.craft()?.id;
+    this.queue = this.queue.then(() => this.scan(scan, id)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
+  }
+
+  private async scan(scan: CurrencyScan, id: string | undefined): Promise<void> {
+    if (!scan.ok) return this.note.set(this.i18n.t(scan.error === 'closed' ? 'craftcost.read.closed' : 'haul.read.' + scan.error));
+    const err = await this.prepare();
+    if (err) return this.note.set(err);
+    const found = scan.items.flatMap((s) => {
+      const item = this.priceData.currency(s.name);
+      return item ? [{ id: item.id, group: item.group, text: item.text, image: item.image, n: s.n, one: null }] : [];
+    });
+    const asked = this.craft();
+    if (!isActive(asked) || asked.id !== id) return;
+    const { ids } = readingUse(asked, found);
+    const stacks: CraftStack[] = await Promise.all(found.map(async (s) => (ids.includes(s.id) ? { ...s, one: await this.prices.unitPrice(s) } : s)));
+    // Discarded, finished or changed while the prices were loading.
+    if (this.craft() !== asked) return this.note.set(this.i18n.t('craftcost.read.again'));
+    const { craft, result, more } = addReading(asked, stacks);
+    const names = (list: string[]) => list.map((n) => this.data.gameName(this.priceData.currency(n)?.text ?? n)).join(', ');
+    const missed = scan.doubts.length ? this.i18n.t('craftcost.read.missed', { names: names(scan.doubts.map((d) => d.name)) }) : '';
+    const said = this.i18n.t('craftcost.read.' + result, { n: stacks.length });
+    const note = [said, missed, more.length ? this.i18n.t('craftcost.read.more', { names: names(more) }) : ''].filter(Boolean).join(' ');
+    if (craft === asked) return this.note.set(note);
+    this.buying.set(false);
+    this.change(craft, note, this.i18n.t('craftcost.step.' + (result === 'first' ? 'first' : 'read')));
   }
 
   // Every step goes through here: it can be undone, and the craft ends by itself when nothing is left to copy or to answer.

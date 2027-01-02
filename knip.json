@@ -5,6 +5,7 @@
     "main/src/pob/pob-host-process.cjs",
     "main/src/lootfilter/alert-sound-worker.cjs",
     "main/src/rewards-scan/icon-worker.cjs",
+    "main/src/currency-scan/scan-worker.cjs",
     "dataParser/*.mjs",
     "scripts/*.{mjs,cjs}",
     "cloudflare/twitch-status/worker.js"

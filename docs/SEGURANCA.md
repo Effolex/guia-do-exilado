@@ -30,6 +30,12 @@ Sempre por uma tecla ou um clique seu, só com o PoE2 em foco:
 - **Uma mensagem no chat**: macros (F3), esconderijo (F5), sussurro ao vendedor e `/itemfilter` do filtro.
 - **ESC**: um toque rápido no ESC chega ao jogo normalmente; segurado, abre o Guia sem pausar o jogo.
 
+## O que o app lê da tela
+
+Só quando você aperta a tecla de ler as currencies (F10, pode ser trocada ou apagada em Ajuda) ou a da leitura de recompensas,
+que vem desligada. Cada aperto tira uma foto do jogo, com o PoE2 em foco. A foto é lida no seu PC, não é salva nem enviada, e nada é
+mandado ao jogo. Nada é lido sozinho nem de tempos em tempos.
+
 ## Internet
 
 - O preço vem do site de trade oficial e do poe.ninja. O app respeita o limite de buscas do site e para de buscar
@@ -80,6 +86,12 @@ Always from a key press or click of yours, only with PoE2 focused:
 - **Paste a search** (Ctrl+F and Ctrl+V): quick regex menu (F6), gem groups and Instill.
 - **One chat message**: macros (F3), hideout (F5), whisper to the seller and the filter's `/itemfilter`.
 - **ESC**: a quick ESC tap reaches the game as usual; held, it opens the Guide without pausing the game.
+
+## What the app reads from the screen
+
+Only when you press the key that reads currency (F10, which can be changed or cleared in Help) or the one that reads rewards,
+which starts off. Each press takes one picture of the game, with PoE2 focused. The picture is read on your PC, is not saved or sent
+anywhere, and nothing is sent to the game. Nothing is read on its own or from time to time.
 
 ## Internet
 
