@@ -18,7 +18,7 @@ const MINI_KEY = 'gde.craftcost.mini';
 const NO_STASH_KEY = 'gde.craftcost.nostash';
 const MAX_UNDO = 30;
 
-const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: '', read: false };
+const IDLE: CraftCostView = { phase: 'idle', before: null, after: null, rows: [], pending: 0, total: [], note: '', undo: '', buying: false, paying: [], purchase: null, finishing: false, mini: false, noStash: false, other: '', readKey: '', read: false, shelf: [] };
 
 // The main window keeps the craft; the F7 overlay only draws it. Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -75,8 +75,18 @@ export class CraftCostService {
       other: this.other() && itemHead(this.other()).name,
       readKey: this.cfg.config().hotkeys?.readCurrency ?? '',
       read: !!c.shelf,
+      shelf: this.shelfOf(c),
     };
   });
+
+  // The names come from the lists, which load after the app starts.
+  private shelfOf(c: Craft): CraftCostView['shelf'] {
+    if (!this.priceData.loaded()) return [];
+    return Object.entries(c.shelf ?? {}).flatMap(([id, n]) => {
+      const item = this.priceData.currency(id);
+      return item ? [{ key: iconKey(item.text), name: this.data.gameName(item.text), image: item.image, n }] : [];
+    });
+  }
 
   constructor() {
     this.keep(KEY, () => this.craft());

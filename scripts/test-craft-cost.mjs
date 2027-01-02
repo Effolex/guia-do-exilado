@@ -524,6 +524,7 @@ same(readCraft(JSON.stringify(cost.craft())), cost.craft(), 'o craft em andament
   await take(RING, false);
   await scan({ exalted: 300, chaos: 20, regal: 5, mystery: 0, divine: 2 });
   same([rows(), cost.view().read], [[['exalted', 300, null, null], ['chaos', 20, null, null], ['divine', 2, null, null]], true], 'antes: guarda a aba; só as de pagamento viram linha');
+  same(cost.view().shelf.map((x) => [x.name, x.n]), [['Exalted Orb', 300], ['Chaos Orb', 20], ['Regal Orb', 5], ['Mystery Orb', 0], ['Divine Orb', 2]], 'o painel recebe tudo o que foi gravado, não só as linhas');
   await scan({ exalted: 300, chaos: 20, regal: 5, mystery: 0, divine: 2 });
   same(cost.view().note, 'craftcost.read.same', 'nada mudou');
   await scan({ exalted: 290, chaos: 20, regal: 5, mystery: 0, divine: 2 });

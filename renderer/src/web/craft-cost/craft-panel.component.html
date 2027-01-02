@@ -34,10 +34,28 @@
       <button type="button" class="btn2" (click)="cmd({ type: 'new' })">{{ 'craftcost.other.new' | t }}</button>
     </div>
   } @else {
-    <p class="hint">{{ 'craftcost.hint.' + (v.finishing ? 'finishing' : v.phase) | t }}</p>
-    @if (v.readKey && !v.finishing && (v.phase === 'open' || (v.phase === 'end' && v.read))) {
-      <p class="hint">{{ (v.read ? 'craftcost.hint.readAfter' : 'craftcost.hint.readBefore') | t: { key: v.readKey } }}</p>
+    @if (v.readKey && v.read && v.phase === 'open' && !v.finishing) {
+      <p class="hint">{{ 'craftcost.hint.readOpen' | t: { key: v.readKey } }}</p>
+    } @else {
+      <p class="hint">{{ 'craftcost.hint.' + (v.finishing ? 'finishing' : v.phase) | t }}</p>
+      @if (v.readKey && !v.finishing && (v.phase === 'open' || (v.phase === 'end' && v.read))) {
+        <p class="hint">{{ (v.read ? 'craftcost.hint.readAfter' : 'craftcost.hint.readBefore') | t: { key: v.readKey } }}</p>
+      }
     }
+  }
+
+  @if (v.shelf.length && v.phase !== 'done') {
+    <p class="hint kept">{{ 'craftcost.shelf' | t: { n: v.shelf.length } }}</p>
+    <div class="shelf">
+      @for (s of v.shelf; track s.key) {
+        <span [class.none]="!s.n" [title]="s.name">
+          @if (icon()(s.key) || s.image; as src) {
+            <img [src]="src" [alt]="s.name" draggable="false" />
+          }
+          {{ s.n }}
+        </span>
+      }
+    </div>
   }
 
   @if (v.rows.length) {

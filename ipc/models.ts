@@ -583,6 +583,8 @@ export interface CraftCostView {
   // Key that reads the open stash tab from the screen ('' = none), and whether it was read before the craft.
   readKey: string;
   read: boolean;
+  // Everything that reading saved, 0 included.
+  shelf: { key: string; name: string; image: string; n: number }[];
 }
 
 export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' | 'finish' | 'mini' | 'stash' | 'same' | 'new' | 'close' } | { type: 'empty' | 'remove'; id: string } | { type: 'pay'; id: string; n: number; bought?: number } | { type: 'pay-skip'; bought?: number } | { type: 'edit'; id: string; start: number; bought: number; now: number | null };

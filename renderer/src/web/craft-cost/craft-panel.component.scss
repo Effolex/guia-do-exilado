@@ -97,6 +97,32 @@ p {
   overflow-y: auto;
 }
 
+.kept {
+  color: var(--text);
+}
+// What the reading of the tab saved, as small as the stash shows it.
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px 4px;
+  max-height: 168px;
+  overflow-y: auto;
+  span {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 12px;
+  }
+  img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+  .none {
+    opacity: 0.45;
+  }
+}
+
 .row {
   display: flex;
   align-items: center;
