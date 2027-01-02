@@ -218,7 +218,7 @@ function nameBox(bgra, w, h, x, y, size, templates) {
 const readable = (h) => h >= HEIGHTS[0] && h <= HEIGHTS[1];
 
 // items: { name, icon, n }. doubts: { name, icon, n } with what is known ('' and null for the rest).
-// missed: where the doubts and the covered boxes are, in pixels of the picture.
+// missed: where the doubts and the covered boxes are, in pixels of the picture; found: the same for each of the items.
 function readInventory(bgra, w, h, bandX, templates) {
   if (!readable(h)) return { ok: false, error: 'size' };
   const grid = findGrid(bgra, w, h, bandX);
@@ -227,6 +227,7 @@ function readInventory(bgra, w, h, bandX, templates) {
   const items = [];
   const doubts = [];
   const missed = [];
+  const found = [];
   let hidden = 0;
   for (let r = 0; r < grid.rows; r++)
     for (let c = 0; c < grid.cols; c++) {
@@ -239,18 +240,18 @@ function readInventory(bgra, w, h, bandX, templates) {
       }
       if (state === 'hover') unhover(bgra, w, x, y, size);
       else if (state !== 'item') continue;
-      const found = nameBox(bgra, w, h, x, y, size, templates);
+      const named = nameBox(bgra, w, h, x, y, size, templates);
       const num = readNumber(bgra, w, x, y, size);
       // Waystones, gear and the like. With a number that cannot be read it is a stack.
-      if (!found && num.n === null && num.ok) continue;
-      const t = found?.template;
+      if (!named && num.n === null && num.ok) continue;
+      const t = named?.template;
       const n = num.ok ? (num.n ?? (t && SINGLE.test(t.name) ? 1 : null)) : null;
       const sure = t && n !== null;
       (sure ? items : doubts).push({ name: t?.name ?? '', icon: t?.icon ?? '', n });
-      if (!sure) missed.push({ x, y, size });
+      (sure ? found : missed).push({ x, y, size });
     }
   if (hidden > grid.rows * grid.cols * (1 - MIN_KNOWN)) return { ok: false, error: 'closed' };
-  return { ok: true, items, doubts, hidden, missed };
+  return { ok: true, items, doubts, hidden, missed, found };
 }
 
 // slots = { name, x, y, size } of every box of the tab. 0 only when the item's dark picture is there: a covered box is a doubt.

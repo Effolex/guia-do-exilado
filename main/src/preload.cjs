@@ -380,6 +380,8 @@ contextBridge.exposeInMainWorld('exilado', {
     onItem: on('currency:item'),
     onScan: on('currency:scan'),
     read: (own) => ipcRenderer.send('currency:read', own),
+    removable: (id, items) => ipcRenderer.send('currency:removable', id, items),
+    onRemove: on('currency:remove'),
     start: () => ipcRenderer.send('currency:start'),
     stop: () => ipcRenderer.send('currency:stop'),
   },

@@ -973,6 +973,9 @@ export interface ExiladoBridge {
     onScan(cb: (scan: CurrencyScan) => void): Unsub;
     // One click = one reading. own: save it as what always stays with the player.
     read(own: boolean): void;
+    // Items of that reading (positions in its list) the player can still take out: they show a small x over the game.
+    removable(id: number, items: number[]): void;
+    onRemove(cb: (what: { scan: number; item: number }) => void): Unsub;
     start(): void;
     stop(): void;
   };

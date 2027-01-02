@@ -50,6 +50,9 @@ export const undoStack = (h: MapHaul): MapHaul => {
   return { ...h, stacks: read ? h.stacks.filter((s) => s.read !== read) : h.stacks.slice(0, -1) };
 };
 
+// Part of what a reading added, taken out by the player.
+export const takeOut = (h: MapHaul, read: number, id: string, n: number): MapHaul => ({ ...h, stacks: h.stacks.flatMap((s) => (s.read !== read || s.id !== id ? [s] : s.n > n ? [{ ...s, n: s.n - n }] : [])) });
+
 // ---------- The inventory read from the screen ----------
 
 // Quantity by item id.
@@ -75,6 +78,12 @@ export function readBag(b: Bags, seen: Bag, inside: boolean, partial = false): {
   const differs = (x: Bag) => Object.keys({ ...x, ...now }).some((id) => (x[id] ?? 0) !== (now[id] ?? 0));
   // The key pressed twice in a row: the loot is still there and is not the player's own.
   return inside || partial || !differs(before) || !differs(b.own) ? { bags: { ...b, last: now }, gain, result: 'same' } : { bags: { own: now, last: now }, gain, result: 'own' };
+}
+
+// Not the player's own after all: the next reading counts it.
+export function notOwn(b: Bags, id: string, n: number): Bags {
+  const less = (bag: Bag | null) => bag && { ...bag, [id]: Math.max(0, (bag[id] ?? 0) - n) };
+  return { own: less(b.own), last: less(b.last) };
 }
 
 // A stack counted by hand: the next reading must not count it again.

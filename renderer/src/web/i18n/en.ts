@@ -590,6 +590,7 @@ export const EN: Record<string, string> = {
   'haul.read': 'Read the inventory and add it to the map',
   'haul.own': 'Recalibrate: save what is in the inventory as your own stock, adding nothing',
   'haul.read.own': 'Own stock saved ({n}), nothing added',
+  'haul.read.notOwn': '{n} {name} out of your own stock',
   'haul.read.gain': '+{n} from the reading',
   'haul.read.same': 'Nothing new in the inventory',
   'haul.read.missed': 'Not read, {n}: {names}',

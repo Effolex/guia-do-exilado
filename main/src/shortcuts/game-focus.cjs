@@ -56,7 +56,7 @@ const whiteboardWindow = require('../windowing/whiteboard-window.cjs');
 
 // --- slot: rewards ---
 const rewardsWindow = require('../rewards-scan/rewards-window.cjs');
-const scanMarks = require('../currency-scan/scan-marks.cjs');
+const scanMarks = require('../windowing/scan-marks.cjs');
 
 const widgets = require('../windowing/widgets.cjs');
 const { showOverlay, hideOverlay } = require('../windowing/overlay-show.cjs');

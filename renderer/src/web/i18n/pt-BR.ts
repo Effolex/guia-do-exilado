@@ -590,6 +590,7 @@ export const PT_BR: Record<string, string> = {
   'haul.read': 'Ler o inventário e somar ao mapa',
   'haul.own': 'Recalibrar: salvar o que está no inventário como seu estoque, sem somar',
   'haul.read.own': 'Estoque salvo ({n}), nada somado',
+  'haul.read.notOwn': '{n} {name} fora do seu estoque',
   'haul.read.gain': '+{n} da leitura',
   'haul.read.same': 'Nada novo no inventário',
   'haul.read.missed': 'Não li {n}: {names}',

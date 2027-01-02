@@ -14,7 +14,7 @@ const craftCost = require('../shortcuts/craft-cost.cjs');
 const currencyCount = require('../shortcuts/currency-count.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const stashWindow = require('../windowing/stash-window.cjs');
-const { showMarks, clearMarks } = require('./scan-marks.cjs');
+const { showMarks, clearMarks, setRemovable } = require('../windowing/scan-marks.cjs');
 const { sideBand, ultrawideMode } = require('../windowing/ultrawide.cjs');
 
 const TIMEOUT_MS = 20_000;
@@ -26,6 +26,7 @@ const NOT_COUNTED = new Set(['lineagesupportgems']);
 let busy = false;
 let worker = null;
 let nextId = 0;
+let lastScan = 0;
 
 function stopCurrencyScan() {
   const w = worker;
@@ -76,9 +77,11 @@ async function readScreen(slots) {
   const { width: w, height: h } = img.getSize();
   // Own copy: Electron's buffers cannot always be moved to another thread.
   const bgra = new Uint8Array(img.toBitmap()).buffer;
-  const { missed = [], ...result } = await read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
-  showMarks(missed, w, h);
-  return result;
+  const { missed, found, ...result } = await read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
+  // Counted from the map: each item read gets a mark, and the main window says which can be taken out. id ties both to this reading.
+  const id = ++lastScan;
+  showMarks({ id, found, missed }, w, h);
+  return result.ok ? { ...result, id } : result;
 }
 
 // map: clicked on the map capsule, so it is never for the craft. own: save what is read as the player's own.
@@ -107,6 +110,7 @@ async function scanOnce({ map = false, own = false } = {}) {
 
 function registerCurrencyScanIpc() {
   ipcMain.on('currency:read', (_e, own) => void scanOnce({ map: true, own: own === true }));
+  ipcMain.on('currency:removable', (_e, id, items) => setRemovable(id, items));
 }
 
 module.exports = { scanOnce, registerCurrencyScanIpc, stopCurrencyScan };

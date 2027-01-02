@@ -8,7 +8,7 @@ const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const overlays = require('../windowing/overlays.cjs');
 const craftCost = require('./craft-cost.cjs');
-const scanMarks = require('../currency-scan/scan-marks.cjs');
+const scanMarks = require('../windowing/scan-marks.cjs');
 
 const VK_C = 0x43;
 const STACK = /^(?:Stack Size|Tamanho da Pilha):/m;

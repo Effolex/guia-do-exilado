@@ -87,6 +87,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
 globalThis.fetch = async () => ({ ok: false, status: 404 });
 const on = {};
+const offered = [];
 // Units per divine: 400 exalted, 40 chaos.
 const lines = { 'cryptic-key': 0.3, 'twilight-reliquary-key': 0.05, divine: 1, exalted: 1 / 400, chaos: 1 / 40 };
 const names = { 'cryptic-key': 'Cryptic Key', 'twilight-reliquary-key': 'Twilight Reliquary Key', divine: 'Divine Orb', exalted: 'Exalted Orb', chaos: 'Chaos Orb', mystery: 'Mystery Orb' };
@@ -94,7 +95,7 @@ const names = { 'cryptic-key': 'Cryptic Key', 'twilight-reliquary-key': 'Twiligh
 const forgemarks = { 'crimson-silver': { value: 0.1, name: 'Sanguar Oil' }, 'auric-gold': { value: 2, name: 'Auric Gold' } };
 const asked = [];
 const bridge = {
-  currency: { onMode: (cb) => (on.mode = cb), onItem: (cb) => (on.item = cb), onScan: (cb) => (on.scan = cb), ready() {}, stop() {} },
+  currency: { onMode: (cb) => (on.mode = cb), onItem: (cb) => (on.item = cb), onScan: (cb) => (on.scan = cb), onRemove: (cb) => (on.remove = cb), removable: (...a) => offered.push(a), ready() {}, stop() {} },
   price: {
     leagues: async () => ({ ok: true, data: { list: [{ id: 'L', text: 'L' }], suggested: 'L' } }),
     data: async () => ({ ok: true, data: { stats: [], items: [], static: [{ id: 'Currency', label: null, entries: Object.entries(names).map(([id, text]) => ({ id, text })) }, { id: 'Forgemarks', label: null, entries: [{ id: 'sanguar-oil', text: 'Sanguar Oil' }, { id: 'auric-gold', text: 'Auric Gold' }] }] } }),
@@ -282,8 +283,9 @@ same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
 // The inventory read from the screen: what the player always carries is not loot.
 {
   runs.set([]);
+  let scanId = 0;
   const scan = async (items, doubts = [], hidden = 0, own = undefined) => {
-    on.scan({ own, ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: id + '.png', n })), doubts, hidden });
+    on.scan({ own, id: ++scanId, ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: id + '.png', n })), doubts, hidden });
     await settle();
   };
   const go = (seed, inside = true) => (at('mapsteppe', seed, inside), haul.followMap());
@@ -348,10 +350,38 @@ same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
   go('43', false);
   go('44');
   same(names2(), [], 'outro mapa tira a lista');
+  // The x over each item read.
+  go('50');
+  await scan({ exalted: 10, chaos: 5 }, [], 0, true);
+  const x = async (item, id = scanId) => (on.remove({ scan: id, item }), await settle());
+  const got = () => haul.haul().stacks.map((s) => [s.id, s.n]);
+  await scan({ exalted: 12, chaos: 5, divine: 3 });
+  same([got(), offered.at(-1)], [[['exalted', 2], ['divine', 3]], [scanId, [0, 2]]], 'x só no que foi somado: o que já era do estoque não tem');
+  await x(2, scanId - 1);
+  same(got().length, 2, 'x de uma leitura antiga não faz nada');
+  await x(0);
+  same([got(), haul.bags().own.exalted, names2()], [[['divine', 3]], 10, ['Divine Orb']], 'x tira só o que passou do estoque, também da lista');
+  await x(0);
+  same(got(), [['divine', 3]], 'o mesmo x duas vezes não tira de novo');
+  await scan({ exalted: 12, chaos: 5, divine: 3 });
+  same(got(), [['divine', 3]], 'ler de novo não traz de volta o que foi tirado');
+  await scan({ exalted: 12, chaos: 5, divine: 4 });
+  await x(2);
+  same(got(), [['divine', 3]], 'x tira só a parte daquela leitura');
+  await take('Divine Orb', 1);
+  await scan({ exalted: 12, chaos: 5, divine: 4 });
+  same(got().reduce((t, [, n]) => t + n, 0), 4, 'tirado e somado de volta com Ctrl+C: a leitura seguinte não conta de novo');
+  await scan({ exalted: 12, chaos: 5 }, [], 0, true);
+  await x(0);
+  same([haul.bags().own, haul.view().note], [{ exalted: 0, chaos: 5 }, 'haul.read.notOwn{"n":12,"name":"Exalted Orb"}'], 'depois de salvar o estoque, o x tira do estoque');
+  await scan({ exalted: 12, chaos: 5 });
+  same(got().at(-1), ['exalted', 12], 'e a leitura seguinte soma a pilha');
+  go('50', false);
+  go('51');
   await scan({ exalted: 32, divine: 1 });
   on.scan({ ok: false, error: 'closed' });
   await settle();
-  same([haul.view().note, haul.haul().stacks.length], ['haul.read.closed', 1], 'inventário fechado: avisa e não mexe na conta');
+  same([haul.view().note, haul.haul().stacks.length], ['haul.read.closed', 2], 'inventário fechado: avisa e não mexe na conta');
   same([readBags('{"own":{"a":1},"last":{"a":"x"}}'), readBags('{')], [{ own: { a: 1 }, last: null }, { own: null, last: null }], 'estoque estragado é ignorado');
 }
 same(readHaul('{"areaId":"a","seed":"1","stacks":[{"id":"x","group":"g","text":"X","n":2}]}').stacks[0].one, null, 'pilha salva pela versão anterior: preço procurado de novo');

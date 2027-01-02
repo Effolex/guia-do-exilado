@@ -529,8 +529,8 @@ export interface ScannedStack {
 
 export type CurrencyScan =
   // doubts: on the screen but not certain; '' and null for what is not known. hidden = boxes with something over them.
-  // own: the player asked to save it as what always stays with them.
-  | { ok: true; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number; own?: boolean }
+  // own: the player asked to save it as what always stays with them. id: of this reading.
+  | { ok: true; id: number; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number; own?: boolean }
   // closed: the panel was not found. size: the game is not in 1080p.
   | { ok: false; error: 'closed' | 'size' | 'capture' | 'failed' };
 

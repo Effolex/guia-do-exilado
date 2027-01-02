@@ -11,13 +11,23 @@ import { PriceDataService } from '../price-check/trade/price-data.service';
 import { PriceService } from '../price-check/trade/price.service';
 import { isRunning } from './map-clock';
 import { MapClockService } from './map-clock.service';
-import { type Bag, type Bags, type HaulStack, type MapHaul, type WaitingMap, addStack, bagWith, haulFor, haulMaps, haulTotal, readBag, readBags, readHaul, sameMap, undoStack } from './map-haul';
+import { type Bag, type Bags, type HaulStack, type MapHaul, type WaitingMap, addStack, bagWith, haulFor, haulMaps, haulTotal, notOwn, readBag, readBags, readHaul, sameMap, takeOut, undoStack } from './map-haul';
 import { MapTrackerService } from './map-tracker.service';
 import { mapKey } from './session-core';
 import { SessionTrackerService } from './session-tracker.service';
 
 const KEY = 'gde.maphaul.v1';
 const BAGS_KEY = 'gde.maphaul.bags.v1';
+
+// What the player can take out of the last reading with the x over each item. read null = it was saved as their own.
+interface Removable {
+  scan: number;
+  read: number | null;
+  // By position in the reading; null = taken out, or not known.
+  items: ({ id: string; n: number } | null)[];
+  // What is left of each item, by id: several stacks may share it, and part may be the player's own.
+  left: Bag;
+}
 
 // Currency the player counts for the current map (or the one just left). Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -39,6 +49,11 @@ export class MapHaulService {
   private readonly got = signal<ScannedStack[]>([]);
   // As it was before the last reading that added something.
   private before: { read: number; bags: Bags } | null = null;
+  private removable: Removable | null = null;
+  // Taken out with the x and still in the bag the next reading compares with.
+  private out: Bag = {};
+  // How much of the last stack copied by hand was already in that bag.
+  private again = 0;
   private wasInside: boolean | null = null;
   // The currency rates of the saved stacks were asked for.
   private warmed = false;
@@ -111,7 +126,10 @@ export class MapHaulService {
     bridge.currency.onMode((on) => {
       this.on.set(on);
       this.note.set('');
-      if (!on) this.got.set([]);
+      if (!on) {
+        this.got.set([]);
+        this.offer(null);
+      }
     });
     bridge.currency.onItem((text) => {
       this.followMap();
@@ -123,6 +141,9 @@ export class MapHaulService {
       this.followMap();
       const map = this.haul();
       this.queue = this.queue.then(() => this.scan(scan, map)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
+    });
+    bridge.currency.onRemove((what) => {
+      this.queue = this.queue.then(() => this.remove(what.scan, what.item));
     });
     bridge.currency.ready();
   }
@@ -158,13 +179,17 @@ export class MapHaulService {
     if (!last) return;
     this.haul.update((h) => h && undoStack(h));
     this.got.set([]);
+    this.offer(null);
     if (!last.read) {
-      this.bags.update((b) => bagWith(b, last.id, -last.n));
+      this.bags.update((b) => bagWith(b, last.id, this.again - last.n));
+      this.out[last.id] = (this.out[last.id] ?? 0) + this.again;
+      this.again = 0;
       return this.note.set(this.line('−', last));
     }
     // Without the state before it (app restarted), the next reading counts from the player's own again.
     const back = this.before?.read === last.read ? this.before.bags : { ...this.bags(), last: null };
     this.before = null;
+    this.out = {};
     this.bags.set(back);
     this.note.set(this.i18n.t('haul.read.undone'));
   }
@@ -196,13 +221,17 @@ export class MapHaulService {
     // An area read from an old log line says nothing until the game is seen.
     if (!c?.seen) return;
     // Back in a map: what the last reading saw is in the stash by now.
-    if (c.inside && this.wasInside === false) this.bags.update((b) => (b.last ? { ...b, last: null } : b));
+    if (c.inside && this.wasInside === false) {
+      this.bags.update((b) => (b.last ? { ...b, last: null } : b));
+      this.out = {};
+    }
     this.wasInside = c.inside;
     const next = haulFor(this.haul(), c, (w) => this.stillWaiting(w));
     if (next === this.haul()) return;
     this.haul.set(next);
     this.note.set('');
     this.got.set([]);
+    this.offer(null);
   }
 
   private async count(text: string, map: MapHaul | null): Promise<void> {
@@ -219,7 +248,11 @@ export class MapHaulService {
     const stack: HaulStack = { id: item.id, group: item.group, text: item.text, n: item.stack, one: await this.prices.unitPrice(item) };
     if (!this.haul() || !sameMap(this.haul()!, map)) return;
     this.haul.update((h) => h && addStack(h, stack));
-    this.bags.update((b) => bagWith(b, stack.id, stack.n));
+    // Taken out with the x and added back by hand: the last reading already saw it.
+    const back = Math.min(stack.n, this.out[stack.id] ?? 0);
+    this.out[stack.id] = (this.out[stack.id] ?? 0) - back;
+    this.again = back;
+    this.bags.update((b) => bagWith(b, stack.id, stack.n - back));
     this.note.set(this.line('+', stack));
   }
 
@@ -228,12 +261,41 @@ export class MapHaulService {
     return key ? this.i18n.t('haul.hint.read', { key }) : this.i18n.t('haul.hint');
   }
 
+  private offer(r: Removable | null): void {
+    const was = this.removable;
+    this.removable = r;
+    const now = r ?? was;
+    if (now) bridge.currency.removable(now.scan, r ? r.items.flatMap((s, i) => (s && (r.left[s.id] ?? 0) > 0 ? [i] : [])) : []);
+  }
+
+  // The x over an item: out of the map's total, or out of the player's own when that is what the reading saved.
+  private remove(scan: number, at: number): void {
+    const r = this.removable;
+    const item = r?.scan === scan ? r.items[at] : null;
+    const n = item ? Math.min(item.n, r!.left[item.id] ?? 0) : 0;
+    if (!r || !item || !n) return;
+    const text = this.priceData.currency(item.id)!.text;
+    if (r.read === null) {
+      this.bags.update((b) => notOwn(b, item.id, n));
+      this.note.set(this.i18n.t('haul.read.notOwn', { n, name: this.data.gameName(text) }));
+    } else {
+      this.haul.update((h) => h && takeOut(h, r.read!, item.id, n));
+      this.out[item.id] = (this.out[item.id] ?? 0) + n;
+      const name = this.data.gameName(text);
+      this.got.update((list) => list.flatMap((g) => (g.name !== name ? [g] : g.n > n ? [{ ...g, n: g.n - n }] : [])));
+      this.note.set(`−${n} ${name}`);
+    }
+    this.offer({ ...r, items: r.items.map((s, i) => (i === at ? null : s)), left: { ...r.left, [item.id]: r.left[item.id] - n } });
+  }
+
   private async scan(scan: CurrencyScan, map: MapHaul | null): Promise<void> {
     this.got.set([]);
+    this.removable = null;
     if (!scan.ok) return this.note.set(this.i18n.t('haul.read.' + scan.error));
     const err = await this.prepare();
     if (err) return this.note.set(err);
     const known = scan.items.map((s) => ({ ...s, item: this.priceData.currency(s.name) }));
+    const items = known.map((k) => (k.item ? { id: k.item.id, n: k.n } : null));
     const now: Bag = {};
     for (const k of known) if (k.item) now[k.item.id] = (now[k.item.id] ?? 0) + k.n;
     const missed = [...scan.doubts.map((d) => d.name), ...known.filter((k) => !k.item).map((k) => k.name), ...Array<string>(scan.hidden).fill('')];
@@ -245,6 +307,8 @@ export class MapHaulService {
       this.bags.set(bags);
       // Undoing an older reading must not bring the old stock back.
       this.before = null;
+      this.out = {};
+      this.offer({ scan: scan.id, read: null, items, left: now });
       return this.note.set(this.i18n.t('haul.read.own', { n: Object.keys(now).length }));
     }
     if (result === 'same') {
@@ -263,9 +327,11 @@ export class MapHaulService {
     // The player entered another map while the prices were loading.
     if (!h || !sameMap(h, map)) return;
     this.before = { read, bags: this.bags() };
+    this.out = {};
     this.bags.set(bags);
     this.haul.set(stacks.reduce(addStack, h));
     this.got.set(stacks.map((s) => ({ name: this.data.gameName(s.text), icon: known.find((k) => k.item?.id === s.id)?.icon ?? '', n: s.n })));
+    this.offer({ scan: scan.id, read, items, left: gain });
     this.note.set(missing || this.i18n.t('haul.read.gain', { n: stacks.length }));
   }
 

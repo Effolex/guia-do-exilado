@@ -549,6 +549,8 @@ function browserFallback(): ExiladoBridge {
       onItem: noop,
       onScan: noop,
       read: () => {},
+      removable: () => {},
+      onRemove: noop,
       start: () => {},
       stop: () => {},
     },

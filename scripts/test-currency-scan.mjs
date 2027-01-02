@@ -187,12 +187,14 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
       return { x: this.o.x, y: this.o.y, width: this.o.width, height: this.o.height };
     }
   }
-  const st = { focused: true, mouse: { x: 0, y: 0 } };
-  const marks = requireMain('currency-scan/scan-marks.cjs', {
+  const st = { focused: true, mouse: { x: 0, y: 0 }, keys: new Set() };
+  const sent = [];
+  const marks = requireMain('windowing/scan-marks.cjs', {
     electron: { BrowserWindow, screen: { getCursorScreenPoint: () => st.mouse } },
-    real: [],
+    real: ['app/shared.cjs'],
     stubs: {
-      'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: st.focused }) },
+      'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (k) => st.keys.has(k) },
+      'windowing/overlays.cjs': { send: (_w, ch, v) => sent.push([ch, v]) },
       'app/debug-log.cjs': { dlog() {} },
       // 125% scale: the window is smaller than the picture.
       'windowing/game-place.cjs': { gameBounds: () => ({ x: 100, y: 0, width: 1536, height: 864 }) },
@@ -200,9 +202,9 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
     calls: [],
   });
   const list = [{ x: 1000, y: 500, size: 50 }, { x: 1050, y: 500, size: 50 }];
-  marks.showMarks([], 1920, 1080);
+  marks.showMarks({}, 1920, 1080);
   same(wins.length, 0, 'tudo lido: nenhum destaque');
-  marks.showMarks(list, 1920, 1080);
+  marks.showMarks({ missed: list }, 1920, 1080);
   const [a] = wins;
   same([a.shown, a.through, a.o.focusable, (a.html.match(/<g id=/g) || []).length], [false, true, false, 2], 'um quadrado por item, sem pegar o mouse nem o foco');
   same(a.getBounds(), { x: 100, y: 0, width: 1536, height: 864 }, 'cobre o jogo inteiro, também onde fica a barra de tarefas');
@@ -217,14 +219,59 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   st.mouse = { x: 100 + 1075 * 0.8, y: 525 * 0.8 };
   marks.dropMark();
   same(a.dead, true, 'sem quadrados a janela fecha');
-  marks.showMarks(list, 1920, 1080);
-  marks.showMarks(list, 1920, 1080);
+  marks.showMarks({ missed: list }, 1920, 1080);
+  marks.showMarks({ missed: list }, 1920, 1080);
   same([wins[1].dead, wins[2].dead], [true, false], 'leitura nova troca os quadrados');
   wins[1].ready();
   same(wins[1].shown, false, 'janela trocada enquanto carregava não aparece');
   st.focused = false;
   wins[2].ready();
   same([wins[2].shown, wins[2].dead], [false, true], 'jogo sem foco: não aparece por cima de outro programa');
+
+  // ---------- The small x on what was read ----------
+  st.focused = true;
+  const box = (x) => ({ x, y: 500, size: 50 });
+  marks.showMarks({ id: 7, found: [box(1000), box(1050), box(1100)], missed: [box(1150)] }, 1920, 1080);
+  const b = wins.at(-1);
+  b.ready();
+  same([(b.html.match(/#ff4fd8/g) || []).length, (b.html.match(/class="x"/g) || []).length], [1, 3], 'lido: contorno fino com x; não lido: quadrado rosa sem x');
+  const put = (x, y) => {
+    st.mouse = { x: 100 + x * 0.8, y: y * 0.8 };
+    marks.hitTick();
+  };
+  const press = () => {
+    st.keys.add(1);
+    marks.hitTick();
+    st.keys.delete(1);
+    marks.hitTick();
+  };
+  put(1040, 510);
+  same(b.through, true, 'sem nada a tirar: o x não existe e o clique é do jogo');
+  marks.setRemovable(6, [0, 1]);
+  marks.hitTick();
+  same(b.through, true, 'resposta de outra leitura é ignorada');
+  marks.setRemovable(7, [0, 1]);
+  marks.hitTick();
+  same(b.through, false, 'em cima do x: o clique é do app');
+  st.keys.add(0x11);
+  marks.hitTick();
+  same(b.through, true, 'com Ctrl o clique passa para o jogo, mesmo no x');
+  st.keys.delete(0x11);
+  put(1020, 535);
+  same(b.through, true, 'no resto do espaço o clique é do jogo');
+  put(1040, 510);
+  press();
+  same([sent.splice(0), b.through], [[['currency:remove', { scan: 7, item: 0 }]], true], 'clique no x: pede para tirar só aquele item e devolve o mouse');
+  st.keys.add(0x11);
+  put(1090, 510);
+  press();
+  st.keys.delete(0x11);
+  same([sent.length, b.js.at(-1).includes("'m1'")], [0, true], 'Ctrl + clique guarda o item: a marca sai e nada é tirado');
+  put(1125, 525);
+  marks.dropMark();
+  same(b.dead, false, 'Ctrl+C em item já lido não tira a marca');
+  marks.clearMarks();
+  same(b.dead, true, 'tudo some junto');
 }
 
 // ---------- The key ----------
@@ -289,7 +336,7 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
       'app/game-picture.cjs': { captureGameOnly: async () => ({ getSize: () => ({ width: W, height: H }), toBitmap: () => px }) },
       'app/constants.cjs': { RENDERER_DIR: pub },
       'app/debug-log.cjs': { dlog() {} },
-      'currency-scan/scan-marks.cjs': { clearMarks: () => marked.push('limpa'), showMarks: (l, w, h) => marked.push([l.length, w, h]) },
+      'windowing/scan-marks.cjs': { clearMarks: () => marked.push('limpa'), showMarks: (l, w, h) => marked.push([l.missed.length, w, h]) },
       'shortcuts/craft-cost.cjs': { takes: () => false },
       'shortcuts/currency-count.cjs': { isOn: () => true, toggle() {} },
       'windowing/overlays.cjs': { send: (_w, _ch, v) => sent.push(v.items?.map((i) => i.n) ?? v.error) },
