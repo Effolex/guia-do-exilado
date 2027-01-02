@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.buy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 11px;
+  padding: 6px 12px;
+  border: 1px solid #6b4c30;
+  border-radius: 8px;
+  background: #17110d;
+  color: #e3d3bf;
+  font: 500 15px/18px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: #7c4822;
+    color: #fff1de;
+  }
+  &.on {
+    border-color: #4c7a41;
+    color: #a9dc98;
+    &:hover {
+      background: #20301b;
+    }
+  }
+}
+
+app-icon {
+  flex: none;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+}
+
+b {
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  vertical-align: -6px;
+}
+
+.undo {
+  text-decoration: underline;
+}

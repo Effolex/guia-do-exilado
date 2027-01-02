@@ -115,6 +115,7 @@
     "test:widget-place": "node --no-warnings scripts/test-widget-place.mjs",
     "test:map-haul": "node --no-warnings scripts/test-map-haul.mjs",
     "test:currency-scan": "node --no-warnings scripts/test-currency-scan.mjs",
+    "test:purchases": "node --no-warnings scripts/test-purchases.mjs",
     "test:craft-cost": "node --no-warnings scripts/test-craft-cost.mjs",
     "test:map-timer": "node --no-warnings scripts/test-map-timer.mjs",
     "test:ultrawide": "node --no-warnings scripts/test-ultrawide.mjs",

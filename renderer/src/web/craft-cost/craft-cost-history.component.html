@@ -78,32 +78,7 @@
 
       <div class="pair">
         @for (i of items(); track i.label) {
-          <section class="card pn it" [class.new]="i.side === 'new'">
-            <span class="mut">{{ i.label | t }}</span>
-            <h3 [class]="i.head.rarity">{{ i.head.name }}</h3>
-            @if (i.head.base && i.head.base !== i.head.name) {
-              <p class="mut">{{ i.head.base }}</p>
-            }
-            @for (b of i.blocks; track $index) {
-              <div class="blk">
-                @for (r of b; track $index) {
-                  <div class="md">
-                    @if (r.side) {
-                      <span class="tier" [class]="r.tier ? tierTone(r.tier) : 't-low'" [title]="'craftcost.' + r.side | t">{{ 'craftcost.' + r.side + '.s' | t }}{{ r.tier }}</span>
-                    }
-                    <div class="ls">
-                      @for (l of r.lines; track $index) {
-                        <p [class.chg]="l.changed">{{ l.text }}</p>
-                      }
-                    </div>
-                    @if (r.tag) {
-                      <small>{{ 'price.tag.' + r.tag | t }}</small>
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </section>
+          <app-item-sheet [label]="i.label | t" [text]="i.text" [other]="i.other" [isNew]="i.isNew" />
         }
       </div>
     </div>

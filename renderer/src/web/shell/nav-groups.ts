@@ -59,6 +59,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { path: '/filtro', icon: 'layers', label: 'nav.lootfilter' },
       { path: TOOLS, tab: 'craft', icon: 'hammer', label: 'nav.craft' },
       { path: TOOLS, tab: 'craft-cost', icon: 'scroll', label: 'craftcost.nav' },
+      { path: TOOLS, tab: 'purchases', icon: 'cart', label: 'buy.title' },
       { path: TOOLS, tab: 'anoints', icon: 'drop', label: 'anoints.title' },
     ],
   },

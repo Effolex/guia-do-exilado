@@ -1,0 +1,81 @@
+.list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.cr {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 10px;
+}
+
+.cr {
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: rgba(201, 138, 82, 0.12);
+  }
+}
+
+.magic {
+  color: #8f9bff;
+}
+.rare {
+  color: #f2e06a;
+}
+.unique {
+  color: #d9793a;
+}
+
+.amt {
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  img {
+    width: 20px;
+    height: 20px;
+    margin-left: 3px;
+    vertical-align: -5px;
+  }
+  &.alt {
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin: 0 0 10px;
+  font-size: var(--fs-md);
+}
+
+.paid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-2);
+  }
+  label input:not([type='range']):not([type='checkbox']) {
+    width: 84px;
+  }
+  label img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
+}

@@ -646,3 +646,16 @@ export interface LayoutArea {
   seed: string;
 }
 export type OverlaySizes = Record<OverlaySizeKind, number>;
+
+// An item marked as bought.
+export interface Purchase {
+  id: string;
+  at: number;
+  // As the game copied it.
+  text: string;
+  amount: number;
+  // Trade site id ("divine").
+  currency: string;
+  // What one unit of that currency was worth in divine at the time; null = no price.
+  one: number | null;
+}

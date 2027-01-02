@@ -376,6 +376,15 @@ export const HELP_EN: HelpSection[] = [
         ],
       },
       { t: 'goto', label: 'Open Craft cost', route: '/ferramentas?tab=craft-cost' },
+      { t: 'h', text: 'Items you bought' },
+      {
+        t: 'list',
+        items: [
+          'Use **Ctrl+C** on an item for sale. If the text has the seller\'s price, the item card shows **Add to purchases**. Click it after you buy; to take it back, click **Undo**.',
+          'The list is in **Purchases**, with the item, the date, the price paid and the total. If you paid another amount, correct it in **I paid**.',
+        ],
+      },
+      { t: 'goto', label: 'Open Purchases', route: '/ferramentas?tab=purchases' },
       { t: 'h', text: 'Move, pin and close' },
       {
         t: 'list',

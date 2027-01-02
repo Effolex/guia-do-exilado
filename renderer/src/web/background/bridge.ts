@@ -10,6 +10,7 @@ import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
 import { demoWhiteboardApi } from '../whiteboard/whiteboard-demo';
 import { demoMe, demoReminders, demoRequests, demoServices } from '../services/services-demo';
 import { demoCraftView } from '../craft-cost/craft-cost-demo';
+import { DEMO_SALE, demoPurchases } from '../purchases/purchases-demo';
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
 import { demoEconomyHistory } from '../economy/economy-demo';
 import { demoRewardsPayload } from '../rewards-scan/rewards-scan-demo';
@@ -102,7 +103,11 @@ function browserFallback(): ExiladoBridge {
     },
     regex: { onShow: noop, onKey: noop, pick: () => {}, close: () => {}, size: () => {} },
     item: {
-      onShow: noop,
+      // Browser test: #/item?demo=1.
+      onShow: (cb) => {
+        if (/^#\/item\?.*demo=1/.test(location.hash)) setTimeout(() => cb(DEMO_SALE), 0);
+        return () => {};
+      },
       size: () => {},
       hide: () => {},
       interactive: () => {},
@@ -555,6 +560,7 @@ function browserFallback(): ExiladoBridge {
       stop: () => {},
     },
     // Browser test: #/stash-prices?demo=1&craft=end (idle, open, end or done).
+    purchases: demoPurchases(),
     craft: {
       sendState: () => {},
       onState: (cb) => {

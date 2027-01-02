@@ -17,6 +17,7 @@ import { LootfilterNoticeService } from '../lootfilter/lootfilter-notice.service
 import { ToolsService } from '../tools/tools.service';
 import { UpdateService } from '../background/update.service';
 import { CraftCostService } from '../craft-cost/craft-cost.service';
+import { PurchasesService } from '../purchases/purchases.service';
 import { WidgetSyncService } from '../tools/widget-sync.service';
 import { IconComponent } from '../ui/icon.component';
 import { EmblemComponent } from '../ui/emblem.component';
@@ -76,6 +77,8 @@ export class ShellComponent {
   private readonly widgetSync = inject(WidgetSyncService);
   // Keeps the craft that the F7 overlay records.
   private readonly craftCost = inject(CraftCostService);
+  // Notes the currency rate of each purchase when it is made.
+  private readonly purchases = inject(PurchasesService);
   // Records map runs even without opening the Map history screen.
   private readonly mapTracker = inject(MapTrackerService);
   protected readonly lootfilterNotice = inject(LootfilterNoticeService);

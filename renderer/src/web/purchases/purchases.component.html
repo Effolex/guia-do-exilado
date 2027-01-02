@@ -1,0 +1,76 @@
+<ng-template #money let-div>
+  @for (a of total(div); track a.unit; let first = $first) {
+    <span class="amt" [class.alt]="!first">{{ first ? '' : '= ' }}{{ a.n }}<img [src]="unitIcon[a.unit]" [alt]="a.unit" /></span>
+  }
+</ng-template>
+
+@if (open(); as o) {
+  <div class="two">
+    <section class="card pn">
+      <header class="ph">
+        <h3>{{ 'buy.title' | t }}</h3>
+        <span class="gr"></span>
+        <span class="mut">{{ list().length }}</span>
+      </header>
+      <p class="sum">
+        {{ 'buy.total' | t }}
+        <ng-container *ngTemplateOutlet="money; context: { $implicit: spent().div }" />
+      </p>
+      <div class="rows z list">
+        @for (x of list(); track x.p.id) {
+          <button type="button" class="cr" [class.sel]="x.p.id === o.p.id" [attr.aria-pressed]="x.p.id === o.p.id" (click)="pick(x.p.id)">
+            <span class="tx">
+              <b [class]="x.head.rarity">{{ x.head.name }}</b>
+              <small>{{ x.when }}</small>
+            </span>
+            <span class="amt">
+              {{ x.n }}
+              @if (x.icon) {
+                <img [src]="x.icon" [alt]="x.currency" />
+              } @else {
+                {{ x.currency }}
+              }
+            </span>
+          </button>
+        }
+      </div>
+      <p class="note">
+        <app-icon name="info" [size]="16" />
+        <span>
+          {{ 'buy.approx' | t }}
+          @if (spent().unpriced) {
+            {{ 'haul.unpriced' | t: { n: spent().unpriced } }}
+          }
+        </span>
+      </p>
+    </section>
+
+    <div class="stack">
+      <section class="card pn paid">
+        <label>
+          {{ 'buy.paid' | t }}
+          <input #amount type="text" inputmode="decimal" [value]="o.p.amount" (change)="setAmount(o.p, amount)" />
+          @if (o.icon) {
+            <img [src]="o.icon" alt="" />
+          }
+          {{ o.currency }}
+        </label>
+        @if (o.p.one !== null && o.p.currency !== 'divine') {
+          <span class="mut">≈ <ng-container *ngTemplateOutlet="money; context: { $implicit: o.p.amount * o.p.one }" /></span>
+        }
+        <span class="gr"></span>
+        <button type="button" class="btn small ghost danger" (click)="remove(o.p.id)" [title]="'buy.delete' | t" [attr.aria-label]="'buy.delete' | t">
+          <app-icon name="trash" [size]="16" />
+          @if (sureId() === o.p.id) {
+            {{ 'craftcost.delete.sure' | t }}
+          }
+        </button>
+      </section>
+      <app-item-sheet [text]="text()" />
+    </div>
+  </div>
+} @else {
+  <section class="card pn">
+    <p class="empty">{{ 'buy.none' | t }}</p>
+  </section>
+}

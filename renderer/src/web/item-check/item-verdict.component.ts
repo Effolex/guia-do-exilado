@@ -5,6 +5,7 @@ import { ConfigService } from '../background/config.service';
 import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n, TPipe } from '../i18n/i18n';
+import { BuyButtonComponent } from '../purchases/buy-button.component';
 import { ItemHeadComponent } from './item-head.component';
 import { ItemInfoState } from './item-info.state';
 import { ItemMapModsComponent } from './item-map-mods.component';
@@ -20,7 +21,7 @@ const STATE_CHIPS: { key: 'corrupted' | 'sanctified'; icon: string }[] = [
 @Component({
   selector: 'app-item-verdict',
   host: { style: 'display: contents' },
-  imports: [NgTemplateOutlet, TPipe, ItemHeadComponent, ItemMapModsComponent],
+  imports: [NgTemplateOutlet, TPipe, BuyButtonComponent, ItemHeadComponent, ItemMapModsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-verdict.component.html',
   styleUrls: ['./shared.scss', './item-verdict.component.scss'],

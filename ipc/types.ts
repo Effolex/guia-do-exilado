@@ -1,4 +1,5 @@
 import type {
+  Purchase,
   CurrencyScan,
   AppConfig,
   CharacterStage,
@@ -980,6 +981,15 @@ export interface ExiladoBridge {
     stop(): void;
   };
   // Cost of a craft: Ctrl+C on the item and on each stack, before and after, with the F7 overlay open.
+  // Items the player marked as bought on the item card.
+  purchases: {
+    list(): Promise<Purchase[]>;
+    // The new id; '' = could not be saved.
+    add(p: Pick<Purchase, 'text' | 'amount' | 'currency'>): Promise<string>;
+    patch(id: string, values: Partial<Pick<Purchase, 'amount' | 'one'>>): Promise<boolean>;
+    remove(id: string): Promise<boolean>;
+    onChanged(cb: (list: Purchase[]) => void): Unsub;
+  };
   craft: {
     sendState(view: CraftCostView): void;
     onState(cb: (view: CraftCostView | null) => void): Unsub;

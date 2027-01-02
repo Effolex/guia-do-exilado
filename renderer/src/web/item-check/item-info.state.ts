@@ -19,6 +19,8 @@ export class ItemInfoState {
   private cfg = inject(ConfigService);
 
   readonly raw = signal('');
+  // Counts the copies: the same item copied again is a new card.
+  readonly shown = signal(0);
   readonly langError = signal('');
   readonly item = computed(() => parseItem(this.lang.translate(this.raw())));
   readonly head = computed(() => copiedHead(this.raw()));

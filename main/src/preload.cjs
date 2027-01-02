@@ -385,6 +385,13 @@ contextBridge.exposeInMainWorld('exilado', {
     start: () => ipcRenderer.send('currency:start'),
     stop: () => ipcRenderer.send('currency:stop'),
   },
+  purchases: {
+    list: () => ipcRenderer.invoke('purchases:list'),
+    add: (p) => ipcRenderer.invoke('purchases:add', p),
+    patch: (id, values) => ipcRenderer.invoke('purchases:patch', String(id ?? ''), values),
+    remove: (id) => ipcRenderer.invoke('purchases:remove', String(id ?? '')),
+    onChanged: on('purchases:changed'),
+  },
   craft: {
     sendState: (view) => ipcRenderer.send('craft:state', view),
     onState: on('craft:state'),

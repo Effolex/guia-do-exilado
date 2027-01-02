@@ -1,0 +1,18 @@
+@if (price(); as p) {
+  <button type="button" class="buy" [class.on]="added()" (click)="toggle()" (mouseenter)="state.interactive(true)" (mouseleave)="state.interactive(false)">
+    <app-icon [name]="added() ? 'check' : 'cart'" [size]="18" [stroke]="1.8" />
+    <span class="tx">{{ (failed() ? 'buy.failed' : added() ? 'buy.added' : before() ? 'buy.again' : 'buy.add') | t }}</span>
+    @if (added()) {
+      <span class="undo">{{ 'buy.undo' | t }}</span>
+    } @else {
+      <b>
+        {{ p.n }}
+        @if (p.icon) {
+          <img [src]="p.icon" [alt]="p.name" />
+        } @else {
+          {{ p.name }}
+        }
+      </b>
+    }
+  </button>
+}

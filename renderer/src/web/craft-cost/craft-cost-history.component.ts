@@ -7,15 +7,15 @@ import { I18n, TPipe } from '../i18n/i18n';
 import { PriceService } from '../price-check/trade/price.service';
 import { UNIT_ICON } from '../stash-prices/stash-art';
 import { IconComponent } from '../ui/icon.component';
-import { tierTone } from '../ui/mod-row';
-import { type SavedCraft, costOf, itemBlocks, itemHead } from './craft-cost';
+import { type SavedCraft, costOf, itemHead } from './craft-cost';
 import { CraftCostService } from './craft-cost.service';
+import { ItemSheetComponent } from './item-sheet.component';
 
 const REMOVE_CONFIRM_MS = 4000;
 
 @Component({
   selector: 'app-craft-cost-history',
-  imports: [NgTemplateOutlet, TPipe, IconComponent],
+  imports: [NgTemplateOutlet, TPipe, IconComponent, ItemSheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './craft-cost-history.component.html',
   styleUrls: ['../tools/tool-panels.scss', './craft-cost-history.component.scss'],
@@ -29,7 +29,6 @@ export class CraftCostHistoryComponent {
   private cfg = inject(ConfigService);
 
   protected readonly unitIcon = UNIT_ICON;
-  protected readonly tierTone = tierTone;
   protected readonly key = computed(() => this.cfg.config().hotkeys.stashPrices || '—');
   private readonly picked = signal('');
   protected readonly sureId = signal('');
@@ -51,9 +50,9 @@ export class CraftCostHistoryComponent {
     const c = this.open()?.c;
     if (!c) return [];
     return [
-      { label: 'craftcost.before', head: itemHead(c.before), blocks: itemBlocks(c.before, c.after || c.before), side: 'old' },
+      { label: 'craftcost.before', text: c.before, other: c.after, isNew: false },
       // Not there when the craft was finished without copying the item again.
-      ...(c.after ? [{ label: 'craftcost.after', head: itemHead(c.after), blocks: itemBlocks(c.after, c.before), side: 'new' }] : []),
+      ...(c.after ? [{ label: 'craftcost.after', text: c.after, other: c.before, isNew: true }] : []),
     ];
   });
 

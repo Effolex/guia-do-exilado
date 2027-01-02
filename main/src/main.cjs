@@ -84,6 +84,9 @@ const tradeRequestsIpc = require('./trade/trade-requests-ipc.cjs');
 // --- slot: services ---
 const servicesIpc = require('./services/services-ipc.cjs');
 
+// --- slot: purchases ---
+const purchases = require('./purchases/purchases.cjs');
+
 // --- slot: patrimony ---
 const patrimonyIpc = require('./patrimony/patrimony-ipc.cjs');
 
@@ -179,6 +182,9 @@ function registerIpc() {
 
   // --- slot: services ---
   servicesIpc.registerServicesIpc();
+
+  // --- slot: purchases ---
+  purchases.registerPurchasesIpc();
 
   // --- slot: patrimony ---
   patrimonyIpc.registerPatrimonyIpc();

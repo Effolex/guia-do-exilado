@@ -376,6 +376,15 @@ export const HELP_PT: HelpSection[] = [
         ],
       },
       { t: 'goto', label: 'Abrir Gasto de craft', route: '/ferramentas?tab=craft-cost' },
+      { t: 'h', text: 'Itens comprados' },
+      {
+        t: 'list',
+        items: [
+          'Use **Ctrl+C** em um item à venda. Se o texto trouxer o preço do vendedor, o card do item mostra **Adicionar às compras**. Clique depois de comprar; para voltar atrás, clique em **Desfazer**.',
+          'A lista fica em **Compras**, com o item, a data, o preço pago e o total. Se pagou outro valor, corrija em **Paguei**.',
+        ],
+      },
+      { t: 'goto', label: 'Abrir Compras', route: '/ferramentas?tab=purchases' },
       { t: 'h', text: 'Mover, fixar e fechar' },
       {
         t: 'list',
