@@ -90,6 +90,12 @@ export class WidgetSyncService {
         case 'haul-start':
           this.haul.start();
           break;
+        case 'haul-read':
+          this.haul.read(false);
+          break;
+        case 'haul-own':
+          this.haul.read(true);
+          break;
         case 'haul-split':
           this.haul.toggleSplit();
           break;

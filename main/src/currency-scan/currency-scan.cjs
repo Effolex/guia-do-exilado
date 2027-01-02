@@ -1,7 +1,8 @@
 'use strict';
-// One key press = one picture of the game, read once: the inventory for the map's count, or the open stash tab for a craft.
+// One key press, or one click on the map capsule = one picture of the game, read once: the inventory for the map's count, or the open stash tab for a craft.
 // Nothing is sent to the game and the picture is not saved.
 const path = require('node:path');
+const { ipcMain } = require('electron');
 const { Worker } = require('node:worker_threads');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -75,13 +76,14 @@ async function readScreen(slots) {
   return read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
 }
 
-async function scanOnce() {
+// map: clicked on the map capsule, so it is never for the craft. own: save what is read as the player's own.
+async function scanOnce({ map = false, own = false } = {}) {
   if (busy) return dlog('leitura de currency: tecla ignorada', { motivo: 'lendo' });
   if (!foregroundInfo().poeFocused) return dlog('leitura de currency: tecla ignorada', { motivo: 'jogo sem foco' });
   busy = true;
   const t0 = Date.now();
   // Same rule as a copied stack: a craft being recorded in the F7 overlay comes first.
-  const craft = craftCost.takes(true);
+  const craft = !map && craftCost.takes(true);
   let result;
   try {
     result = await readScreen(craft ? stashWindow.stashSlots() : null);
@@ -91,11 +93,15 @@ async function scanOnce() {
   } finally {
     busy = false;
   }
-  dlog('leitura de currency', { onde: craft ? 'baú' : 'inventário', lidas: result.items?.length, duvidas: result.doubts?.length, erro: result.error || '-', ms: Date.now() - t0 });
+  dlog('leitura de currency', { onde: craft ? 'baú' : own ? 'inventário (estoque)' : 'inventário', lidas: result.items?.length, duvidas: result.doubts?.length, erro: result.error || '-', ms: Date.now() - t0 });
   if (craft) return overlays.send(shared.mainWin, 'craft:scan', result);
   // The result shows in the capsule, which is only there in town while the counting is on.
   if (!currencyCount.isOn()) currencyCount.toggle();
-  overlays.send(shared.mainWin, 'currency:scan', result);
+  overlays.send(shared.mainWin, 'currency:scan', own ? { ...result, own } : result);
 }
 
-module.exports = { scanOnce, stopCurrencyScan };
+function registerCurrencyScanIpc() {
+  ipcMain.on('currency:read', (_e, own) => void scanOnce({ map: true, own: own === true }));
+}
+
+module.exports = { scanOnce, registerCurrencyScanIpc, stopCurrencyScan };

@@ -56,6 +56,8 @@ const TICK_MS = 250;
         }
         @if (openId()) {
           <span class="acts">
+            <button (click)="cmd({ type: 'haul-read' })" [title]="'haul.read' | t" [attr.aria-label]="'haul.read' | t"><app-icon name="bag" [size]="16" /></button>
+            <button (click)="cmd({ type: 'haul-own' })" [title]="'haul.own' | t" [attr.aria-label]="'haul.own' | t"><app-icon name="scale" [size]="16" /></button>
             @if (haul()?.canUndo) {
               <button (click)="cmd({ type: 'haul-undo' })" [title]="'haul.undo' | t" [attr.aria-label]="'haul.undo' | t"><app-icon name="undo" [size]="16" /></button>
             }

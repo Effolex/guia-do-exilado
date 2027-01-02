@@ -587,6 +587,8 @@ export const EN: Record<string, string> = {
   'craftcost.approx': 'poe.ninja prices at the time of the craft: the total is approximate.',
   'haul.hint': 'Ctrl+C on each stack',
   'haul.hint.read': 'Ctrl+C on each stack or {key}',
+  'haul.read': 'Read the inventory and add it to the map',
+  'haul.own': 'Recalibrate: save what is in the inventory as your own stock, adding nothing',
   'haul.read.own': 'Own stock saved ({n}), nothing added',
   'haul.read.gain': '+{n} from the reading',
   'haul.read.same': 'Nothing new in the inventory',

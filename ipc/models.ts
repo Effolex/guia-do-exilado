@@ -529,7 +529,8 @@ export interface ScannedStack {
 
 export type CurrencyScan =
   // doubts: on the screen but not certain; '' and null for what is not known. hidden = boxes with something over them.
-  | { ok: true; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number }
+  // own: the player asked to save it as what always stays with them.
+  | { ok: true; items: ScannedStack[]; doubts: { name: string; icon: string; n: number | null }[]; hidden: number; own?: boolean }
   // closed: the panel was not found. size: the game is not in 1080p.
   | { ok: false; error: 'closed' | 'size' | 'capture' | 'failed' };
 
@@ -588,7 +589,7 @@ export type CraftCostCommand = { type: 'undo' | 'discard' | 'buy' | 'pay-only' |
 
 export type WidgetCommand =
   | { type: 'alarm-pause' | 'alarm-resume' | 'alarm-restart' | 'alarm-remove' | 'alarm-snooze'; id: string }
-  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-start' | 'haul-stop' | 'haul-split' }
+  | { type: 'alarm-close' | 'map-timer-close' | 'haul-undo' | 'haul-start' | 'haul-stop' | 'haul-split' | 'haul-read' | 'haul-own' }
   | { type: 'note-unpin' | 'note-open'; id: string }
   | { type: 'note-task'; id: string; taskId: string };
 

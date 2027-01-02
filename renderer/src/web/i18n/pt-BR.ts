@@ -587,6 +587,8 @@ export const PT_BR: Record<string, string> = {
   'craftcost.approx': 'Preços do poe.ninja na hora do craft: o total é aproximado.',
   'haul.hint': 'Ctrl+C em cada pilha',
   'haul.hint.read': 'Ctrl+C em cada pilha ou {key}',
+  'haul.read': 'Ler o inventário e somar ao mapa',
+  'haul.own': 'Recalibrar: salvar o que está no inventário como seu estoque, sem somar',
   'haul.read.own': 'Estoque salvo ({n}), nada somado',
   'haul.read.gain': '+{n} da leitura',
   'haul.read.same': 'Nada novo no inventário',

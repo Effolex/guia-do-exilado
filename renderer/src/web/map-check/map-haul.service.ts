@@ -177,6 +177,11 @@ export class MapHaulService {
     bridge.currency.stop();
   }
 
+  // The result comes back in onScan.
+  read(own: boolean): void {
+    bridge.currency.read(own);
+  }
+
   private mapName(areaId: string): string {
     const map = this.maps.mapOf(areaId);
     return map ? this.data.gameName(map.name, 'areas') : this.i18n.t('widget.currentMap');
@@ -238,11 +243,13 @@ export class MapHaulService {
     for (const k of known) if (k.item) now[k.item.id] = (now[k.item.id] ?? 0) + k.n;
     const missed = [...scan.doubts.map((d) => d.name), ...known.filter((k) => !k.item).map((k) => k.name), ...Array<string>(scan.hidden).fill('')];
     const missing = missed.length ? this.i18n.t('haul.read.missed', { n: missed.length, names: [...new Set(missed.map((n) => this.nameOf(n)))].join(', ') }) : '';
-    const { bags, gain, result } = readBag(this.bags(), now, !!this.clock.clock()?.inside, missed.length > 0);
+    const { bags, gain, result } = readBag(scan.own ? { own: null, last: null } : this.bags(), now, !!this.clock.clock()?.inside, missed.length > 0);
     if (result === 'own') {
       // A stack left out now would count as loot later.
       if (missed.length) return this.note.set(this.i18n.t('haul.read.again', { names: missing }));
       this.bags.set(bags);
+      // Undoing an older reading must not bring the old stock back.
+      this.before = null;
       return this.note.set(this.i18n.t('haul.read.own', { n: Object.keys(now).length }));
     }
     if (result === 'same') {

@@ -140,6 +140,7 @@ function registerIpc() {
   layoutWindow.registerLayoutIpc();
   widgets.registerWidgetIpc();
   currencyCount.registerCurrencyIpc();
+  currencyScan.registerCurrencyScanIpc();
   craftCost.registerCraftIpc();
   hudWindow.registerHudIpc();
   obsMirror.registerObsIpc();

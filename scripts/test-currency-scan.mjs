@@ -141,8 +141,9 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
 {
   const st = { focused: true, craft: false, on: false, shots: 0, fail: false };
   const sent = [];
+  const ipc = {};
   const scan = requireMain('currency-scan/currency-scan.cjs', {
-    electron: {},
+    electron: { ipcMain: { on: (ch, cb) => (ipc[ch] = cb) } },
     real: ['app/shared.cjs'],
     stubs: {
       'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: st.focused }) },
@@ -169,7 +170,19 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   st.craft = true;
   sent.splice(0);
   await scan.scanOnce();
-  same(sent.map(([ch]) => ch), ['craft:scan'], 'craft em andamento no F7: a leitura vai para ele');
+  same(sent.splice(0).map(([ch]) => ch), ['craft:scan'], 'craft em andamento no F7: a leitura vai para ele');
+  scan.registerCurrencyScanIpc();
+  const click = async (own) => (ipc['currency:read'](null, own), await new Promise((r) => setTimeout(r, 5)));
+  st.shots = 0;
+  await click(false);
+  await click(true);
+  same([st.shots, sent.splice(0)], [2, [['currency:scan', { ok: false, error: 'capture' }], ['currency:scan', { ok: false, error: 'capture', own: true }]]], 'botões da cápsula: uma foto por clique, sempre para o mapa');
+  ipc['currency:read'](null, false);
+  await click(false);
+  same(st.shots, 3, 'clique duplo: uma foto só');
+  st.focused = false;
+  await click(true);
+  same(st.shots, 3, 'clique com o jogo sem foco: nada é lido');
 }
 {
   // Regression: the second reading got no answer from the worker and stopped after 20 s.

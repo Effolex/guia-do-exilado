@@ -32,8 +32,8 @@ Sempre por uma tecla ou um clique seu, só com o PoE2 em foco:
 
 ## O que o app lê da tela
 
-Só quando você aperta a tecla de ler as currencies (F10), a dos preços do Runeshape (F11), que podem ser trocadas ou apagadas em
-Ajuda, ou a da leitura de recompensas, que vem desligada. Cada aperto tira uma foto do jogo, com o PoE2 em foco. A foto é lida no seu PC, não é salva nem enviada, e nada é
+Só quando você aperta a tecla de ler as currencies (F10) ou clica em um dos dois botões de leitura da cápsula do mapa, aperta a dos preços do Runeshape (F11), que podem ser trocadas ou apagadas em
+Ajuda, ou a da leitura de recompensas, que vem desligada. Cada aperto ou clique tira uma foto do jogo, com o PoE2 em foco. A foto é lida no seu PC, não é salva nem enviada, e nada é
 mandado ao jogo. Nada é lido sozinho nem de tempos em tempos.
 
 ## Internet
@@ -89,8 +89,8 @@ Always from a key press or click of yours, only with PoE2 focused:
 
 ## What the app reads from the screen
 
-Only when you press the key that reads currency (F10), the one for Runeshape prices (F11), both of which can be changed or cleared
-in Help, or the one that reads rewards, which starts off. Each press takes one picture of the game, with PoE2 focused. The picture is read on your PC, is not saved or sent
+Only when you press the key that reads currency (F10) or click one of the two reading buttons on the map capsule, press the one for Runeshape prices (F11), both of which can be changed or cleared
+in Help, or the one that reads rewards, which starts off. Each press or click takes one picture of the game, with PoE2 focused. The picture is read on your PC, is not saved or sent
 anywhere, and nothing is sent to the game. Nothing is read on its own or from time to time.
 
 ## Internet

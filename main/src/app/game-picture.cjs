@@ -1,11 +1,13 @@
 'use strict';
-// One picture of the game's inside, in physical pixels. Only called from a key press of the player.
+// One picture of the game's inside, in physical pixels. Only called from a key press or click of the player.
 const { BrowserWindow, desktopCapturer, screen } = require('electron');
 const shared = require('./shared.cjs');
 const { gameClientRect } = require('./win32.cjs');
 
 // Windows takes a couple of frames to draw the screen again without the overlays.
 const HIDE_MS = 80;
+// 1/255: cannot be seen in the picture. At 0 Windows lets the mouse through, and a double click on a capsule would reach the game.
+const CLEAR = 0.005;
 
 async function captureGame() {
   const px = gameClientRect();
@@ -31,7 +33,7 @@ async function captureGameOnly() {
   const over = BrowserWindow.getAllWindows().filter((w) => w !== shared.mainWin && !w.isDestroyed() && w.isVisible());
   const was = over.map((w) => w.getOpacity());
   try {
-    for (const w of over) w.setOpacity(0);
+    for (const w of over) w.setOpacity(CLEAR);
     if (over.length) await new Promise((r) => setTimeout(r, HIDE_MS));
     return await captureGame();
   } finally {

@@ -282,8 +282,8 @@ same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
 // The inventory read from the screen: what the player always carries is not loot.
 {
   runs.set([]);
-  const scan = async (items, doubts = [], hidden = 0) => {
-    on.scan({ ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: id + '.png', n })), doubts, hidden });
+  const scan = async (items, doubts = [], hidden = 0, own = undefined) => {
+    on.scan({ own, ok: true, items: Object.entries(items).map(([id, n]) => ({ name: names[id].toLowerCase(), icon: id + '.png', n })), doubts, hidden });
     await settle();
   };
   const go = (seed, inside = true) => (at('mapsteppe', seed, inside), haul.followMap());
@@ -320,6 +320,16 @@ same(rate(1000), 6, 'app reaberto na cidade: usa o tempo do histórico');
   go('43');
   await scan({ exalted: 17, chaos: 4 });
   same([haul.haul().stacks.map((s) => [s.id, s.n])], [[['exalted', 2]]], 'outro mapa: volta a comparar com o estoque');
+  const loot = haul.haul().stacks.length;
+  await scan({ exalted: 30 }, [{ name: 'chaos orb', icon: '', n: null }], 0, true);
+  ok(haul.view().note.startsWith('haul.read.again'), 'recalibrar com dúvida: pede para ler de novo');
+  same(haul.bags().own, { exalted: 15, chaos: 4 }, 'e o estoque salvo continua o mesmo');
+  await scan({ exalted: 30, divine: 1 }, [], 0, true);
+  same([haul.haul().stacks.length, haul.bags().own, haul.view().note], [loot, { exalted: 30, divine: 1 }, 'haul.read.own{"n":2}'], 'recalibrar dentro do mapa: troca o estoque e não soma nada');
+  haul.undo();
+  same(haul.bags().own, { exalted: 30, divine: 1 }, 'desfazer a leitura anterior não traz o estoque antigo de volta');
+  await scan({ exalted: 32, divine: 1 });
+  same(haul.haul().stacks.map((s) => [s.id, s.n]), [['exalted', 2]], 'depois de recalibrar, soma só o que passou do estoque novo');
   on.scan({ ok: false, error: 'closed' });
   await settle();
   same([haul.view().note, haul.haul().stacks.length], ['haul.read.closed', 1], 'inventário fechado: avisa e não mexe na conta');

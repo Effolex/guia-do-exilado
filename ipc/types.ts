@@ -969,8 +969,10 @@ export interface ExiladoBridge {
     ready(): void;
     onMode(cb: (on: boolean) => void): Unsub;
     onItem(cb: (text: string) => void): Unsub;
-    // The inventory, read from one picture of the screen (readCurrency key).
+    // The inventory, read from one picture of the screen (readCurrency key or a click on the capsule).
     onScan(cb: (scan: CurrencyScan) => void): Unsub;
+    // One click = one reading. own: save it as what always stays with the player.
+    read(own: boolean): void;
     start(): void;
     stop(): void;
   };
