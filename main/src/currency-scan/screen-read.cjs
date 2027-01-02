@@ -9,8 +9,10 @@ const GRID = { cell: 52.6 / 1079, right: 647 / 1079, top: 590 / 1079, cols: 12, 
 const HEIGHTS = [1040, 1120];
 // How far the real lines may be from there.
 const SEEK = 8 / 1079;
-// The lines are 30 or more brighter than the boxes beside them.
-const MIN_LINES = 10;
+// Real captures: 10 or more with the grid there, even in an inventory full of items, whose boxes dim the lines.
+const MIN_LINES = 5;
+// One line that stands out does not decide for the others.
+const LINE_MAX = 20;
 const MIN_KNOWN = 0.6;
 
 // Real capture: right items 0.86 or more, a Waystone (no picture of it here) 0.74.
@@ -98,20 +100,19 @@ function unhover(bgra, stride, x, y, size) {
     }
 }
 
-// Brightness of a line against what is 4 px (at 1080p) to each side.
+// Brightness of a line against what is 4 px (at 1080p) to each side. The middle value: items and their numbers cross few points of a line,
+// but are so much brighter that their edges beat it in an average (real case of 02/01/2027: the grid was read 6 px too low).
 function lineContrast(bgra, stride, grid, vertical, at, off) {
-  let sum = 0;
-  let n = 0;
+  const all = [];
   const len = Math.round(grid.cell * (vertical ? grid.rows : grid.cols));
-  for (let p = 2; p < len; p += 3) {
+  for (let p = 2; p < len; p++) {
     const px = (d) => {
       const k = (vertical ? (grid.y + p) * stride + at + d : (at + d) * stride + grid.x + p) * 4;
       return Math.max(bgra[k], bgra[k + 1], bgra[k + 2]);
     };
-    sum += px(0) - (px(-off) + px(off)) / 2;
-    n++;
+    all.push(px(0) - (px(-off) + px(off)) / 2);
   }
-  return sum / n;
+  return Math.min(LINE_MAX, middle(all));
 }
 
 // null = the inventory is not on the screen.
@@ -120,16 +121,19 @@ function findGrid(bgra, w, h, bandX) {
   const grid = { cell, cols: GRID.cols, rows: GRID.rows, x: Math.round(w - bandX - GRID.right * h), y: Math.round(GRID.top * h) };
   const seek = Math.max(2, Math.round(SEEK * h));
   const off = Math.max(3, Math.round(cell * 0.08));
-  if (grid.x - seek - off < 0 || grid.y + cell * GRID.rows + seek + off >= h || grid.x + cell * GRID.cols + seek + off >= w) return null;
+  if (grid.x - seek - off - 2 < 0 || grid.y + cell * GRID.rows + seek + off + 2 >= h || grid.x + cell * GRID.cols + seek + off + 2 >= w) return null;
   const best = (vertical) => {
-    let top = { d: 0, s: -Infinity };
-    for (let d = -seek; d <= seek; d++) {
-      let s = 0;
-      const count = (vertical ? GRID.cols : GRID.rows) - 1;
-      for (let i = 1; i <= count; i++) s += lineContrast(bgra, w, grid, vertical, Math.round((vertical ? grid.x : grid.y) + d + i * cell), off) / count;
-      if (s > top.s) top = { d, s };
+    const count = (vertical ? GRID.cols : GRID.rows) - 1;
+    const sums = new Map();
+    for (let i = 1; i <= count; i++) {
+      const at = Math.round((vertical ? grid.x : grid.y) + i * cell);
+      const line = new Map();
+      for (let d = -seek - 1; d <= seek + 1; d++) line.set(d, lineContrast(bgra, w, grid, vertical, at + d, off));
+      // The game rounds each line on its own: any of them may be 1 px off.
+      for (let d = -seek; d <= seek; d++) sums.set(d, (sums.get(d) ?? 0) + (Math.max(line.get(d - 1), line.get(d), line.get(d + 1)) + line.get(d)) / 2 / count);
     }
-    return top;
+    const [d, s] = [...sums].sort((a, b) => b[1] - a[1])[0];
+    return { d, s };
   };
   const across = best(true);
   const down = best(false);
@@ -237,8 +241,8 @@ function readInventory(bgra, w, h, bandX, templates) {
       else if (state !== 'item') continue;
       const found = nameBox(bgra, w, h, x, y, size, templates);
       const num = readNumber(bgra, w, x, y, size);
-      // Waystones, gear and the like.
-      if (!found && num.n === null) continue;
+      // Waystones, gear and the like. With a number that cannot be read it is a stack.
+      if (!found && num.n === null && num.ok) continue;
       const t = found?.template;
       const n = num.ok ? (num.n ?? (t && SINGLE.test(t.name) ? 1 : null)) : null;
       const sure = t && n !== null;

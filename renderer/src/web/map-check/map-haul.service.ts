@@ -18,8 +18,6 @@ import { SessionTrackerService } from './session-tracker.service';
 
 const KEY = 'gde.maphaul.v1';
 const BAGS_KEY = 'gde.maphaul.bags.v1';
-// How long what a reading added stays under the capsule.
-const GOT_MS = 20_000;
 
 // Currency the player counts for the current map (or the one just left). Prices come from poe.ninja: the trade site's search limit is not spent.
 @Injectable({ providedIn: 'root' })
@@ -37,8 +35,8 @@ export class MapHaulService {
   private readonly on = signal(false);
   private readonly haul = signal<MapHaul | null>(readHaul(localStorage.getItem(KEY)));
   private readonly bags = signal<Bags>(readBags(localStorage.getItem(BAGS_KEY)));
+  // What the last reading added: under the capsule until the player's next action in the count, or another map.
   private readonly got = signal<ScannedStack[]>([]);
-  private gotTimer: ReturnType<typeof setTimeout> | undefined;
   // As it was before the last reading that added something.
   private before: { read: number; bags: Bags } | null = null;
   private wasInside: boolean | null = null;
@@ -113,9 +111,11 @@ export class MapHaulService {
     bridge.currency.onMode((on) => {
       this.on.set(on);
       this.note.set('');
+      if (!on) this.got.set([]);
     });
     bridge.currency.onItem((text) => {
       this.followMap();
+      this.got.set([]);
       const map = this.haul();
       this.queue = this.queue.then(() => this.count(text, map)).catch(() => this.note.set(this.i18n.t('price.unexpected')));
     });
@@ -157,7 +157,7 @@ export class MapHaulService {
     const last = this.haul()?.stacks.at(-1);
     if (!last) return;
     this.haul.update((h) => h && undoStack(h));
-    this.showGot([]);
+    this.got.set([]);
     if (!last.read) {
       this.bags.update((b) => bagWith(b, last.id, -last.n));
       return this.note.set(this.line('−', last));
@@ -202,6 +202,7 @@ export class MapHaulService {
     if (next === this.haul()) return;
     this.haul.set(next);
     this.note.set('');
+    this.got.set([]);
   }
 
   private async count(text: string, map: MapHaul | null): Promise<void> {
@@ -227,14 +228,8 @@ export class MapHaulService {
     return key ? this.i18n.t('haul.hint.read', { key }) : this.i18n.t('haul.hint');
   }
 
-  private showGot(list: ScannedStack[]): void {
-    clearTimeout(this.gotTimer);
-    this.got.set(list);
-    if (list.length) this.gotTimer = setTimeout(() => this.got.set([]), GOT_MS);
-  }
-
   private async scan(scan: CurrencyScan, map: MapHaul | null): Promise<void> {
-    this.showGot([]);
+    this.got.set([]);
     if (!scan.ok) return this.note.set(this.i18n.t('haul.read.' + scan.error));
     const err = await this.prepare();
     if (err) return this.note.set(err);
@@ -270,7 +265,7 @@ export class MapHaulService {
     this.before = { read, bags: this.bags() };
     this.bags.set(bags);
     this.haul.set(stacks.reduce(addStack, h));
-    this.showGot(stacks.map((s) => ({ name: this.data.gameName(s.text), icon: known.find((k) => k.item?.id === s.id)?.icon ?? '', n: s.n })));
+    this.got.set(stacks.map((s) => ({ name: this.data.gameName(s.text), icon: known.find((k) => k.item?.id === s.id)?.icon ?? '', n: s.n })));
     this.note.set(missing || this.i18n.t('haul.read.gain', { n: stacks.length }));
   }
 

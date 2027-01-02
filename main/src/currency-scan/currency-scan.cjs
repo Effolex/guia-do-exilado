@@ -71,7 +71,7 @@ async function read(job) {
 async function readScreen(slots) {
   const img = await captureGameOnly();
   if (!img) return { ok: false, error: 'capture' };
-  // The circles of the last reading were hidden for the picture and are old now.
+  // The squares of the last reading were hidden for the picture and are old now.
   clearMarks();
   const { width: w, height: h } = img.getSize();
   // Own copy: Electron's buffers cannot always be moved to another thread.

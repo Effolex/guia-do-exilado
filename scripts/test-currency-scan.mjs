@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const { ok, same, done } = collector('leitura de currency');
 const { decodePng } = require('../main/src/rewards-scan/icon-png.cjs');
 const { DIGITS } = require('../main/src/currency-scan/digit-shapes.cjs');
-const { templateOf, readInventory, readStash } = require('../main/src/currency-scan/screen-read.cjs');
+const { templateOf, readInventory, readStash, findGrid } = require('../main/src/currency-scan/screen-read.cjs');
 
 const pub = path.join(ROOT, 'renderer/public');
 const icons = JSON.parse(fs.readFileSync(path.join(pub, 'data/icons.json'), 'utf8')).names;
@@ -117,6 +117,18 @@ function inventory(list) {
   const got = readInventory(inventory([{ r: 0, c: 0, name: 'orb of alchemy', n: 20, gap: 2 }]), W, H, 0, templates);
   same([got.items?.length, got.doubts?.length], [0, 1], 'algarismo fora do lugar: dúvida, e não 2 no lugar de 20');
 }
+{
+  // Real case of 02/01/2027: the same edges in every row of a full inventory beat the lines of the grid, and it was read 6 px too low.
+  const list = Array.from({ length: 60 }, (_, i) => ({ r: Math.floor(i / 12), c: i % 12 }));
+  const px = inventory(list);
+  const dim = [44, 42, 40];
+  for (let c = 1; c < 12; c++) fill(px, Math.round(GX + c * CELL), GY, 1, Math.round(CELL * 5), dim);
+  for (let r = 1; r < 5; r++) fill(px, GX, Math.round(GY + r * CELL), Math.round(CELL * 12), 1, dim);
+  // A bright strip across each item, 6 px under the line.
+  for (const { r, c } of list) fill(px, cellAt(r, c)[0] + 15, cellAt(r, c)[1] + 6, 22, 1, [255, 255, 255]);
+  const grid = findGrid(px, W, H, 0);
+  ok(grid && Math.abs(grid.x - GX) <= 1 && Math.abs(grid.y - GY) <= 1, 'inventário cheio: a grade fica no lugar');
+}
 same(readInventory(blank(), W, H, 0, templates), { ok: false, error: 'closed' }, 'inventário fechado');
 same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { ok: false, error: 'size' }, 'outra resolução: avisa em vez de arriscar');
 
@@ -139,11 +151,13 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   same(readStash(blank(), W, H, slots, templates), { ok: false, error: 'closed' }, 'outra aba ou baú fechado');
 }
 
-// ---------- Circles over what was not read ----------
+// ---------- Squares over what was not read ----------
 {
   const wins = [];
   class BrowserWindow {
     constructor(o) {
+      // Windows cuts a new window to the work area.
+      o = { ...o, height: Math.min(o.height, 832) };
       Object.assign(this, { o, dead: false, shown: false, js: [], webContents: { executeJavaScript: async (c) => void this.js.push(c) } });
       wins.push(this);
     }
@@ -166,6 +180,9 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
     destroy() {
       this.dead = true;
     }
+    setBounds(b) {
+      Object.assign(this.o, b);
+    }
     getBounds() {
       return { x: this.o.x, y: this.o.y, width: this.o.width, height: this.o.height };
     }
@@ -187,7 +204,8 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   same(wins.length, 0, 'tudo lido: nenhum destaque');
   marks.showMarks(list, 1920, 1080);
   const [a] = wins;
-  same([a.shown, a.through, a.o.focusable, (a.html.match(/<g id=/g) || []).length], [false, true, false, 2], 'um círculo por item, sem pegar o mouse nem o foco');
+  same([a.shown, a.through, a.o.focusable, (a.html.match(/<g id=/g) || []).length], [false, true, false, 2], 'um quadrado por item, sem pegar o mouse nem o foco');
+  same(a.getBounds(), { x: 100, y: 0, width: 1536, height: 864 }, 'cobre o jogo inteiro, também onde fica a barra de tarefas');
   a.ready();
   same(a.shown, true, 'aparece quando fica pronto');
   st.mouse = { x: 10, y: 10 };
@@ -195,13 +213,13 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   same([a.js.length, a.dead], [0, false], 'Ctrl+C em outro lugar não mexe');
   st.mouse = { x: 100 + 1025 * 0.8, y: 525 * 0.8 };
   marks.dropMark();
-  same([a.js.length, a.js[0]?.includes("'m0'"), a.dead], [1, true, false], 'Ctrl+C no item tira o círculo dele');
+  same([a.js.length, a.js[0]?.includes("'m0'"), a.dead], [1, true, false], 'Ctrl+C no item tira o quadrado dele');
   st.mouse = { x: 100 + 1075 * 0.8, y: 525 * 0.8 };
   marks.dropMark();
-  same(a.dead, true, 'sem círculos a janela fecha');
+  same(a.dead, true, 'sem quadrados a janela fecha');
   marks.showMarks(list, 1920, 1080);
   marks.showMarks(list, 1920, 1080);
-  same([wins[1].dead, wins[2].dead], [true, false], 'leitura nova troca os círculos');
+  same([wins[1].dead, wins[2].dead], [true, false], 'leitura nova troca os quadrados');
   wins[1].ready();
   same(wins[1].shown, false, 'janela trocada enquanto carregava não aparece');
   st.focused = false;
@@ -286,7 +304,7 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   clearInterval(alive);
   scan.stopCurrencyScan();
   same(sent, [[7], [7], [7]], 'três leituras seguidas respondem');
-  same(marked.slice(0, 2), ['limpa', [0, W, H]], 'cada leitura troca os círculos da anterior');
+  same(marked.slice(0, 2), ['limpa', [0, W, H]], 'cada leitura troca os quadrados da anterior');
 }
 const dir = path.join(ROOT, 'main/src/currency-scan');
 const src = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
