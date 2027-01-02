@@ -302,8 +302,22 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   put(1125, 525);
   marks.dropMark();
   same(b.dead, false, 'Ctrl+C em item já lido não tira a marca');
+  marks.clearStashMarks();
+  same(b.dead, false, 'fechar o F7 não mexe nas marcas do inventário');
   marks.clearMarks();
   same(b.dead, true, 'tudo some junto');
+  const onStash = () => {
+    marks.showMarks({ id: 8, found: [box(1000)], missed: [box(1150)], stash: true }, 1920, 1080);
+    wins.at(-1).ready();
+    return wins.at(-1);
+  };
+  const s1 = onStash();
+  marks.clearStashMarks();
+  same(s1.dead, true, 'fechar o F7 tira o contorno e o quadrado rosa da aba');
+  const s2 = onStash();
+  put(300, 90);
+  press();
+  same(s2.dead, true, 'clique fora dos itens (outra aba): as marcas da aba somem');
 }
 
 // ---------- The key ----------

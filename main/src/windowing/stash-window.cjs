@@ -11,6 +11,7 @@ const { gameBounds } = require('./game-place.cjs');
 const { sideBand, ultrawideMode } = require('./ultrawide.cjs');
 const overlays = require('./overlays.cjs');
 const overlayExclusive = require('./overlay-exclusive.cjs');
+const { clearStashMarks } = require('./scan-marks.cjs');
 const { dropFocusable } = require('./overlay-show.cjs');
 
 // wanted: a second press during the slow first load cancels it.
@@ -105,6 +106,7 @@ async function showStash() {
 
 function hideStash() {
   stashState.wanted = false;
+  clearStashMarks();
   if (!stashState.visible) return;
   stashState.visible = false;
   stopHitTest();

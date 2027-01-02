@@ -22,6 +22,7 @@ const settle = async () => {
   const st = { c: false, focused: true, ready: true };
   const sent = [];
   const calls = [];
+  const cleared = { n: 0 };
   const ipc = {};
   // Who has the keyboard; refuse: Windows keeps it in the game.
   const os = { fg: 'game', refuse: false };
@@ -63,6 +64,7 @@ const settle = async () => {
       'app/constants.cjs': { PRELOAD: '' },
       'app/win32.cjs': { clipboardSequence: () => clip.seq, foregroundInfo: () => ({ poeFocused: st.focused }), isKeyDown: (vk) => (vk === 0x43 ? st.c : vk === 0x11), COPY_WAIT_MS: 1000, gameClientRect: () => null, foregroundHandle: () => os.fg, sameWindow: (a, b) => a === b, restoreForeground: (h) => ((os.fg = h), true), focusGameWindow: () => ((os.fg = 'game'), true) },
       'windowing/overlays.cjs': { send: (_w, ch, v) => sent.push([ch, v]), whenOverlayReady: async (w) => (await new Promise((r) => setImmediate(r)), (w.__ready = st.ready)) },
+      'windowing/scan-marks.cjs': { clearStashMarks: () => void cleared.n++ },
       'windowing/price-window.cjs': { priceRequestAge: () => -1, hasPendingPrice: () => false, takePendingPrice: () => null },
       'windowing/compare-window.cjs': { compareRequestAge: () => -1, hasPendingCompare: () => false, takePendingCompare: () => null },
     },
@@ -120,6 +122,17 @@ const settle = async () => {
   stash.hideStash();
   same(await copy(stack('Exalted Orb', 7)), ['currency:item', false], 'F7 fechado: a pilha vai para o mapa');
   same(await copy(RING), ['', true], 'F7 fechado: o item abre a janela dele');
+  // The marks over the stash go with the overlay.
+  const clears = (fn) => ((cleared.n = 0), fn(), cleared.n > 0);
+  const state = (v) => () => ipc['craft:state']({}, v);
+  same(await press(), true, 'F7 aberto de novo');
+  state({ phase: 'open' })();
+  same(
+    [clears(() => stash.toggleStash()), clears(state({ phase: 'open' })), clears(state({ phase: 'open', mini: true })), clears(state({ phase: 'open', mini: true })), clears(state({ phase: 'open', noStash: true })), clears(state({ phase: 'done' })), clears(state({ phase: 'idle' }))],
+    [true, false, true, false, true, true, true],
+    'marcas da leitura somem ao fechar com o F7, minimizar, esconder no olho, finalizar e descartar',
+  );
+  state({ phase: 'open' })();
   // Typing an amount: the panel gets the keyboard on a click and the game gets it back.
   stash.hideStash();
   same([await ipc['stash:focus'](), os.fg], [false, 'game'], 'com o F7 fechado, o teclado não sai do jogo');

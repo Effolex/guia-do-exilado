@@ -23,6 +23,8 @@ const X_ARM = 2.6;
 let win = null;
 let marks = [];
 let scanId = 0;
+// Over the stash, for the craft: they belong to the F7 overlay and go with it.
+let onStash = false;
 let picture = { w: 1, h: 1 };
 let timer = null;
 let poll = null;
@@ -55,11 +57,14 @@ function clearMarks() {
   timer = null;
   poll = null;
   onX = false;
+  onStash = false;
   marks = [];
   const w = win;
   win = null;
   if (w && !w.isDestroyed()) w.destroy();
 }
+
+const clearStashMarks = () => onStash && clearMarks();
 
 function keepShown() {
   clearTimeout(timer);
@@ -67,7 +72,7 @@ function keepShown() {
 }
 
 // found and missed = { x, y, size } in pixels of the picture, which is the inside of the game's window. found follows the order of the items read.
-function showMarks({ id = 0, found = [], missed = [] }, w, h) {
+function showMarks({ id = 0, found = [], missed = [], stash = false }, w, h) {
   clearMarks();
   const list = [...found.map((m, item) => ({ ...m, item, read: true })), ...missed].map((m, i) => ({ ...m, id: i }));
   const bounds = list.length ? gameBounds() : null;
@@ -91,6 +96,7 @@ function showMarks({ id = 0, found = [], missed = [] }, w, h) {
   win = mine;
   marks = list;
   scanId = id;
+  onStash = stash;
   picture = { w, h };
   mine.setAlwaysOnTop(true, 'screen-saver');
   mine.setIgnoreMouseEvents(true);
@@ -149,6 +155,8 @@ function hitTick() {
     }
     return drop(box);
   }
+  // A click elsewhere may be on another tab, where the marks would be wrong.
+  if (pressed && onStash) return clearMarks();
   // While the button is held the mouse is not given back: the game would get half a click.
   if (over === onX || (onX && down)) return;
   onX = over;
@@ -162,4 +170,4 @@ function dropMark() {
   if (box && !box.read) drop(box);
 }
 
-module.exports = { showMarks, clearMarks, dropMark, setRemovable, hitTick, marksHtml };
+module.exports = { showMarks, clearMarks, clearStashMarks, dropMark, setRemovable, hitTick, marksHtml };

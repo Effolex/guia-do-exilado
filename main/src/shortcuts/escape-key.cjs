@@ -10,6 +10,7 @@ const macroMenu = require('../windowing/macro-menu.cjs');
 const mainWindow = require('../windowing/main-window.cjs');
 const priceWindow = require('../windowing/price-window.cjs');
 const regexMenu = require('../windowing/regex-menu.cjs');
+const scanMarks = require('../windowing/scan-marks.cjs');
 const layoutWindow = require('../windowing/layout-window.cjs');
 const overlayExclusive = require('../windowing/overlay-exclusive.cjs');
 // --- slot: gems ---
@@ -129,6 +130,8 @@ function holdVk() {
 
 function passEscToGame() {
   if (!foregroundInfo().poeFocused) return dlog('esc: não repassado', { motivo: 'jogo sem foco' });
+  // The Esc closes the game's panel, and the marks are over it.
+  scanMarks.clearMarks();
   const key = guideHoldKey();
   const vk = holdVk();
   // A combination is not a game key: the tap only closes our overlays.

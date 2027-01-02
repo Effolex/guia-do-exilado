@@ -70,6 +70,7 @@ async function read(job) {
 }
 
 async function readScreen(slots) {
+  const stash = !!slots;
   const img = await captureGameOnly();
   if (!img) return { ok: false, error: 'capture' };
   // The squares of the last reading were hidden for the picture and are old now.
@@ -80,7 +81,8 @@ async function readScreen(slots) {
   const { missed, found, ...result } = await read({ bgra, w, h, slots, bandX: sideBand(w, h, ultrawideMode(shared.config)) });
   // Counted from the map: each item read gets a mark, and the main window says which can be taken out. id ties both to this reading.
   const id = ++lastScan;
-  showMarks({ id, found, missed }, w, h);
+  // The F7 overlay may have been closed during the reading.
+  if (!stash || craftCost.takes(true)) showMarks({ id, found, missed, stash }, w, h);
   return result.ok ? { ...result, id } : result;
 }
 
