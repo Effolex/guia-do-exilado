@@ -41,9 +41,19 @@ async function read(job) {
   const w = worker;
   const id = ++nextId;
   return new Promise((resolve, reject) => {
+    // Only these: removeAllListeners() also takes Node's own, and the next answer never arrives.
+    const on = {
+      message: (m) => {
+        if (m?.id !== id) return;
+        if (m.error) fail(new Error(m.error));
+        else end(resolve, m.result);
+      },
+      error: (err) => fail(err),
+      exit: (code) => fail(new Error(`worker exit ${code}`)),
+    };
     const end = (fn, value) => {
       clearTimeout(timer);
-      w.removeAllListeners();
+      for (const [name, cb] of Object.entries(on)) w.off(name, cb);
       fn(value);
     };
     const fail = (err) => {
@@ -51,13 +61,7 @@ async function read(job) {
       end(reject, err);
     };
     const timer = setTimeout(() => fail(new Error('timeout')), TIMEOUT_MS);
-    w.on('message', (m) => {
-      if (m?.id !== id) return;
-      if (m.error) fail(new Error(m.error));
-      else end(resolve, m.result);
-    });
-    w.on('error', fail);
-    w.on('exit', (code) => fail(new Error(`worker exit ${code}`)));
+    for (const [name, cb] of Object.entries(on)) w.on(name, cb);
     w.postMessage({ ...job, id, icons }, [job.bgra]);
   });
 }

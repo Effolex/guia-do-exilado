@@ -39,11 +39,26 @@ const KIND = ['', '', 'greater ', 'perfect '];
 // Thin pictures (Arcanist's Etcher) have few solid pixels.
 const THIN_ALPHA = 0.3;
 
+// Even those leave too little to compare (Breach Splinter): the picture is laid over the blue of an item's box, whose shape then counts too.
+const BOX_BLUE = [29, 3, 3];
+
+function onBox(bgra) {
+  const out = new Uint8Array(bgra.length);
+  for (let i = 0; i < bgra.length; i += 4) {
+    const a = bgra[i + 3] / 255;
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round(bgra[i + c] * a + BOX_BLUE[c] * (1 - a));
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
 const brightness = (px, t) => t.at.reduce((s, i) => s + px[i], 0);
 
 const templateOf = ({ name, icon, bgra, w, h }) => {
-  const f = iconFeature(bgra, w, h) ?? iconFeature(bgra, w, h, THIN_ALPHA);
-  return f && { name, icon, ...f, light: brightness(shrink(bgra, w, 0, 0, w, h, true), f), art: { bgra, w, h } };
+  const solid = iconFeature(bgra, w, h) ?? iconFeature(bgra, w, h, THIN_ALPHA);
+  const px = solid ? bgra : onBox(bgra);
+  const f = solid ?? iconFeature(px, w, h);
+  return f && { name, icon, ...f, light: brightness(shrink(px, w, 0, 0, w, h, true), f), art: { bgra: px, w, h } };
 };
 
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
@@ -53,20 +68,34 @@ function boxState(bgra, stride, x, y, size) {
   const from = Math.round(0.06 * size);
   const to = Math.round(0.1 * size);
   const blue = [];
+  const green = [];
   const light = [];
   for (let j = from; j < size - from; j++)
     for (let i = from; i < size - from; i++) {
       if (i >= to && i < size - to && j >= to && j < size - to) continue;
       const k = ((y + j) * stride + x + i) * 4;
       blue.push(bgra[k] - bgra[k + 2]);
+      green.push(bgra[k + 1] - Math.max(bgra[k], bgra[k + 2]));
       light.push(Math.max(bgra[k], bgra[k + 1], bgra[k + 2]));
     }
   const b = middle(blue);
   const l = middle(light);
   if (b >= 15 && l <= 50) return 'item';
   if (Math.abs(b) <= 4 && l <= 12) return 'empty';
+  // The mouse is on it.
+  if (middle(green) >= 15 && l <= 50) return 'hover';
   // Red behind gear the character cannot use.
   return b <= -10 && l <= 60 ? 'gear' : 'other';
+}
+
+// The green under the mouse back to the blue of the other boxes, which thin pictures are compared with.
+function unhover(bgra, stride, x, y, size) {
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const k = ((y + j) * stride + x + i) * 4;
+      const g = bgra[k + 1];
+      if (g < 60 && g > bgra[k] + 8 && g > bgra[k + 2] + 8) bgra.set(BOX_BLUE, k);
+    }
 }
 
 // Brightness of a line against what is 4 px (at 1080p) to each side.
@@ -199,7 +228,8 @@ function readInventory(bgra, w, h, bandX, templates) {
       const y = Math.round(grid.y + r * grid.cell);
       const state = boxState(bgra, w, x, y, size);
       if (state === 'other') hidden++;
-      if (state !== 'item') continue;
+      if (state === 'hover') unhover(bgra, w, x, y, size);
+      else if (state !== 'item') continue;
       const found = nameBox(bgra, w, h, x, y, size, templates);
       const num = readNumber(bgra, w, x, y, size);
       // Waystones, gear and the like.

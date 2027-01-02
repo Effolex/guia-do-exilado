@@ -76,9 +76,9 @@ function inventory(list) {
   const px = blank();
   for (let c = 0; c <= 12; c++) fill(px, Math.round(GX + c * CELL), GY, 1, Math.round(CELL * 5), [60, 70, 80]);
   for (let r = 0; r <= 5; r++) fill(px, GX, Math.round(GY + r * CELL), Math.round(CELL * 12), 1, [60, 70, 80]);
-  for (const { r, c, name, n, gap, over } of list) {
+  for (const { r, c, name, n, gap, over, hover } of list) {
     const [x, y] = cellAt(r, c);
-    fill(px, x + 1, y + 1, size - 2, size - 2, over ? [120, 160, 200] : [40, 8, 6]);
+    fill(px, x + 1, y + 1, size - 2, size - 2, over ? [120, 160, 200] : hover ? [1, 29, 1] : [29, 3, 3]);
     if (over) continue;
     if (name) drawArt(px, x, y, size, name);
     if (n) drawNumber(px, x, y, n, gap);
@@ -102,6 +102,15 @@ function inventory(list) {
 {
   const got = readInventory(inventory([{ r: 0, c: 0, name: 'divine orb' }, { r: 1, c: 1, over: true }, { r: 1, c: 2, name: 'vaal orb', n: 4 }]), W, H, 0, templates);
   same([got.items?.map((i) => i.n), got.doubts?.map((d) => [d.name, d.n]), got.hidden], [[4], [['divine orb', null]], 1], 'sem número legível vira dúvida, nunca 1; espaço coberto é avisado');
+}
+{
+  // Real case of 02/01/2027: its picture is too thin to be compared like the others.
+  const list = [{ r: 0, c: 0, name: 'breach splinter', n: 23 }, { r: 0, c: 1, name: 'breach splinter', n: 23, hover: true }, { r: 0, c: 2, name: 'vaal orb', n: 13, hover: true }];
+  const got = readInventory(inventory(list), W, H, 0, templates);
+  same([got.items?.map((i) => [i.name, i.n]), got.hidden], [[['breach splinter', 23], ['breach splinter', 23], ['vaal orb', 13]], 0], 'Breach Splinter, e item com o mouse em cima');
+  const known = new Set(templates.map((t) => t.name));
+  same([...art.keys()].filter((n) => !known.has(n)), [], 'todo ícone do app pode ser comparado');
+  same(['breach splinter', 'runic splinter', 'petition splinter', 'simulacrum splinter', 'verisium', 'auric gold', 'preserved vertebrae'].filter((n) => !known.has(n)), [], 'splinters e itens da liga têm imagem');
 }
 {
   const got = readInventory(inventory([{ r: 0, c: 0, name: 'orb of alchemy', n: 20, gap: 2 }]), W, H, 0, templates);
@@ -161,6 +170,35 @@ same(readInventory(new Uint8Array(1280 * 720 * 4), 1280, 720, 0, templates), { o
   sent.splice(0);
   await scan.scanOnce();
   same(sent.map(([ch]) => ch), ['craft:scan'], 'craft em andamento no F7: a leitura vai para ele');
+}
+{
+  // Regression: the second reading got no answer from the worker and stopped after 20 s.
+  const px = Buffer.from(inventory([{ r: 0, c: 0, name: 'divine orb', n: 7 }]).buffer);
+  // A fresh copy: the one above keeps its own stubs.
+  delete require.cache[path.join(ROOT, 'main/src/currency-scan/currency-scan.cjs')];
+  const sent = [];
+  const scan = requireMain('currency-scan/currency-scan.cjs', {
+    electron: {},
+    real: ['app/shared.cjs', 'rewards-scan/icon-search.cjs'],
+    stubs: {
+      'app/win32.cjs': { foregroundInfo: () => ({ poeFocused: true }) },
+      'app/game-picture.cjs': { captureGameOnly: async () => ({ getSize: () => ({ width: W, height: H }), toBitmap: () => px }) },
+      'app/constants.cjs': { RENDERER_DIR: pub },
+      'app/debug-log.cjs': { dlog() {} },
+      'shortcuts/craft-cost.cjs': { takes: () => false },
+      'shortcuts/currency-count.cjs': { isOn: () => true, toggle() {} },
+      'windowing/overlays.cjs': { send: (_w, _ch, v) => sent.push(v.items?.map((i) => i.n) ?? v.error) },
+      'windowing/stash-window.cjs': { stashSlots: () => [] },
+      'windowing/ultrawide.cjs': { sideBand: () => 0, ultrawideMode: () => 'off' },
+    },
+    calls: [],
+  });
+  // The worker does not hold the process open.
+  const alive = setInterval(() => {}, 1000);
+  for (let i = 0; i < 3; i++) await scan.scanOnce();
+  clearInterval(alive);
+  scan.stopCurrencyScan();
+  same(sent, [[7], [7], [7]], 'três leituras seguidas respondem');
 }
 const dir = path.join(ROOT, 'main/src/currency-scan');
 const src = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');

@@ -1,4 +1,5 @@
 // Usage: npm run icons (already downloaded icons are not requested again)
+// npm run icons -- --trade <file>: also what only the trade site lists, from the app's saved copy (price-data/trade-data-en.json).
 import fs from 'node:fs';
 import path from 'node:path';
 import { downloadImage } from './lib/safe-download.mjs';
@@ -6,7 +7,7 @@ import { downloadImage } from './lib/safe-download.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(root, 'renderer', 'public', 'icons', 'ninja');
 const UA = 'Mozilla/5.0 (compatible; guia-do-exilado-import; +https://github.com/zahduk/guia-do-exilado)';
-const KINDS = ['Currency', 'Fragments', 'Runes', 'SoulCores', 'Essences', 'Idols', 'UncutGems', 'LineageSupportGems', 'Abyss', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium'];
+const KINDS = ['Currency', 'Fragments', 'Runes', 'SoulCores', 'Essences', 'Idols', 'UncutGems', 'LineageSupportGems', 'Abyss', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium', 'Forgemarks'];
 const IMAGE_HOSTS = ['web.poecdn.com', 'cdn.poe2db.tw'];
 const img = (url) => downloadImage(url, { hosts: IMAGE_HOSTS, headers: { 'User-Agent': UA } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,6 +54,19 @@ for (const kind of KINDS) {
 }
 
 if (failedKinds.length === KINDS.length) throw new Error('poe.ninja: no category answered. icons.json was not touched.');
+
+const tradeFile = process.argv[process.argv.indexOf('--trade') + 1];
+if (process.argv.includes('--trade')) {
+  for (const g of JSON.parse(fs.readFileSync(tradeFile, 'utf8')).static)
+    for (const e of g.entries) {
+      const name = e.text.toLowerCase();
+      // Waystones are not currency.
+      if (!name || g.id === 'Waystones' || names[name] || previous[name] || !e.image?.startsWith('/')) continue;
+      const file = `${g.id.toLowerCase()}-${e.id}.png`.replace(/[^a-z0-9._-]/g, '_');
+      names[name] = 'icons/ninja/' + file;
+      jobs.push({ url: 'https://web.poecdn.com' + e.image, file });
+    }
+}
 
 let done = 0;
 let fresh = 0;
