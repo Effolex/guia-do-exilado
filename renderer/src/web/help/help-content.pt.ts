@@ -357,6 +357,7 @@ export const HELP_PT: HelpSection[] = [
           { hk: 'passiveTree', text: 'Mostra a árvore da sua build por cima da árvore do jogo. Verde é ponto novo, branco continua e vermelho sai.' },
           { hk: 'stashPrices', text: 'Mostra o preço de cada item de uma aba especial do baú, como Moedas ou Essências, com a imagem apagada do que falta. Aperte de novo para esconder. Também grava o gasto de um craft.' },
           { hk: 'runeshape', text: 'Mostra as recompensas possíveis das runas, com o preço de cada uma.' },
+          { hk: 'readRunes', text: 'Com a lista Runeshape Combinations aberta no jogo, mostra ao lado de cada linha quanto ela vale, já com a quantidade, e marca a melhor.' },
         ],
       },
       { t: 'h', text: 'Gasto de um craft' },

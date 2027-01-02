@@ -85,10 +85,11 @@
     @case ('remnant') {
       @for (r of remnant(); track r.line.y) {
         <span class="tag big" [class.best]="r === bestRemnant()" [style.left.%]="remnantX()" [style.top.%]="top(r.line.y + r.line.h / 2)">
-          @if (price(r.div); as p) {
-            <span class="n">{{ p.text }}</span><img [src]="p.icon" [alt]="p.cur" draggable="false" />
-          } @else {
-            <span class="n">{{ loading() ? '…' : '?' }}</span>
+          @for (p of coins(r.div); track p.cur; let first = $first) {
+            <span class="n" [class.alt]="!first">{{ first ? '' : '= ' }}{{ p.text }}</span
+            ><img [src]="p.icon" [alt]="p.cur" draggable="false" />
+          } @empty {
+            <span class="n">{{ (loading() ? 'runesov.loading' : 'runesov.noPrice') | t }}</span>
           }
           @if (r === bestRemnant()) {
             <em>{{ 'rscan.best' | t }}</em>

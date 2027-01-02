@@ -45,6 +45,10 @@
   padding: 0 0.35em 0 0.55em;
   transform: translate(0, -50%);
   font-size: calc(18 * var(--u));
+  .alt {
+    margin-left: 0.45em;
+    opacity: 0.75;
+  }
   img {
     width: 1.28em;
     height: 1.28em;

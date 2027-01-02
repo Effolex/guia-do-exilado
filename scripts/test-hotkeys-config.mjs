@@ -296,7 +296,7 @@ const base = { hotkeys: { ...DEFAULT_HOTKEYS }, price: { enabled: true }, pob: {
 {
   const r = run(base);
   // Shift+Space is off by default (v20): the Guide opens by holding ESC.
-  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F9', 'Alt+B', 'F8', 'F4', 'F10', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
+  const want = ['F5', 'Escape', 'Alt+H', 'F3', 'F6', 'Alt+L', 'Alt+T', 'F7', 'F9', 'Alt+B', 'F8', 'F4', 'F10', 'F11', 'Ctrl+Alt+D', 'Ctrl+D', 'Capslock'];
   same([...r.keys].sort(), [...want].sort(), 'main: atalhos padrão registrados');
   same(r.conflicts, [], 'main: padrão sem conflito');
   ok(!r.keys.some((k) => ['Q', 'E', '=', '-', 'Up', 'Down', 'Left', 'Right'].includes(k)), 'main: teclas de overlay nunca viram atalho global');
@@ -322,10 +322,10 @@ for (const [label, cfg] of [
 }
 {
   // Guide keys changed by the player: ESC and Shift+Space are left to the game.
-  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F11', openGuide: 'Alt+G' } });
-  ok(r.keys.includes('F11') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
+  const r = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12', openGuide: 'Alt+G' } });
+  ok(r.keys.includes('F12') && r.keys.includes('Alt+G'), 'main: teclas novas do Guia registradas');
   ok(!r.keys.includes('Escape') && !r.keys.includes('Shift+Space'), 'main: ESC e Shift+Espaço livres para o jogo');
-  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F11' }, window: { escMenu: false } }).keys.includes('F11'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
+  same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'F12' }, window: { escMenu: false } }).keys.includes('F12'), false, 'main: opção do Guia desligada não registra a tecla de segurar');
   same(run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, guideHold: 'Shift+Space', openGuide: 'Shift+Space' } }).keys.filter((k) => k === 'Shift+Space').length, 1, 'main: segurar e apertar na mesma tecla registra uma vez');
   // Combinations with Alt on other actions (players asked for Alt+M on the price check).
   const alt = run({ ...base, hotkeys: { ...DEFAULT_HOTKEYS, priceCheck: 'Alt+M', liveSearch: 'Alt+N', toggleHud: 'Ctrl+Shift+H' } });

@@ -76,6 +76,8 @@ const fire = [["2x Gemcutter's Prism", 355, 164, 180, 15], ["2x Glassblower's Ba
 same([classifyScreen(fire, 1080).kind, classifyScreen(fire, 1080).lines.length], ['remnant', 6], 'Remnant: tela real');
 const nr = namesRegion(1920, 1080);
 ok(fire.every((l) => l.x > nr.x && l.x + l.w < nr.x + nr.width && l.y > nr.y && l.y + l.h < nr.y + nr.height), 'Remnant: a segunda leitura cobre todos os nomes');
+same(classifyScreen(fire.slice(0, 1), 1080).kind, 'none', 'uma recompensa só, sem o título: não basta para a leitura geral');
+same(classifyScreen(fire.slice(0, 1), 1080, 0, 1).lines.length, 1, 'uma recompensa só basta para a tecla do Runeshape');
 same(namesRegion(5120, 2160, 640).x - 640, namesRegion(3840, 2160).x, 'Remnant: ultrawide');
 const wide = (l) => ({ ...l, x: l.x + 640 });
 same([classifyScreen(ritLines.map(wide), 2160, 640).kind, classifyScreen([...list, ...chat].map(wide), 2160, 640).lines.length], ['ritual', 3], 'ultrawide: painéis a partir da área 16:9');
@@ -285,6 +287,8 @@ ok(!/\b(keybd_event|sendInput|SendInput|sendItemCopy|mouse_event)\b/.test(Object
 ok(/if \(!foregroundInfo\(\)\.poeFocused\) return/.test(src['rewards-scan.cjs']), 'só com o jogo em foco');
 const hotkeys = fs.readFileSync(path.join(root, 'main/src/shortcuts/hotkeys.cjs'), 'utf8');
 ok(/if \(rewardsScan\.rewardsScanOn\(\) && hk\.rewardsScan\) \{\s*bindFn\(hk\.rewardsScan/.test(hotkeys), 'tecla só registrada com a opção ligada');
+ok(/bindFn\(hk\.readRunes, \(\) => rewardsScan\.scanOnce\(true\)\)/.test(hotkeys), 'tecla do Runeshape lê só essa lista');
+ok(!/readPanel|ritualItems/.test(src['rewards-scan.cjs'].slice(src['rewards-scan.cjs'].indexOf('async function readRunes'), src['rewards-scan.cjs'].indexOf('// One picture'))), 'tecla do Runeshape não lê Ritual nem Well');
 ok(hotkeys.indexOf('rewardsScan.stopRewardsScan()') < hotkeys.indexOf('if (!shared.hotkeysActive) return;'), 'desligar encerra o leitor na hora, mesmo com o jogo fora de foco');
 const cfgSrc = fs.readFileSync(path.join(root, 'renderer/src/web/background/config.service.ts'), 'utf8');
 ok(/rewardsScan: ''/.test(cfgSrc), 'tecla vazia por padrão');
@@ -309,7 +313,7 @@ same(rewardsPayload({ error: 'capture' }).kind, 'error', 'erro por padrão');
 const scanFn = src['rewards-scan.cjs'].slice(src['rewards-scan.cjs'].indexOf('async function scanOnce'));
 // After the busy check (which only updates a pill already on screen).
 const reading = scanFn.slice(scanFn.indexOf('busy = true;'));
-const capAt = reading.indexOf('await captureGame()');
+const capAt = reading.indexOf('await captureGameOnly()');
 const pillAt = reading.indexOf("await showStep('read')");
 const paintAt = reading.indexOf('await rewardsWindow.whenPainted()');
 ok(pillAt > 0 && paintAt > pillAt && capAt > paintAt, 'pílula na tela (e resultado antigo fora) antes da foto');

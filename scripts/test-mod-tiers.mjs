@@ -240,6 +240,15 @@ const rl = [L('2x Chaos Orb', 0, 200, 9, 9), L('Ix Divine Orb', 0, 100, 9, 9), L
 const rrw = rm.remnantRows(rl, new Map(rewardNames.map((n) => [n, n])), new Map([['divine orb', { div: 1 }], ['chaos orb', { div: 0.01 }], ['exalted orb', { div: 0.002 }]]));
 same(rrw.map((r) => [r.name, r.qty, r.div]), [['Divine Orb', 1, 1], ['Chaos Orb', 2, 0.02], ['Exalted Orb', 0, null]], 'remnant: de cima para baixo, preço vezes a quantidade');
 same(rm.bestReward(rrw).name, 'Divine Orb', 'remnant: a melhor');
+// Names and places read from the player's own screen (1080p, 02/01/2027), plus lines the reward list does not have.
+const mine = [L("6x Blacksmith's Whetstone", 286, 163, 226, 16), L('IX Protective Alloy', 357, 211, 155, 20), L('IX Chaos Orb', 401, 258, 110, 16), L('IX Uncut Skill Gem (Level 14)', 300, 305, 212, 16), L('IX Headhunter', 400, 352, 112, 16), L('scene text', 200, 400, 90, 16)];
+const minePrices = new Map([["blacksmith's whetstone", { div: 0.005 }], ['protective alloy', { div: 0.06 }], ['chaos orb', { div: 0.055 }], ['uncut skill gem (level 14)', { div: 0.001 }]]);
+const mineRows = rm.remnantRows(mine, new Map(rewardNames.map((n) => [n, n])), minePrices, new Map([['Uncut Skill Gem (Level 14)', 'Uncut Skill Gem (Level 14)']]));
+same(mineRows.map((r) => [r.name, r.qty, r.div === null ? null : Number(r.div.toFixed(4))]), [["Blacksmith's Whetstone", 6, 0.03], ['Protective Alloy', 1, 0.06], ['Chaos Orb', 1, 0.055], ['Uncut Skill Gem (Level 14)', 1, 0.001], ['Headhunter', 1, null]], 'remnant: todas as linhas da lista; a desconhecida fica sem preço e o texto do cenário sai');
+same(rm.bestReward(mineRows).name, 'Protective Alloy', 'remnant: a melhor conta a quantidade');
+const per = { chaos: 20, exalted: 400 };
+same([2, 0.5, 0.01].map((d) => rm.rewardCoins(d, per).map((c) => [c.id, c.n])), [[['divine', 2], ['chaos', 40]], [['chaos', 10], ['exalted', 200]], [['exalted', 4]]], 'remnant: divine e chaos, chaos e exalted, só exalted');
+same(rm.rewardCoins(0.01, { chaos: null, exalted: null }), [{ id: 'divine', n: 0.01 }], 'remnant: sem cotação fica em divine');
 same(rm.bestReward(rrw.slice(0, 1)), null, 'remnant: uma só não ganha destaque');
 
 const pt = mt.buildIndex([craft('Rings')], 'pt');

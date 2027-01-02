@@ -7,7 +7,7 @@ const { app, ipcMain } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
 const { RENDERER_DIR } = require('../app/constants.cjs');
-const { captureGame } = require('../app/game-picture.cjs');
+const { captureGame, captureGameOnly } = require('../app/game-picture.cjs');
 const { foregroundInfo } = require('../app/win32.cjs');
 const { experimental, isRewardsScanOn } = require('./experimental.cjs');
 const { recognize, startOcr, stopOcr } = require('./ocr.cjs');
@@ -88,6 +88,17 @@ async function remnantAgain(img, imgW, imgH, left, first) {
   return again.kind === 'remnant' && again.lines.length >= first.lines.length ? again : first;
 }
 
+// Only the names of the Runeshape Combinations list: the whole panel reads worse (rune drawings, the scene behind) and takes longer.
+async function readRunes(img, mark) {
+  const { width: imgW, height: imgH } = img.getSize();
+  const left = sideBand(imgW, imgH, ultrawideMode(shared.config));
+  const ocr = await readText(img, namesRegion(imgW, imgH, left));
+  mark('texto');
+  if (!ocr.ok) return rewardsPayload({ error: ocr.error, imgW, imgH });
+  const { kind, lines } = classifyScreen(ocr.lines, imgH, left, 1);
+  return rewardsPayload({ kind: kind === 'remnant' ? kind : 'none', imgW, imgH, left, lines: kind === 'remnant' ? lines : [], only: 'remnant' });
+}
+
 // One picture → what the page shows. mark(name) times each part for the log.
 async function readPanel(img, mark) {
   const { width: imgW, height: imgH } = img.getSize();
@@ -111,7 +122,8 @@ async function readPanel(img, mark) {
   return rewardsPayload({ ...base, items, grid });
 }
 
-async function scanOnce() {
+// onlyRunes: the key of the Runeshape Combinations list; the other windows are not looked for.
+async function scanOnce(onlyRunes = false) {
   if (busy) {
     // Closed with Esc and pressed again: the reading still running shows after all.
     turn = rewardsWindow.closeCount();
@@ -130,18 +142,19 @@ async function scanOnce() {
     await rewardsWindow.whenPainted();
     mark('aviso');
     if (closed()) return dlog('recompensas: fechada antes da foto');
-    const img = await captureGame();
+    // The app's own panels may sit over the list.
+    const img = onlyRunes ? await captureGameOnly() : await captureGame();
     mark('foto');
     if (!img) {
       await show(rewardsPayload({ error: 'capture' }));
       return dlog('recompensas: captura falhou');
     }
     if (closed()) return dlog('recompensas: fechada antes de ler');
-    const payload = await readPanel(img, mark);
+    const payload = onlyRunes ? await readRunes(img, mark) : await readPanel(img, mark);
     await show(payload);
     mark('total');
     dlog('recompensas: leitura', { tipo: payload.kind, linhas: payload.lines.length, itens: payload.items.length, ms, erro: payload.error || '-' });
-    if (experimental().saveCaptures) saveCapture(img, payload);
+    if (!onlyRunes && experimental().saveCaptures) saveCapture(img, payload);
   } catch (err) {
     dlog('recompensas: erro', { msg: err.message });
     await show(rewardsPayload({ error: 'failed' })).catch(() => undefined);
@@ -161,9 +174,10 @@ function prepareRewardsScan() {
   findIconsOffThread({ bitmap: null, rendererDir: RENDERER_DIR, log: dlog }).catch((err) => dlog('recompensas: ícones não lidos', { msg: err.message }));
 }
 
-function stopRewardsScan() {
+// keepText: the key of the rune list still uses the text reader.
+function stopRewardsScan(keepText = false) {
   prepared = false;
-  stopOcr();
+  if (!keepText) stopOcr();
   stopIconWorker();
 }
 

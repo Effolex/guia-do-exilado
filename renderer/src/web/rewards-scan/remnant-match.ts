@@ -48,18 +48,37 @@ export function closestName(text: string, names: readonly string[]): string | nu
 }
 
 // Top to bottom, as in the game. A reward whose amount was not read keeps its name and gets no price.
-// names: how the game writes each reward → its English name.
-export function remnantRows(lines: readonly RewardsScanLine[], names: ReadonlyMap<string, string>, prices: ReadonlyMap<string, { div: number }>): RemnantRow[] {
+// names: how the game writes each reward → its English name. more: other priced items, for a reward missing from that list.
+// A line that is no known item (a unique, a skill gem) stays without a price when it ends where the others do: the game aligns the list to the right.
+export function remnantRows(lines: readonly RewardsScanLine[], names: ReadonlyMap<string, string>, prices: ReadonlyMap<string, { div: number }>, more: ReadonlyMap<string, string> = new Map()): RemnantRow[] {
   const shown = [...names.keys()];
-  return [...lines]
+  const others = [...more.keys()];
+  const rows = [...lines]
     .sort((a, b) => a.y - b.y)
     .flatMap((line) => {
       const read = parseReward(line.t);
-      const name = read && names.get(closestName(read.name, shown) ?? '');
-      if (!read || !name) return [];
-      const unit = prices.get(name.toLowerCase())?.div ?? null;
-      return [{ line, name, qty: read.qty ?? 0, div: unit !== null && read.qty ? unit * read.qty : null }];
+      if (!read) return [];
+      const name = names.get(closestName(read.name, shown) ?? '') ?? more.get(closestName(read.name, others) ?? '');
+      const unit = (name && prices.get(name.toLowerCase())?.div) ?? null;
+      return [{ line, known: !!name, name: name ?? read.name, qty: read.qty ?? 0, div: typeof unit === 'number' && read.qty ? unit * read.qty : null }];
     });
+  const ends = rows.filter((r) => r.known).map((r) => r.line.x + r.line.w);
+  return rows.filter((r) => r.known || ends.some((e) => Math.abs(e - r.line.x - r.line.w) <= r.line.h)).map(({ known: _, ...r }) => r);
+}
+
+export interface Coin {
+  id: 'divine' | 'chaos' | 'exalted';
+  n: number;
+}
+
+// Same rule as PriceService.amounts: from 1 divine, divine and chaos; from 1 chaos, chaos and exalted; less, exalted. Unknown rates are left out.
+export function rewardCoins(div: number, perDiv: { chaos: number | null; exalted: number | null }): Coin[] {
+  const ids: Coin['id'][] = div >= 1 ? ['divine', 'chaos'] : perDiv.chaos && div * perDiv.chaos >= 1 ? ['chaos', 'exalted'] : ['exalted'];
+  const list = ids.flatMap((id) => {
+    const rate = id === 'divine' ? 1 : perDiv[id];
+    return rate ? [{ id, n: div * rate }] : [];
+  });
+  return list.length ? list : [{ id: 'divine', n: div }];
 }
 
 export function bestReward(rows: readonly RemnantRow[]): RemnantRow | null {

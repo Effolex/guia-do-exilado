@@ -24,7 +24,7 @@ const pair = (name: string, a: HotkeyId, b: HotkeyId): HotkeyRow => ({ label: 'h
 export const HOTKEY_COLUMNS: readonly (readonly HotkeyGroup[])[] = [
   [
     { id: 'items', rows: one('priceCheck', 'pobCompare', 'macroMenu', 'hideout') },
-    { id: 'build', rows: one('followBuild', 'runeshape') },
+    { id: 'build', rows: one('followBuild', 'runeshape', 'readRunes') },
     { id: 'stream', rows: one('whiteboard') },
   ],
   [

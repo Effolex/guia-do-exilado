@@ -12,6 +12,8 @@ export const DEMO_PRICES: PriceLine[] = [
   { name: "Artificer's Orb", div: 0.0012, image: '' },
   { name: 'Exalted Orb', div: 0.0025, image: '' },
   { name: "Arcanist's Etcher", div: 0.0004, image: '' },
+  { name: "Blacksmith's Whetstone", div: 0.0048, image: '' },
+  { name: 'Protective Alloy', div: 0.0616, image: '' },
 ];
 
 const W = 1920;
@@ -23,8 +25,8 @@ export function demoRewardsPayload(demo: string): RewardsScanPayload {
   if (demo === 'progress' || demo === 'items') return { ...EMPTY, at: Date.now(), kind: 'progress', step: demo === 'items' ? 'items' : 'read' };
   if (demo === 'fail') return { ...EMPTY, at: Date.now(), kind: 'none' };
   if (demo === 'remnant') {
-    const texts = ["6x Arcanist's Etcher", 'Ix Divine Orb', '3x Exalted Orb', '2x Chaos Orb', 'Skill Level 20: Conductive Runes'];
-    return { ...EMPTY, at: Date.now(), kind: 'remnant', lines: texts.map((t, i) => ({ t, x: 330, y: 160 + i * 48, w: 190, h: 20 })) };
+    const texts = ["6x Blacksmith's Whetstone", 'IX Protective Alloy', 'IX Chaos Orb', 'Ix Divine Orb', 'Skill Level 20: Conductive Runes'];
+    return { ...EMPTY, at: Date.now(), kind: 'remnant', only: 'remnant', lines: texts.map((t, i) => ({ t, x: 322, y: 161 + i * 47, w: 190, h: 20 })) };
   }
   if (demo === 'ritual') {
     const cell = 52.7;

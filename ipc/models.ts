@@ -287,6 +287,7 @@ export interface AppConfig {
     liveSearch: string;
     countCurrency: string;
     readCurrency: string;
+    readRunes: string;
     gemSetPrev: string;
     gemSetNext: string;
     treePrev: string;

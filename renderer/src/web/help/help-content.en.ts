@@ -357,6 +357,7 @@ export const HELP_EN: HelpSection[] = [
           { hk: 'passiveTree', text: 'Shows your build tree on top of the game tree. Green is a new point, white stays and red goes away.' },
           { hk: 'stashPrices', text: 'Shows the price of each item of a special stash tab, such as Currency or Essences, with a faint picture of what is missing. Press again to hide it. It also records the cost of a craft.' },
           { hk: 'runeshape', text: 'Shows the possible rune rewards, with the price of each one.' },
+          { hk: 'readRunes', text: 'With the Runeshape Combinations list open in the game, shows what each line is worth next to it, for the whole amount, and marks the best one.' },
         ],
       },
       { t: 'h', text: 'Cost of a craft' },

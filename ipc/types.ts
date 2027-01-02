@@ -1288,6 +1288,8 @@ export interface RewardsScanPayload {
   header?: RewardsScanLine;
   slot?: RewardsScanSlot | null;
   step?: RewardsScanStep;
+  // The key that only reads the Runeshape Combinations list.
+  only?: 'remnant';
   // The key was pressed again while reading.
   busy?: boolean;
 }

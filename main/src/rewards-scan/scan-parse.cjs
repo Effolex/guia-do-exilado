@@ -40,8 +40,8 @@ function namesRegion(imgW, imgH, left = 0) {
   return { x, y, width: Math.min(imgW - x, Math.round((NAMES.right - NAMES.left) * imgH)), height: Math.round((NAMES.bottom - NAMES.top) * imgH) };
 }
 
-// lines = the recognised text in pixels of the whole game picture.
-function classifyScreen(lines, imgH, left = 0) {
+// lines = the recognised text in pixels of the whole game picture. min = rewards that make a list when its title was not read.
+function classifyScreen(lines, imgH, left = 0, min = MIN_REWARDS) {
   const list = Array.isArray(lines) ? lines : [];
   const title = (re) => list.find((l) => re.test(compact(l.t)) && Math.abs((midX(l) - left) / imgH - TITLE_X) < TITLE_SPREAD) || null;
   const ritual = title(RITUAL_TITLE);
@@ -51,7 +51,7 @@ function classifyScreen(lines, imgH, left = 0) {
   const inList = list.filter((l) => l.x - left >= LIST.left * imgH && l.x + l.w - left <= LIST.right * imgH && midY(l) >= LIST.top * imgH && midY(l) <= LIST.bottom * imgH);
   const named = list.some((l) => REMNANT_TITLE.test(compact(l.t)) && midX(l) - left < LIST.right * imgH);
   const rewards = inList.filter((l) => REWARD.test(l.t)).length;
-  if (rewards >= (named ? 1 : MIN_REWARDS)) return { kind: 'remnant', header: null, lines: inList };
+  if (rewards >= (named ? 1 : min)) return { kind: 'remnant', header: null, lines: inList };
   return { kind: 'none', header: null, lines: [] };
 }
 

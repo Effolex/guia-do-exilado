@@ -105,9 +105,13 @@ function registerHotkeys() {
   if (!followWindow.isFollowPinned() || shared.config?.follow?.enabled === false) followWindow.closeFollow();
 
   // --- slot: rewards ---
+  const readRunes = !!shared.config?.hotkeys?.readRunes;
   if (!rewardsScan.rewardsScanOn() || !shared.config?.hotkeys?.rewardsScan) {
-    rewardsScan.stopRewardsScan();
-    rewardsWindow.freeRewards();
+    if (readRunes) rewardsScan.stopRewardsScan(true);
+    else {
+      rewardsScan.stopRewardsScan();
+      rewardsWindow.freeRewards();
+    }
   }
 
   globalShortcut.unregisterAll();
@@ -172,6 +176,8 @@ function registerHotkeys() {
     bindFn(hk.rewardsScan, () => rewardsScan.scanOnce());
     rewardsScan.prepareRewardsScan();
   }
+  // The reader opens at the first press, so nothing runs for who never uses it.
+  bindFn(hk.readRunes, () => rewardsScan.scanOnce(true));
 
   if (shared.config?.price?.enabled !== false) {
     if (hk.priceLocked && hk.priceLocked === hk.priceCheck) dlog('atalhos de preço iguais: só o primeiro vale', { key: hk.priceLocked });

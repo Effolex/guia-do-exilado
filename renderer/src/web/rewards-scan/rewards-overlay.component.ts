@@ -10,13 +10,14 @@ import { formatAmount } from '../runes/runes-logic';
 import { IconComponent } from '../ui/icon.component';
 import { ninjaImage } from '../ui/ninja-image';
 import { DEMO_EX_PER_DIV, DEMO_PRICES } from './rewards-scan-demo';
-import { bestReward, remnantRows, type RemnantRow } from './remnant-match';
+import { bestReward, remnantRows, rewardCoins, type RemnantRow } from './remnant-match';
 import { failKey, frac, pagesFor, progressSteps, ritualCardBox, ritualRows, wellCenter, type PriceLine, type RitualRow, type StepView } from './rewards-logic';
 import { narrowByArt } from './well-art';
 import { classFits, classesDisagree, wellChoices, wellOptions, type WellChoice } from './well-match';
 
 const DIVINE = 'Divine Orb';
 const EXALTED = 'Exalted Orb';
+const COIN_NAMES = { divine: DIVINE, chaos: 'Chaos Orb', exalted: EXALTED };
 // Cheap rewards fold into "+ n more" on the card.
 const CARD_ROWS = 6;
 // The error pill closes itself after this.
@@ -90,7 +91,8 @@ export class RewardsOverlayComponent implements OnDestroy {
     const list = this.rewards();
     if (!s || s.kind !== 'remnant' || !list) return [];
     this.data.loaded(); // names in Portuguese arrive with the data
-    return remnantRows(s.lines, new Map(list.map((r) => [this.name(r.name), r.name])), this.prices());
+    const byShown = (names: string[]) => new Map(names.map((n) => [this.name(n), n]));
+    return remnantRows(s.lines, byShown(list.map((r) => r.name)), this.prices(), byShown([...this.prices().values()].map((p) => p.name)));
   });
   protected readonly bestRemnant = computed(() => bestReward(this.remnant()));
 
@@ -119,7 +121,7 @@ export class RewardsOverlayComponent implements OnDestroy {
   protected readonly steps = computed<StepView[]>(() => progressSteps(this.scan()?.step ?? 'tiers'));
   protected readonly failText = computed(() => {
     const s = this.scan();
-    return s ? failKey(s.kind, s.error) : '';
+    return s ? failKey(s.kind, s.error, s.only) : '';
   });
 
   protected readonly time = computed(() => {
@@ -225,6 +227,16 @@ export class RewardsOverlayComponent implements OnDestroy {
     const inDiv = !exDiv || div >= 1;
     const cur = inDiv ? DIVINE : EXALTED;
     return { text: formatAmount(inDiv ? div : div * exDiv, this.i18n.locale()), icon: this.icons.get(cur), cur: this.data.gameName(cur) };
+  }
+
+  // Remnant: the main currency and the one below it.
+  protected coins(div: number | null): PriceView[] {
+    if (div === null) return [];
+    const chaos = this.prices().get('chaos orb')?.div;
+    return rewardCoins(div, { chaos: chaos ? 1 / chaos : null, exalted: this.exPerDiv() }).map((c) => {
+      const cur = COIN_NAMES[c.id];
+      return { text: formatAmount(c.n, this.i18n.locale()), icon: this.icons.get(cur), cur: this.data.gameName(cur) };
+    });
   }
 
   protected middle(c: WellChoice): number {

@@ -439,6 +439,7 @@ for (let v = 1; v <= DEFAULTS.version; v++) {
   // Stash prices on F8 and runes on their F9 default: live search still gets a key.
   same([cfg.hotkeys.stashPrices, cfg.hotkeys.runeshape, cfg.hotkeys.liveSearch], ['F8', 'F9', 'F10'], 'v17: busca ao vivo vai para F10 com F8 e F9 ocupados');
   same(cfg.hotkeys.readCurrency, '', 'leitura de currency: F10 já usado por outra ação fica sem tecla');
+  same(cfg.hotkeys.readRunes, 'F11', 'preços do Runeshape: F11 livre');
 }
 {
   const { cfg } = await load({ version: 16, ui: { lang: 'en' }, hotkeys: { liveSearch: 'Alt+W' }, regex: { seeded: true, saved: [] } });
